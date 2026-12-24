@@ -30,9 +30,47 @@ def call(url, body=None, raw=False):
         data=res.read(limit+1)
     if len(data)>limit: raise ValueError("size")
     return data if raw else json.loads(data)
+# Format checks, not issuing-country identification. Never execute user regex.
+EXTRA_FORMATS=dict(fr=False,it=False,de=False,masks=[])
+def normalized_number(raw):
+    if not isinstance(raw,str) or not re.fullmatch('[a-zA-ZäöüÄÖÜ0-9 -]{1,24}',raw):return None
+    s=raw.replace(' ','').replace('-','').upper()
+    return s if 3<=len(s)<=10 and any(c.isdigit() for c in s) and any(c.isalpha() for c in s) else None
+
+def matching_formats(s,policy):
+    if not s:return []
+    matches=[]
+    if policy['digits'] and re.fullmatch('[A-Z]{3}[0-9]{3}',s):matches.append('Sverige · ABC123')
+    if policy['letter'] and re.fullmatch('[A-Z]{3}[0-9]{2}[A-Z]',s):matches.append('Sverige · ABC12A')
+    if re.fullmatch('[A-Z]{2}[0-9]{3}[A-Z]{2}',s):
+        if policy.get('fr'):matches.append('Frankrike')
+        if policy.get('it'):matches.append('Italien')
+    if (policy.get('de') and len(s)<=8 and
+        re.fullmatch('[A-ZÄÖÜ]{1,3}[A-Z]{1,2}[1-9][0-9]{0,3}[EH]?',s)):
+        matches.append('Tyskland')
+    if s.isascii():
+        mask=''.join('9' if c.isdigit() else 'A' for c in s)
+        if mask in policy.get('masks',[]):matches.append('Egen · '+mask)
+    return matches
+
 def plate(x):
-    s=re.sub(r'[ -]','',str(x or '').upper())
-    return s if re.fullmatch(r'[A-Z]{3}[0-9]{2}[0-9A-Z]',s) else None
+    s=normalized_number(x)
+    # Keep Swedish observations available for review when a preset is switched off.
+    if s and (re.fullmatch('[A-Z]{3}[0-9]{2}[0-9A-Z]',s) or matching_formats(s,active_policy())):return s
+    return None
+
+def mask_policy(data):
+    if type(data)!=list or len(data)>12:raise ValueError("Ange högst 12 egna mallar.")
+    masks=[]
+    for raw in data:
+        if type(raw)!=str or not re.fullmatch('[aA9 -]{1,24}',raw):
+            raise ValueError("Använd A för bokstav och 9 för siffra.")
+        mask=raw.upper().replace(' ','').replace('-','')
+        if not (3<=len(mask)<=10 and 'A' in mask and '9' in mask):
+            raise ValueError("Varje mall behöver 3–10 tecken med både A och 9.")
+        if mask not in masks:masks.append(mask)
+    return masks
+
 def route(seq):
     return {(OUTSIDE,INSIDE):'in',(INSIDE,OUTSIDE):'out'}.get(tuple(seq),'unknown')
 def logerr(where,e):
@@ -205,12 +243,14 @@ def analyse(event,state,test):
         if not re.fullmatch(r'[a-zA-ZåäöÅÄÖéÉüÜ0-9 .+-]{1,36}',value) or plate(value): desc[k]='unknown'
     text=re.sub(r'[^A-Za-z0-9ÅÄÖåäöÜüÉé ,.-]',' ',text)
     text=re.sub(r'(?i)\b[a-z]{3}[ -]?[0-9]{2}[a-z0-9]\b','',text)
+    text=re.sub(r'(?i)\b[a-zäöü0-9]{1,10}(?:[ -][a-zäöü0-9]{1,8}){0,2}\b',
+                lambda m:'' if plate(m[0]) else m[0],text)
     desc['beskrivning']=text.strip() if clean(text.strip())!='Okänd' else 'Fordon i bild. Ytterligare kännetecken oklara.'
     reads=[]
     if details or overview:
         for _,_,car,crop in details or [(0,0,imgs[0],None)]:
             try:
-                reply=ask('Läs en tydlig svensk bilskylt. Nästa bild kan vara en förstoring. '
+                reply=ask('Läs en tydlig bilskylt oavsett land. Nästa bild kan vara en förstoring. '
                     'Om något tecken är oklart eller flera nummer syns, svara unknown.',[car]+([crop] if crop else []),['plate'])
                 p=plate(reply['plate'])
                 if p: reads.append(p)
@@ -310,7 +350,7 @@ class Index:
                     keep=False
                     break
             if not keep:continue
-            if self.sel['num'] and norm(self.sel['num']) not in norm(row['num']):continue
+            if self.sel['num'] and self.sel['num'] not in row['num'].upper():continue
             if self.filt=='Endast drift' and row['test']:continue
             if self.filt=='Endast självtest' and not row['test']:continue
             if self.filt=='Utan Frigate-nummer' and row['has_lpr']:continue
@@ -335,7 +375,7 @@ class Index:
                 if not isinstance(obj,dict):return
                 f={k:str(obj.get(k,'')).strip()[:48] for k in self.sel}
                 if not all(re.fullmatch(r'[a-zA-ZåäöÅÄÖéÉüÜ0-9 .+/–-]{0,48}',v) for v in f.values()):return
-                f['num']=re.sub('[^A-Z0-9]','',f['num'].upper())[:6]
+                f['num']=re.sub('[^A-ZÄÖÜ0-9]','',f['num'].upper())[:10]
                 if obj.get('sort') in SORT:self.sort=obj['sort']
                 if obj.get('view') in FILTERS:self.filt=obj['view']
                 self.sel=f;self.q='';self.page=0
@@ -558,7 +598,7 @@ class Places:
                 return dict(**state,history=history)
             if not create and (req.get('rev')!=state['rev'] or req.get('stamp')!=state['stamp'] or req.get('previous')!=state['num']):
                 return dict(error='Posten har ändrats. Öppna den igen.')
-            p=plate(req.get('num'))
+            p=normalized_number(req.get('num'))
             side=req.get('side','')
             if not (permitted(p,self.policies.current) or (not create and p and p==state['num'] and side=='gone')):return dict(error='Regnumret följer inte aktiva skyltformat.')
             if side not in ('','shop','yard','gone') or (create and side not in ('shop','yard')):return dict(error='Välj placering.')
@@ -602,11 +642,11 @@ def edit_request(req):
         raw=json.loads(row[0])['num'] if row else ''
         reply=locations.change(req,raw,bool(row))
         if reply.get('saved') and not test and req['op']=='correct':
-            verify.manual_edit(uid,plate(req.get('num')),req.get('side',''))
+            verify.manual_edit(uid,normalized_number(req.get('num')),req.get('side',''))
         return reply
 
 SETTINGS=cfg
-# 0.6.0. All state is local. Source observations and human references are separate.
+# 0.7.0. All state is local. Source observations and human references are separate.
 from datetime import timedelta
 
 MIN_SCORE=float(SETTINGS.get("min_score",85))/100
@@ -617,13 +657,14 @@ STATUS={"auto":"Verifierad","wait":"Preliminär","conflict":"Motstridig",
 SIDES={"in":"shop","out":"yard"}
 # Immutable per-observation policy. Never use user-provided regular expressions.
 DEFAULT_RULES=dict(digits=True,letter=True,minimum=round(MIN_SCORE*100),reads=2,
-                   duplicate=12,hours=REVIEW_HOURS,manual=False)
+                   duplicate=12,hours=REVIEW_HOURS,manual=False,**EXTRA_FORMATS)
 def validate_policy(data):
     if type(data)!=dict or set(data)!=set(DEFAULT_RULES):
         raise ValueError("Ofullständiga regler. Läs in igen.")
-    for key in ('digits','letter','manual'):
+    for key in ('digits','letter','manual','fr','it','de'):
         if type(data[key])!=bool:raise ValueError("Ogiltigt val.")
-    if not (data['digits'] or data['letter']):
+    data=dict(data,masks=mask_policy(data['masks']))
+    if not (any(data[k] for k in ('digits','letter','fr','it','de')) or data['masks']):
         raise ValueError("Välj minst ett skyltformat.")
     for key,lo,hi in [('minimum',1,100),('reads',2,3),('duplicate',1,300),('hours',1,8760)]:
         if type(data[key])!=int or not lo<=data[key]<=hi:
@@ -631,8 +672,7 @@ def validate_policy(data):
     return dict(data)
 
 def permitted(num,rules):
-    p=plate(num)
-    return bool(p and rules['digits' if p[-1].isdigit() else 'letter'])
+    return bool(matching_formats(normalized_number(num),rules))
 
 def preview_policy(rules,example):
     raw=example.get('number','')
@@ -641,11 +681,11 @@ def preview_policy(rules,example):
     if (type(raw)!=str or len(raw)>24 or type(score)!=int or not 0<=score<=100 or
         type(count)!=int or not 0<=count<=3):
         raise ValueError("Kontrollera testvärdena.")
-    p=plate(raw)
+    p=normalized_number(raw)
     if not p:return dict(status='wait',accepted=False,reasons=['Okänt skyltformat'])
     s=dict(lpr=p,plates={p:score/100},ai=p if count>=rules['reads'] else '',
            ocr=[p]*count,score=score/100,ai_on=bool(OL),dir='in',witness=[],policy=rules)
-    return dict(**verdict(s),accepted=permitted(p,rules),number=p)
+    return dict(**verdict(s),accepted=permitted(p,rules),matches=matching_formats(p,rules),number=p)
 
 class Policies:
     def __init__(self,places):
@@ -654,7 +694,7 @@ class Policies:
             places.db.execute("""CREATE TABLE IF NOT EXISTS live_rules(
                 rev INTEGER PRIMARY KEY, ts REAL, data TEXT NOT NULL)""")
             row=places.db.execute('SELECT rev,data FROM live_rules ORDER BY rev DESC LIMIT 1').fetchone()
-            self.rev,self.current=(row[0],validate_policy(json.loads(row[1]))) if row else (0,dict(DEFAULT_RULES))
+            self.rev,self.current=(row[0],validate_policy({**EXTRA_FORMATS,**json.loads(row[1])})) if row else (0,dict(DEFAULT_RULES))
     def request(self,req):
         with self.p.lock:
             try:
@@ -674,14 +714,14 @@ class Policies:
                         self.rev+=1
                         self.current=draft
                 elif op!='read':raise ValueError("Okänd åtgärd.")
-                return dict(rev=self.rev,rules=self.current,ai=bool(OL),version='0.6.0')
+                return dict(rev=self.rev,rules=self.current,ai=bool(OL),version='0.7.0')
             except ValueError as exc:return dict(error=str(exc))
 
 def active_policy():
     return locations.policies.current if 'locations' in globals() else DEFAULT_RULES
 
 def rules_message(msg):
-    if msg.retain or len(msg.payload)>1100:return
+    if msg.retain or len(msg.payload)>2200:return
     data=json.loads(msg.payload)
     if not isinstance(data,dict) or not re.fullmatch('[a-f0-9]{24}',str(data.get('nonce',''))):return
     if data.get('action') not in ('read','preview','save'):return
@@ -708,7 +748,7 @@ def verdict(s):
     if s.get('duplicate'):reasons.append("Möjlig dubbelregistrering")
     if s.get('repeat'):reasons.append("Samma plats igen")
     if not f:reasons.append("Frigate saknar nummer")
-    elif not allowed_format:reasons.append("Skyltformatet är avstängt")
+    elif not allowed_format:reasons.append("Ingen aktiv mall matchar")
     elif not strong:reasons.append("Låg eller saknad LPR-poäng")
     if s['ai_on'] and not supported:reasons.append("Saknar bekräftelse")
     if policy["manual"]:reasons.append("Manuell granskning krävs")
@@ -827,10 +867,10 @@ class Verifier:
             prior=self.read(uid)
             if prior:return prior
             t=float(item['end_time'])
-            f=plate(result.get('lpr')) or ''
+            f=normalized_number(result.get('lpr')) or ''
             policy=self.p.policies.current
             observations=result.get('reads',[])
-            a=plate(observations[0]) if len(observations)>=policy['reads'] and len(set(observations))==1 else ''
+            a=normalized_number(observations[0]) if len(observations)>=policy['reads'] and len(set(observations))==1 else ''
             a=a or ''
             scores=dict(state.get("scores",{}))
             if f:scores.setdefault(f,0)
@@ -866,7 +906,7 @@ class Verifier:
     def decide(self,req):
         uid=req.get("id","")
         action=req.get("action")
-        num=plate(req.get("num"))
+        num=normalized_number(req.get("num"))
         direction=req.get("direction")
         if action not in ('manual','reject','skip') or not isinstance(uid,str):
             return dict(error='Ogiltigt val.')
@@ -957,7 +997,7 @@ class Verifier:
         offset=max(0,min(int(req.get('offset',0)),max(0,(len(subset)-1)//6*6)))
         for s in subset[offset:offset+6]:
             s['time']=datetime.fromtimestamp(s['ts'],SITE_TZ).strftime('%H:%M:%S')
-        return dict(version='0.6.0',day=day,stats=stats,backlog=backlog,pending=queued,
+        return dict(version='0.7.0',day=day,stats=stats,backlog=backlog,pending=queued,
                     available=sorted({datetime.fromtimestamp(t,SITE_TZ).date().isoformat() for t in dates},reverse=True),
                     witnesses=len(WITNESSES),minimum=self.p.policies.current['minimum']/100,policy_rev=self.p.policies.rev,offset=offset,count=len(subset),rows=subset[offset:offset+6])
 

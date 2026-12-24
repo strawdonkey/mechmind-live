@@ -101,7 +101,7 @@ async def rules(hass, connection, msg):
         return
     packet["revision"] = profile_data["revision"]
     wire = json.dumps(packet, ensure_ascii=False)
-    if len(wire.encode()) > 1100:
+    if len(wire.encode()) > 2200:
         connection.send_error(msg["id"], "invalid", "För stora indata.")
         return
     done = asyncio.get_running_loop().create_future()
@@ -127,13 +127,51 @@ async def rules(hass, connection, msg):
             result = await done
         connection.send_result(msg["id"], result)
     except Exception:
-        connection.send_error(msg["id"], "offline", "Svar saknas. Läs in igen och kontrollera MQTT och worker 0.6.0.")
+        connection.send_error(msg["id"], "offline", "Svar saknas. Läs in igen och kontrollera MQTT och worker 0.7.0.")
     finally:
         if unsubscribe is not None:
             unsubscribe()
 
 
+@websocket_api.websocket_command({
+    vol.Required("type"): "mechmind_live/simulator",
+    vol.Required("entry_id"): str,
+    vol.Required("action"): vol.In(["read", "select", "reset", "step", "run"]),
+    vol.Optional("scenario"): str,
+})
+@websocket_api.require_admin
+@callback
+def simulator(hass, connection, msg):
+    """Expose the same isolated demo session as the HA simulator controls."""
+    entry = hass.config_entries.async_get_entry(msg["entry_id"])
+    if (not entry or not editable(entry) or entry.data.get("mode") != "demo"
+            or entry.disabled_by is not None or not getattr(entry, "runtime_data", None)
+            or not entry.runtime_data.simulation):
+        connection.send_error(msg["id"], "missing", "Simulatorn är inte tillgänglig.")
+        return
+    session = entry.runtime_data
+    action = msg["action"]
+    if action == "select":
+        name = msg.get("scenario")
+        if name not in session.scenarios:
+            connection.send_error(msg["id"], "missing", "Okänt scenario.")
+            return
+        session.scenario = name
+        session.reset()
+    elif action == "reset":
+        session.reset()
+    elif action in ("step", "run"):
+        session.advance(all_steps=action == "run")
+    connection.send_result(msg["id"], {
+        "scenario": session.scenario, "choices": list(session.scenarios),
+        "step": session.step, "total": len(session.scenarios[session.scenario]),
+        "counts": dict(session.flow.counts), "history": list(session.history),
+        "positions": {key: item.place for key, item in session.flow.vehicles.items()},
+    })
+
+
 async def register(hass):
+    websocket_api.async_register_command(hass, simulator)
     websocket_api.async_register_command(hass, rules)
     hass.data["mechmind_live.workshop"] = Store(hass, 1, "mechmind_live.workshop", private=True)
     websocket_api.async_register_command(hass, workshop)
@@ -145,19 +183,18 @@ async def register(hass):
     websocket_api.async_register_command(hass, maps)
     websocket_api.async_register_command(hass, draft)
     await panel_custom.async_register_panel(
-        hass, frontend_url_path="mechmind-live", webcomponent_name="mechmind-flow-editor",
-        sidebar_title="MechMind · Flöden", sidebar_icon="mdi:map-marker-path",
-        module_url=f"{URL}?v=0.3.0", require_admin=True, embed_iframe=False,
+        hass, frontend_url_path="mechmind-live", webcomponent_name="mechmind-admin",
+        sidebar_title="MechMind · Admin", sidebar_icon="mdi:tune-variant",
+        module_url="/mechmind_live_assets/rules.js?v=0.7.0", require_admin=True, embed_iframe=False,
     )
     await panel_custom.async_register_panel(
         hass, frontend_url_path="mechmind-workshop", webcomponent_name="mechmind-workshop",
         sidebar_title="MechMind · Verkstad", sidebar_icon="mdi:garage-variant",
-        module_url="/mechmind_live_assets/workshop.js?v=0.6.0", require_admin=True,
+        module_url="/mechmind_live_assets/workshop.js?v=0.7.0", require_admin=True,
         embed_iframe=False,
     )
     await panel_custom.async_register_panel(
-        hass, frontend_url_path="mechmind-regler", webcomponent_name="mechmind-rules",
-        sidebar_title="MechMind · Regler", sidebar_icon="mdi:tune-variant",
-        module_url="/mechmind_live_assets/rules.js?v=0.6.0", require_admin=True,
+        hass, frontend_url_path="mechmind-regler", webcomponent_name="mechmind-admin-rules",
+        module_url="/mechmind_live_assets/rules.js?v=0.7.0", require_admin=True,
         embed_iframe=False,
     )

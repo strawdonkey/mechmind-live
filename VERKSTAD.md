@@ -1,4 +1,4 @@
-# MechMind Live 0.6.0 · Verkstad
+# MechMind Live 0.7.0 · Verkstad
 
 **Pilot för en passage per MQTT-broker.** Den nya adminpanelen **MechMind · Verkstad** har en lokal företagsprofil och en fordonslogg. Flödesredigeraren och simulatorn fungerar separat. Deras kartor ändrar ännu inte workerns två zoner.
 
@@ -17,9 +17,13 @@ Vid ändring sparar du profilen på nytt och uppdaterar **samma stack** med den 
 
 ## Regler för passager
 
-Öppna **MechMind · Regler** i sidomenyn som administratör. Uppdatera både HA-komponenten och workern till 0.6.0 och behåll datavolymen. Låt bara Home Assistants betrodda konto publicera på `mechmind/live/workshop/v1/rules/request` via brokerbehörigheter. Ge bara workern skrivrätt på svarskanalen. HA kontrollerar adminbehörighet även på serversidan. Den kontrollen gäller inte direkt åtkomst till MQTT. Använd separata konton. Svar och kommandon har retain avstängt.
+Öppna **MechMind · Admin → Regler** i sidomenyn som administratör. Uppdatera både HA-komponenten och workern till 0.7.0 och behåll datavolymen. Låt bara Home Assistants betrodda konto publicera på `mechmind/live/workshop/v1/rules/request` via brokerbehörigheter. Ge bara workern skrivrätt på svarskanalen. HA kontrollerar adminbehörighet även på serversidan. Den kontrollen gäller inte direkt åtkomst till MQTT. Använd separata konton. Svar och kommandon har retain avstängt.
 
-1. Välj ett eller båda formaten ABC123 och ABC12A. A står för en bokstav A–Z och 1, 2 och 3 står för siffror. Det är en formatkontroll. Även en skylt som klarar formatet kan vara felläst. Övriga skyltformat stöds ännu inte.
+1. Välj önskade skyltformat. Vid uppgradering behålls gamla val. Franska, italienska och tyska förval samt egna mallar är inaktiva tills ni väljer dem. Ange upp till 12 egna mallar med en per rad. Använd A för A–Z och 9 för en siffra 0–9. Varje mall ska bestå av 3–10 tecken och innehålla båda typerna. Exempelvis matchar AA-9999 regnumret AB-1234. Mellanslag och bindestreck tas bort. Ta bort en rad för att sluta använda mallen.
+   - Frankrike (SIV) och Italien matchar samma normaliserade form AA999AA.
+   - Det tyska förvalet är en förenklad mönsterkontroll med 1–3 tecken för distriktet (även Ä, Ö och Ü), ytterligare 1–2 bokstäver och 1–4 siffror utan inledande nolla. E eller H kan tillkomma inom åtta tecken. Inget distriktsregister används.
+   - Varje aktiverad mall kan ge träff. Kontrollera överlappande mallar med **Prova lokalt**. Samma normaliserade nummer räknas som samma fordonsidentitet oavsett land. Använd manuell granskning vid osäkerhet. Specialskyltar och nationella undantag kräver egna bedömningar.
+   - Frigate måste leverera avläsningen för automatisk placering. Kontrollera eventuella separata filter i Frigate. Simulatorns scenarier testar förflyttning och bekräftelse. De nya mallarna används av verkstadsworkern och i förhandsgranskningen.
 2. Ange minsta LPR-poäng, två eller tre samstämmiga AI-läsningar, dubblettgräns och påminnelsetid. Aktivera manuell granskning vid behov. Gränsvärden från installationsprofilen används tills du sparar egna regler.
 3. **Prova lokalt** använder utkastet för en fiktiv infart med känd riktning. Testvärden går till din lokala worker och sparas inte i loggen. Ingen kamera eller AI anropas.
 4. **Spara regler** uppdaterar den lokala workerns SQLite-databas. Sidan visar bekräftad regelversion. Vid uteblivet svar, läs in igen innan du försöker spara. Två administratörer kan inte skriva över samma version. De senaste 51 versionerna finns i tabellen live_rules.
@@ -29,7 +33,7 @@ Reglerna gäller verkstadsworkern. Frigates rådata, Flöden och simulatorn har 
 
 ## Verifiering
 
-Uppgradering från 0.4.0 eller 0.5.0 kräver både ny panel och ny worker. Spara om profilen och uppdatera samma stack med bibehållen volym. Tidigare rader och manuella placeringar finns kvar. Verifieringsstatistik börjar med nya avslutade bilspår. Frigates ID är nyckel inom en installation. Systemet skapar inga retroaktiva referenser.
+Uppgradering från äldre versioner kräver både ny panel och ny worker. Spara om profilen och uppdatera samma stack med bibehållen volym. Tidigare rader och manuella placeringar finns kvar. Verifieringsstatistik börjar med nya avslutade bilspår. Frigates ID är nyckel inom en installation. Systemet skapar inga retroaktiva referenser.
 
 1. Kör **Kör självtest** under dagens sammanfattning. Fem lokala regelprov och en tillfällig rättning i minnet körs utan verkliga fordon. Självtest och manuellt inlagda bilar påverkar inte statistiken.
 2. Välj dag och **Granska**. Jämför bilder, skylt, poäng, zonföljd och rörelseriktning. Ange korrekt skylt och riktning. **Bekräfta uppgifter** sparar en manuell referens. Markera rutan för att även applicera passagen på platslistan vid observationens tidpunkt.
@@ -44,7 +48,7 @@ Uppgradering från 0.4.0 eller 0.5.0 kräver både ny panel och ny worker. Spara
 
 ## Använd loggen
 
-- Välj **Korrigera** på loggposten eller tryck på regnumret under senast kända plats. Ange ett svenskt nummer, behåll platsen eller välj **Gård**, **Verkstad** eller **Lämnat området**. En ny plats gäller från ändringstillfället. För en bil som redan står inne finns **+ Lägg till fordon**.
+- Välj **Korrigera** på loggposten eller tryck på regnumret under senast kända plats. Ange ett nummer enligt en aktiv mall, behåll platsen eller välj **Gård**, **Verkstad** eller **Lämnat området**. En ny plats gäller från ändringstillfället. För en bil som redan står inne finns **+ Lägg till fordon**.
 - Skyltavläsningen ligger kvar som original. Ändringshistoriken visar tid, angivet HA-namn och ändringen. Namnet kommer från klienten och är inte en verifierad signatur. Ändringen gäller lokalt och styr inga portar eller ärenden.
 - Efter kontrolltiden visas **kontrollera**. Kända aktiva fordon behåller sin plats även vid omstart, över helgen och efter loggrensning. En ny bekräftad passage kan flytta bilen. Följ upp gamla platser och okända eller motstridiga observationer manuellt.
 - Märke, modell, färg och regnummer har egna filter. Urval och sida delas av anslutna administratörer. Bildanalys behövs för automatiska färg- och modelluppgifter. Utan den fungerar zoner, Frigate-LPR, manuella rättelser och logg.

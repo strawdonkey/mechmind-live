@@ -162,8 +162,8 @@
         const c=elem(key==='num'?'input':'select');
         c.setAttribute('aria-label',name);
         if(key==='num'){
-          c.placeholder='Hela eller del av nr';c.maxLength=7;c.autocomplete='off';
-          c.oninput=()=>{c.value=c.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);clearTimeout(this.delayed);this.delayed=setTimeout(()=>submit(key),650)};
+          c.placeholder='Hela eller del av nr';c.maxLength=24;c.autocomplete='off';
+          c.oninput=()=>{c.value=c.value.toUpperCase().replace(/[^A-ZÄÖÜ0-9]/g,'').slice(0,10);clearTimeout(this.delayed);this.delayed=setTimeout(()=>submit(key),650)};
           c.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();submit(key)}};
         }else{
           if(all)c.add(new Option(all,''));
@@ -276,7 +276,7 @@
         elem("small","",row.witness.length?"Bekräftad av "+row.witness.join(", "):"Ingen ytterligare kamerabekräftelse"));
       const clip=button("Visa klipp och analysbilder",()=>this.open({id:row.id,test:false,time:row.time,make:v.fabrikat||"Okänd",model:v.modell||"Okänd",color:v.farg||"",num:row.prediction,dir:directions5[row.dir],status:states5[row.status],desc:v.beskrivning||""}));
       const form=elem("div","fields"),num=elem("input"),dir=elem("select"),apply=elem("input");
-      num.value=row.review?.num||row.manual_edit?.num||row.prediction||"";num.maxLength=7;num.placeholder="ABC123";
+      num.value=row.review?.num||row.manual_edit?.num||row.prediction||"";num.maxLength=24;num.placeholder="ABC123";
       num.oninput=()=>{num.value=num.value.toUpperCase()};
       for(const [k,label] of Object.entries(directions5))dir.add(new Option(label,k));
       dir.value=row.review?.direction||row.dir;apply.type="checkbox";
@@ -290,7 +290,7 @@
       const msg=elem("div","notice"),tools=elem("div","tools");
       msg.setAttribute("role","status");
       const submit=async action=>{
-        if(action==="manual"&&!/^[A-Z]{3}[0-9]{2}[0-9A-Z]$/.test(num.value.toUpperCase().replace(/[ -]/g,""))){msg.textContent="Ange ett giltigt regnummer.";return}
+        if(action==="manual"&&!/^[A-ZÄÖÜ0-9]{3,10}$/.test(num.value.toUpperCase().replace(/[ -]/g,""))){msg.textContent="Ange ett giltigt regnummer.";return}
         for(const b of tools.children)b.disabled=true;
         try{
           const res=await this.ask5("judge",{id:row.id,ver:row.ver,action,num:num.value,direction:dir.value,apply:apply.checked,actor:this.h.user.name||"HA"});
@@ -345,7 +345,7 @@
       for(const [name,input] of [['Regnummer',num],['Placering',side]]){
         const label=elem('label','',name);input.setAttribute('aria-label',name);label.append(input);fields.append(label);
       }
-      num.maxLength=7;num.value=state.num;num.placeholder="ABC123";num.autocomplete='off';
+      num.maxLength=24;num.value=state.num;num.placeholder="ABC123";num.autocomplete='off';
       num.oninput=()=>{num.value=num.value.toUpperCase()};
       if(r)side.add(new Option('Oförändrad',''));
       else side.add(new Option('Välj plats',''));
@@ -355,7 +355,7 @@
       let confirmMove='';
       const submit=button('Spara',async()=>{
         const value=num.value.toUpperCase().replace(/[ -]/g,'');
-        if(!/^[A-Z]{3}[0-9]{2}[0-9A-Z]$/.test(value)){status.textContent='Ange ABC123 eller ABC12A.';return}
+        if(!/^[A-ZÄÖÜ0-9]{3,10}$/.test(value)){status.textContent='Ange 3–10 bokstäver och siffror.';return}
         if(!r&&!side.value){status.textContent='Välj plats.';return}
         submit.disabled=true;status.textContent='Sparar …';
         try{
@@ -467,7 +467,7 @@
       `);
       this.shadowRoot.replaceChildren(css,main);
       const menu=elem("ha-menu-button");menu.hass=this.h;
-      title.append(elem("small","muted","MECHMIND LIVE  /  0.6.0"),elem("h2","",edit?"Konfigurera verkstad":f.name));
+      title.append(elem("small","muted","MECHMIND LIVE  /  0.7.0"),elem("h2","",edit?"Konfigurera verkstad":f.name));
       nav.append(menu,title);
       if(!edit || f.name)nav.append(button(edit?"Visa fordon":"Inställningar",()=>this.render(!edit)));
       main.append(nav);

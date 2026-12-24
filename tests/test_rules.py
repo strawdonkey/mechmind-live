@@ -90,3 +90,58 @@ class RulesTests(unittest.TestCase):
         self.w.verify.remember(self.w.CAM,first["id"],first["end"],"ABC123",.99)
         self.assertEqual(self.w.verify.read(first["id"])["status"],"auto")
         self.assertEqual(self.cross("DEF123",offset=1)["status"],"wait")
+
+    def test_international_names_and_collision(self):
+        for num in ("AB-123-CD","AB123CD","M-AB 1234","B-A 1","MÜ-A 123H"):
+            self.assertIsNone(self.w.plate(num))
+        result = self.policy.request(dict(action="preview",rules=dict(self.defaults,fr=True,it=True),
+            example=dict(number="AB-123-CD",score=90,reads=2)))
+        self.assertEqual(result["matches"],["Frankrike","Italien"])
+        self.assertEqual(result["status"],"auto")
+        self.assertIsNone(self.w.plate("AB123CD"))
+        self.request(fr=True,it=True,de=True)
+        for num in ("AB-123-CD","AB123CD","M-AB 1234","B-A 1","MÜ-A 123H","B-X 127E"):
+            self.assertIsNotNone(self.w.plate(num))
+        for bad in ("ABC-DE 1234","M-A 000","M-A 001","AB_123CD","A1",".*","D-Ü1"):
+            self.assertIsNone(self.w.plate(bad))
+        self.assertEqual(self.cross("AB123CD")["status"],"auto")
+        self.assertEqual(self.w.locations.report()["active"][0]["num"],"AB123CD")
+
+    def test_custom_masks_and_invalid_input(self):
+        for masks in [[".*"],["AAAA"],["AAA*"],["AA999999999"],["AA9"]*13,[""],"AAAA9",[False]]:
+            self.assertIn("error",self.request(masks=masks))
+        result=self.request(masks=["aa-9999","AA9999","9-aaa-999"],digits=False,letter=False)
+        self.assertEqual(result["rules"]["masks"],["AA9999","9AAA999"])
+        self.connect_again()
+        self.assertEqual(self.w.plate("1-bcd-567"),"1BCD567")
+        self.assertTrue(self.w.permitted("ab 1234",self.policy.current))
+        self.assertFalse(self.w.permitted("ABC123",self.policy.current))
+        self.assertEqual(self.cross("1BCD567")["status"],"auto")
+        self.assertEqual(self.cross("ABC123",offset=3)["status"],"wait")
+
+    def test_migrate_v6(self):
+        old={k:v for k,v in self.defaults.items() if k not in self.w.EXTRA_FORMATS}
+        old.update(minimum=93,letter=False)
+        with self.w.locations.db as db:
+            db.execute("INSERT INTO live_rules VALUES(?,?,?)",(2,time.time(),json.dumps(old)))
+        self.connect_again()
+        self.assertEqual(self.policy.current,dict(old,**self.w.EXTRA_FORMATS))
+        self.assertEqual(self.policy.rev,2)
+        self.assertIn("error",self.policy.request(dict(action="save",rev=2,rules=old)))
+
+    def test_lpr_and_review_with_longer_numbers(self):
+        self.request(de=True)
+        now=time.time()-5
+        uid=str(int(now))+"-long"
+        for i,z in enumerate(["zone_a","zone_b"]):
+            self.w.ingest(dict(after=dict(camera=self.w.CAM,label="car",current_zones=[z],
+                start_time=now,frame_time=now+i,id=uid,end_time=(now+2 if i else None),
+                recognized_license_plate="HH-AB 1234",recognized_license_plate_score=.92),
+                type=["new","end"][i]))
+        item,state,_=self.w.jobs.get_nowait()
+        self.assertEqual(state["best"],"HHAB1234")
+        row=self.w.verify.finish(item,state,dict(lpr=state["best"],reads=["HHAB1234"]*2,source="clip"))
+        self.assertEqual(row["status"],"auto")
+        self.assertTrue(self.w.verify.decide(dict(id=uid,ver=1,num="MÜ-AB 4321",
+                         action="manual",direction="in",apply=True))["saved"])
+        self.assertEqual(self.w.locations.report()["active"][0]["num"],"MÜAB4321")
