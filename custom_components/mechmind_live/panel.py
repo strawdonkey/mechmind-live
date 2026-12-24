@@ -92,6 +92,6 @@ async def register(hass):
     await panel_custom.async_register_panel(
         hass, frontend_url_path="mechmind-workshop", webcomponent_name="mechmind-workshop",
         sidebar_title="MechMind · Verkstad", sidebar_icon="mdi:garage-variant",
-        module_url="/mechmind_live_assets/workshop.js?v=0.4.0", require_admin=True,
+        module_url="/mechmind_live_assets/workshop.js?v=0.5.0", require_admin=True,
         embed_iframe=False,
     )

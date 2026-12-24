@@ -2,10 +2,14 @@
 
 A local Home Assistant integration for workshops. It pairs a Frigate license plate reading with two zone observations from the same camera and track. One crossing produces one local Home Assistant event.
 
-**Experimental pilot · 0.4.0 · Apache 2.0**
+**Experimental pilot · 0.5.0 · Apache 2.0**
 The tracking logic has offline tests. The simulator and dashboard have been exercised in Home Assistant. Live verification with real camera traffic is pending. No MechMind account is required.
 
 [Kom igång på svenska](STARTA.md) · [Frigate MQTT](https://docs.frigate.video/integrations/mqtt/) · [License](LICENSE)
+
+## Local verification pilot
+
+The optional worker now persists finished tracks before analysis, checks direction and plate evidence, accepts corroboration from selected LPR cameras, and serves a local review queue. Compare the first machine reading with manual references by day. Delivery receipts cover only the open Home Assistant panel. No CRM client or actuator commands. See [daily checks](VERKSTAD.md#verifiering).
 
 ## Optional workshop panel
 

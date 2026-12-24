@@ -79,16 +79,19 @@ class WorkshopTests(unittest.TestCase):
         w = load_worker(generate())
         w.index = w.Index(":memory:")
         w.locations = w.Places(":memory:")
+        w.verify = w.Verifier(w.locations)
         now = time.time()
         uid = str(int(now))+"-demo"
         car = dict(id=uid, start_time=now, camera=w.CAM, label="car",
-                   recognized_license_plate="ABC123")
+                   recognized_license_plate="ABC123", recognized_license_plate_score=0.93)
         for i, zone in enumerate(["zone_a", "zone_b"]):
             item = dict(car, current_zones=[zone], frame_time=now+i,
                         end_time=now+i if i else None)
             w.ingest(dict(after=item, type="end" if i else "new"))
         event, state, test = w.jobs.get_nowait()
-        w.index.add(w.analyse(event, state, test), test)
+        result = w.analyse(event, state, test)
+        w.verify.finish(event, state, result)
+        w.index.add(result, test)
         self.assertEqual(w.locations.report()["active"][0]["side"], "shop")
         self.assertEqual(w.index.search()["rows"][0]["num"], "ABC123")
 

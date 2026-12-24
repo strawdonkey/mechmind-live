@@ -30,6 +30,8 @@
       return await result;
     }finally{clearTimeout(timer);if(unsub)unsub()}
   }
+  const states5={auto:"Verifierad",wait:"Preliminär",conflict:"Motstridig",seen:"Observerad",manual:"Manuellt verifierad",reject:"Avvisad",skip:"Ej bedömbar"};
+  const directions5={in:"In",out:"Ut",unknown:"Okänd riktning"};
   const styles=`
   :host{display:block;color:var(--primary-text-color);font-size:14px}
   *{box-sizing:border-box}ha-card{overflow:hidden;padding:0}
@@ -62,10 +64,16 @@
   .group{background:var(--secondary-background-color);padding:11px;border-radius:10px}
   .loc{font-size:14px;font-weight:600;margin-bottom:6px}.quiet{line-height:1.45;font-size:12px;color:var(--secondary-text-color)}
   .row{padding:6px 0;border-top:1px solid var(--divider-color)}
+  .quality{border-top:1px solid var(--divider-color);padding:12px 14px}
+  .quality .line{margin-bottom:10px}.quality select{font:inherit;color:inherit;background:var(--secondary-background-color);padding:6px;border:0;border-radius:6px}
+  .qRow,.qTabs{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;padding:8px 0;border-bottom:1px solid var(--divider-color)}
+  .qTabs{margin-top:5px;justify-content:flex-start}.qTabs button{border-radius:8px;font-size:13px;font-weight:600}
+  .qTabs [aria-pressed=true]{color:var(--text-primary-color,#fff);background:var(--primary-color)}
+  .qRow>div{flex:1;min-width:170px}.quality summary{cursor:pointer}.quality .heading{font-size:17px}
   @media(max-width:720px){.two{grid-template-columns:1fr;padding:12px}.entry{padding:10px;gap:9px}.thumb{width:28%}}
   `;
   class Card extends HTMLElement {
-    constructor(){super();this.attachShadow({mode:"open"});this.seq=0}
+    constructor(){super();this.attachShadow({mode:"open"});this.seq=0;this.qSeq=0}
     setConfig(cfg){this.cfg=cfg;this.paint()}
     getCardSize(){return this.cfg?.mode==="places"?3:7}
     connectedCallback(){this.key="";this.paint()}
@@ -89,6 +97,9 @@
       if(online!=="on"){root.append(elem("div","body","Väntar på kontakt med workern."));return}
       if(filters){clearTimeout(this.delayed);this.filters(root,s?.attributes);return}
       if(places){
+        const pane=elem("div");
+        this.qHost=elem("div","quality","Hämtar verifiering …");
+        root.replaceChildren(pane,this.qHost);
         let pending=false;
         const refresh=async()=>{
           if(pending||document.hidden&&root.dataset.loaded)return;
@@ -96,14 +107,14 @@
           try{
             const res=await get(this.h,this.cfg.revision,"places",{},30000);if(n!==this.seq)return;
             if(!res.active)throw Error();
-            this.places(root,res);root.dataset.loaded="1";
-          }catch(e){if(n===this.seq)root.replaceChildren(elem("div","body",waitMessage))}
+            this.places(pane,res);this.refresh5();root.dataset.loaded="1";
+          }catch(e){if(n===this.seq)pane.replaceChildren(elem("div","body",waitMessage))}
           finally{pending=false}
         };
         const forced=()=>{root.dataset.loaded="";refresh()};
         window.addEventListener("mm-workshop-positions",forced);
         this.detach=()=>window.removeEventListener("mm-workshop-positions",forced);
-        root.append(elem("div","body","Hämtar senaste observationer …"));queueMicrotask(()=>{if(n===this.seq)refresh()});this.clock=setInterval(refresh,20000);return;
+        pane.append(elem("div","body","Hämtar senaste observationer …"));queueMicrotask(()=>{if(n===this.seq)refresh()});this.clock=setInterval(refresh,20000);return;
       }
       const top=elem("div","body line");
       top.append(elem("strong","",s?.state==="1"?"1 träff":(s?.state||0)+" träffar"),elem("small","","Sida "+(s?.attributes?.page||1)+" av "+(s?.attributes?.pages||1)));
@@ -163,6 +174,135 @@
       }
       bar.append(status,button('Rensa filter',()=>submit('reset')));
       box.append(fields,bar);root.append(box);
+    }
+    ask5(op,params={}){return get(this.h,this.cfg.revision,op,params,45000)}
+    async refresh5(){
+      const host=this.qHost, token=++this.qSeq;
+      if(!host?.isConnected)return;
+      const selection={day:this.day5||"",mode:this.mode5||"queue",offset:this.offset5||0};
+      try{
+        const data=await this.ask5("quality",selection);
+        if(token!==this.qSeq||!host.isConnected)return;
+        if(!data.stats)throw Error();
+        this.offset5=data.offset;
+        const key=JSON.stringify([selection,data]);
+        if(this.last5!==key||!host.childElementCount){
+          this.last5=key;this.show5(host,data);
+        }
+        if(data.pending&&!this.syncing5){
+          this.syncing5=true;
+          try{
+            let ack=[];
+            for(let i=0;i<6&&host.isConnected;i++){
+              const batch=await this.ask5("sync5",{ack});
+              ack=batch.events.filter(x=>x.id&&x.ver&&x.first).map(x=>[x.id,x.ver]);
+              if(!ack.length)break;
+            }
+          }finally{this.syncing5=false}
+        }
+      }catch(e){
+        if(token===this.qSeq&&host.isConnected){
+          this.last5="";host.replaceChildren(elem("p","quiet","Verifieringen svarar inte. Försöker igen automatiskt."),button("Försök igen",()=>this.refresh5()));
+        }
+      }
+    }
+    show5(host,d){
+      const s=d.stats, mode=this.mode5||"queue";
+      const head=elem("div","line"),dates=elem("select");
+      dates.setAttribute("aria-label","Dag för verifiering");
+      dates.add(new Option("Idag",""));
+      for(const day of new Set([d.day,...d.available]))dates.add(new Option(day,day));
+      dates.value=this.day5||"";
+      dates.onchange=()=>{this.day5=dates.value;this.offset5=0;this.refresh5()};
+      head.append(elem("strong","heading","Verifiering"),dates);
+      const tiles=elem("div","groups"),pct=(a,b)=>b?Math.round(a*1000/b)/10+" %":"–";
+      const tile=(label,value,note)=>{
+        const el=elem("div","group");
+        el.append(elem("small","",label),elem("div","heading",value),elem("small","",note));tiles.append(el);
+      };
+      tile("Passager",s.total,s.inbound+" in · "+s.outbound+" ut");
+      tile("Nummer hittat",pct(s.lpr+s.extra,s.total),s.lpr+" Frigate · "+s.extra+" extra med AI");
+      tile("Rätt regnummer",pct(s.matched,s.sampled),s.matched+" av "+s.sampled+" granskade förslag");
+      tile("Rätt riktning",pct(s.direction_ok,s.direction_n),s.direction_ok+" av "+s.direction_n+" kontrollerade");
+      const more=elem("details"),check=button("Kör självtest",async()=>{
+        check.disabled=true;
+        try{
+          const r=await this.ask5("check5");
+          const ok=JSON.stringify(r.results)===JSON.stringify(["auto","conflict","wait","wait","auto"]);
+          this.test5=ok?"5 av 5 godkända · isolerat självtest":"Fel i självtestet";
+        }catch(e){this.test5="Självtestet svarade inte"}
+        check.disabled=false;answer.textContent=this.test5;
+      }),answer=elem("span","quiet",this.test5||"");
+      more.open=!!this.more5;
+      more.ontoggle=()=>{if(more.isConnected)this.more5=more.open};
+      more.append(elem("summary","quiet",d.day+" · "+s.observations+" observationer · "+d.backlog+" väntar på analys"),
+        elem("p","quiet",s.automatic+" automatiskt verifierade · "+s.conflict+" ursprungliga konflikter · "+s.reviewed+" manuella referenser · "+s.rejected+" avvisade · "+s.skipped+" ej bedömbara"),
+        elem("p","quiet","Frigate "+pct(s.lpr,s.total)+" · "+(s.total-s.lpr-s.extra)+" utan nummer · tid till resultat "+(s.latency==null?"–":s.latency+" s")+" i snitt."),
+        elem("p","quiet","Passager räknas vid tydlig zonföljd, exklusive avvisade. Nummer hittat inkluderar förslag. Rätt regnummer jämför första förslaget med din manuella kontroll. Granska även stickprov för ett mer rättvisande resultat."),
+        elem("p","quiet","LPR-gräns "+Math.round(d.minimum*100)+" % · "+d.witnesses+" extra kameror · "+d.pending+" väntar på lokal kvittens · v"+d.version),
+        check,answer);
+      const tabs=elem("div","qTabs");
+      for(const [k,name] of [["queue","Granska "+s.waiting],["sample","Stickprov"],["reviewed","Granskade"],["all","Alla"]]){
+        const b=button(name,()=>{this.mode5=k;this.offset5=0;this.refresh5()});
+        b.setAttribute("aria-pressed",String(k===mode));tabs.append(b);
+      }
+      host.replaceChildren(head,tiles,more,tabs);
+      if(!d.count)host.append(elem("div","quiet",mode==="queue"?"Inga observationer att granska.":"Inga poster i det här urvalet."));
+      for(const row of d.rows){
+        const line=elem("div","qRow"),left=elem("div"),ref=row.review;
+        const number=ref?.num||row.manual_edit?.num||row.prediction||"Okänd skylt";
+        left.append(elem("strong","plate",number),elem("span","badge",states5[row.status]),
+          elem("small","",row.time+" · "+(directions5[row.dir]||"Okänd")+(row.reasons.length?" · "+row.reasons.join(" · "):"")));
+        line.append(left,button("Granska",()=>this.judge5(row)));host.append(line);
+      }
+      if(d.count>6){
+        const page=elem("div","line"),step=(delta)=>{this.offset5=d.offset+delta;this.refresh5()};
+        const prev=button("Föregående",()=>step(-6)),next=button("Nästa",()=>step(6));
+        prev.disabled=d.offset===0;next.disabled=d.offset+6>=d.count;
+        page.append(prev,elem("small","",(d.offset+1)+"–"+(d.offset+d.rows.length)+" av "+d.count),next);host.append(page);
+      }
+    }
+    judge5(row){
+      if(this.editor?.open)return;
+      const dlg=elem("dialog","edit"),body=elem("div","body"),hdr=elem("header","line");
+      this.editor=dlg;dlg.onclose=()=>{dlg.remove();if(this.editor===dlg)this.editor=null};
+      hdr.append(elem("strong","heading","Granska passage · "+row.time),button("Stäng ×",()=>dlg.close()));
+      const details=elem("div","group"), v=row.vehicle||{};
+      details.append(elem("strong","",states5[row.status]+" · version "+row.ver),
+        elem("div","notice",row.reasons.join(" · ")||"Skylt och riktning godkända av systemet"),
+        elem("div","","Frigate · "+(Object.entries(row.plates).map(([p,c])=>p+(c?" ("+Math.round(c*100)+" %)":" (poäng saknas)")).join(", ")||"Inget nummer")),
+        elem("div","notice","Ollama · "+(row.ocr.join(", ")||"Ingen läsning")),
+        elem("small","",row.camera+" · "+(row.seq.join(" → ")||"Inga zoner")+" · "+directions5[row.dir]),
+        elem("small","",row.witness.length?"Bekräftad av "+row.witness.join(", "):"Ingen ytterligare kamerabekräftelse"));
+      const clip=button("Visa klipp och analysbilder",()=>this.open({id:row.id,test:false,time:row.time,make:v.fabrikat||"Okänd",model:v.modell||"Okänd",color:v.farg||"",num:row.prediction,dir:directions5[row.dir],status:states5[row.status],desc:v.beskrivning||""}));
+      const form=elem("div","fields"),num=elem("input"),dir=elem("select"),apply=elem("input");
+      num.value=row.review?.num||row.manual_edit?.num||row.prediction||"";num.maxLength=7;num.placeholder="ABC123";
+      num.oninput=()=>{num.value=num.value.toUpperCase()};
+      for(const [k,label] of Object.entries(directions5))dir.add(new Option(label,k));
+      dir.value=row.review?.direction||row.dir;apply.type="checkbox";
+      const toggle=()=>{apply.disabled=dir.value==="unknown";if(apply.disabled)apply.checked=false};
+      dir.onchange=toggle;toggle();
+      for(const [name,node] of [["Rätt regnummer",num],["Faktisk riktning",dir]]){
+        const e=elem("label","",name);e.append(node);form.append(e);
+      }
+      const box=elem("label","quiet"," Uppdatera platsen vid passagetiden. En senare flytt gäller fortfarande.");
+      box.prepend(apply);
+      const msg=elem("div","notice"),tools=elem("div","tools");
+      msg.setAttribute("role","status");
+      const submit=async action=>{
+        if(action==="manual"&&!/^[A-Z]{3}[0-9]{2}[0-9A-Z]$/.test(num.value.toUpperCase().replace(/[ -]/g,""))){msg.textContent="Ange ett giltigt regnummer.";return}
+        for(const b of tools.children)b.disabled=true;
+        try{
+          const res=await this.ask5("judge",{id:row.id,ver:row.ver,action,num:num.value,direction:dir.value,apply:apply.checked,actor:this.h.user.name||"HA"});
+          if(!res.saved){msg.textContent=res.error||"Kunde inte spara.";return}
+          dlg.close();window.dispatchEvent(new Event("mm-workshop-positions"));
+        }catch(e){msg.textContent="Uteblivet svar. Kontrollera posten innan du försöker igen."}
+        finally{for(const b of tools.children)b.disabled=false}
+      };
+      tools.append(button("Bekräfta uppgifter",()=>submit("manual"),"save"),button("Ej bedömbar",()=>submit("skip")),button("Ingen passage / dubblett",()=>submit("reject")));
+      body.append(details,clip,elem("p","quiet","Jämför med klippet. Första förslaget var "+(row.first.prediction||"okänt")+". En bekräftelse används som facit i statistiken."),form,box,msg,tools);
+      if(row.review)body.append(elem("small","","Senast granskad av "+row.review.actor+" · "+new Date(row.review.at*1000).toLocaleString("sv-SE")));
+      dlg.append(hdr,body);this.shadowRoot.append(dlg);dlg.showModal();
     }
     places(root,res){
       const body=elem("div","body"),grid=elem("div","groups");body.append(grid);
@@ -327,7 +467,7 @@
       `);
       this.shadowRoot.replaceChildren(css,main);
       const menu=elem("ha-menu-button");menu.hass=this.h;
-      title.append(elem("small","muted","MECHMIND LIVE  /  0.4.0"),elem("h2","",edit?"Konfigurera verkstad":f.name));
+      title.append(elem("small","muted","MECHMIND LIVE  /  0.5.0"),elem("h2","",edit?"Konfigurera verkstad":f.name));
       nav.append(menu,title);
       if(!edit || f.name)nav.append(button(edit?"Visa fordon":"Inställningar",()=>this.render(!edit)));
       main.append(nav);
@@ -341,7 +481,7 @@
       };
       const add=(box,key,label,hint="",min,max,initial="")=>{
         const lab=elem("label","",label),input=elem("input");
-        input.name=key;input.placeholder=hint;input.required=key!=="focus";input.autocomplete="off";
+        input.name=key;input.placeholder=hint;input.required=!["focus","witnesses"].includes(key);input.autocomplete="off";
         if(min!==undefined){input.type="number";input.min=min;input.max=max}
         input.value=f[key]??initial;controls[key]=input;
         lab.append(input);box.append(lab);return input;
@@ -349,6 +489,13 @@
       let g=group("1 · Kamera och riktning","Använd Frigates ID för kameran och två åtskilda zoner. Yttre → inre betyder in i verkstaden. Omvänd ordning betyder ut på gården.");
       add(g,"name","Anläggning");add(g,"camera","Kamera-ID");add(g,"outside","Yttre zon");add(g,"inside","Inre zon");
       add(g,"width","Detekteringens bredd (px)","",128,16384);add(g,"height","Detekteringens höjd (px)","",96,16384);
+      add(g,"min_score","Minsta LPR-poäng (%)","",1,100,"85");
+      const witness=add(g,"witnesses","Andra LPR-kameror (valfritt)","Kamera-ID:n med kommatecken");
+      witness.value=(f.witnesses||[]).join(", ");
+      const motion=elem("select"),lab=elem("label","","Rörelse vid inkörning");
+      motion.name="motion_in";
+      for(const [text,value] of [["Endast zoner",""],["Vänster till höger","left_to_right"],["Höger till vänster","right_to_left"]])motion.add(new Option(text,value));
+      motion.value=f.motion_in||"";lab.append(motion);g.append(lab);
       g=group("2 · Lokala anslutningar","Ange adresser med http eller https och eventuell port. Använd privata IPv4-adresser eller lokala namn. Ange inga sökvägar. MQTT använder TCP på ett isolerat nät.");
       add(g,"api","Frigate internt","http://värd:port");add(g,"web","Frigate för webbläsaren","https://värd:port");add(g,"network","Frigates Docker-nät");
       add(g,"broker","MQTT-värd","Utan protokoll");add(g,"port","MQTT-port","",1,65535,"1883");add(g,"prefix","Frigates MQTT-prefix","Se Frigates inställningar");

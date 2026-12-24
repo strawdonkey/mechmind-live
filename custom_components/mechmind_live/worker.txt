@@ -43,6 +43,10 @@ seen=OrderedDict()
 def ingest(payload):
     item=payload['after']
     uid=item['id']
+    camera=item.get('camera')
+    if camera in WITNESSES and item.get('label')=='car' and not item.get('false_positive'):
+        verify.remember(camera,uid,item['frame_time'],item.get('recognized_license_plate'),item.get('recognized_license_plate_score'))
+        return
     if (item.get('camera')!=CAM or item.get('label')!='car' or item.get('false_positive')
         or not re.fullmatch(r'[0-9]{9,12}(?:[.][0-9]+)?-[a-zA-Z0-9]{3,30}',uid)
         or uid in seen): return
@@ -59,11 +63,15 @@ def ingest(payload):
         b=item.get('box')
         if isinstance(b,list) and len(b)==4:
             state['points']=(state['points']+[(t,b)])[-80:]
-    if plate(item.get('recognized_license_plate')): state['best']=plate(item['recognized_license_plate'])
-    if 'locations' in globals():observe(state,item)
-    if payload['type']!='end' or not item.get('end_time'): return
+    number=plate(item.get('recognized_license_plate'))
+    if number:
+        scores=state.setdefault('scores',{})
+        scores[number]=max(scores.get(number,0),confidence(item.get('recognized_license_plate_score')))
+        state['best']=max(scores,key=scores.get)
+        verify.remember(CAM,uid,t,number,scores[number])
+    if payload['type']!='end' or not item.get('end_time'):return
+    verify.stage(item,state)
     tracks.pop(uid,None)
-    jobs.put_nowait((item,state,False))
     seen[uid]=True
     if len(seen)>2048: seen.popitem(last=False)
 def encode(im,limit):
@@ -213,14 +221,13 @@ def analyse(event,state,test):
     if 'locations' in globals():
         try:
             preserve(event,test,overview,details,bool(lpr))
-            if not test and status=='Motstridiga nummer':
-                locations.note(event['id'],float(event['end_time']),conflict=True)
+
         except Exception as exc:logerr('archive',exc)
     return dict(lpr=lpr,plate_status=status,event_type='test' if test else 'vehicle_analysis',schema_version=2,
         frigate_event_id=event['id'],camera=CAM,start_time=event['start_time'],source=source,
         overview_count=len(imgs),detail_count=len(details),crop_count=sum(bool(x[3]) for x in details),
         direction=route(state['seq']),image_motion=movement,vehicle=desc,frigate_lpr_present=bool(state.get('best')),
-        plate_candidate=match,plate_verified=False,matching_frames=len(reads) if match else 0)
+        reads=reads,plate_candidate=match,plate_verified=False,matching_frames=len(reads) if match else 0)
 
 import sqlite3,unicodedata
 from datetime import datetime
@@ -437,6 +444,14 @@ def transmit(c,req):
         op=req.get('op')
         if req.get('revision')!=cfg['revision']:
             output(dict(error='Fel profil. Kontrollera installationen.'));return
+        if op=='check5':output(fixture());return
+        if op=='quality':output(verify.dashboard(req));return
+        if op=='sync5':output(verify.batch(req));return
+        if op=='judge':
+            reply=verify.decide(req)
+            output(reply)
+            if reply.get('saved'):index.display(c)
+            return
         if op in ('form','correct','enroll'):
             reply=edit_request(req)
             output(reply)
@@ -583,17 +598,308 @@ def edit_request(req):
     with index.lock:
         row=index.db.execute('SELECT record FROM events WHERE id=? AND test=?',(uid,int(test))).fetchone()
         raw=json.loads(row[0])['num'] if row else ''
-        return locations.change(req,raw,bool(row))
+        reply=locations.change(req,raw,bool(row))
+        if reply.get('saved') and not test and req['op']=='correct':
+            verify.manual_edit(uid,plate(req.get('num')),req.get('side',''))
+        return reply
 
-def observe(state,item):
-    seq=state['seq']
-    num=plate(item.get('recognized_license_plate'))
-    if len(seq)>=2:
-        side={(OUTSIDE,INSIDE):'shop',(INSIDE,OUTSIDE):'yard'}.get(tuple(seq),'unknown')
-        if state.get('side')!=side:
-            state['side']=side
-            locations.note(item['id'],float(item['frame_time']),state.get('best'),side)
-    if num:locations.note(item['id'],float(item['frame_time']),num)
+SETTINGS=cfg
+# 0.5.0. All state is local. Source observations and human references are separate.
+from datetime import timedelta
+
+MIN_SCORE=float(SETTINGS.get("min_score",85))/100
+WITNESSES=set(SETTINGS.get("witnesses",[]))
+SITE_TZ=ZoneInfo(SETTINGS["time_zone"])
+STATUS={"auto":"Verifierad","wait":"Preliminär","conflict":"Motstridig",
+        "seen":"Observerad","manual":"Manuellt verifierad","reject":"Avvisad","skip":"Ej bedömbar"}
+SIDES={"in":"shop","out":"yard"}
+def confidence(x):
+    return float(x) if type(x) in (float,int) and 0<=x<=1 else 0.
+
+def verdict(s):
+    f=s['lpr']
+    numbers=set(s['ocr'])|set(s['plates'])
+    if f:numbers.add(f)
+    strong=bool(f and s['score']>=MIN_SCORE)
+    agree=bool(s['ai'] and s['ai']==f)
+    identity='conflict' if len(numbers)>1 else 'trusted' if strong else 'candidate' if numbers else 'unknown'
+    direct=s['dir'] in SIDES
+    supported=agree or bool(s['witness']) or not s['ai_on']
+    reasons=[]
+    if identity=='conflict':reasons.append("Olika regnummer")
+    if not direct:reasons.append("Zonföljden är oklar")
+    if s.get('motion_conflict'):reasons.append("Bildriktning avviker")
+    if s.get('duplicate'):reasons.append("Möjlig dubbelregistrering")
+    if s.get('repeat'):reasons.append("Samma plats igen")
+    if not f:reasons.append("Frigate saknar nummer")
+    elif not strong:reasons.append("Låg eller saknad LPR-poäng")
+    if s['ai_on'] and not supported:reasons.append("Saknar bekräftelse")
+    if s.get("fallback"):reasons.append("Bildanalys saknas")
+    if s.get("unreadable"):reasons.append("Skylt syns inte i bildanalysen")
+    conflict=identity=='conflict' or s.get('motion_conflict') or s.get('unreadable')
+    status='conflict' if conflict else 'auto' if not reasons else 'wait' if numbers else 'seen'
+    return dict(status=status,identity=identity,direction_ok=direct and not s.get('motion_conflict'),
+                placement=SIDES.get(s['dir']) if status=='auto' else None,
+                reasons=reasons,prediction=f or s['ai'] or '')
+
+class Verifier:
+    def __init__(self,places):
+        self.p=places
+        self.db=places.db
+        self.lock=places.lock
+        self.busy=set()
+        self.db.executescript("""
+        CREATE TABLE IF NOT EXISTS verified(id TEXT PRIMARY KEY, ts REAL, ver INTEGER, data TEXT);
+        CREATE INDEX IF NOT EXISTS verified_time ON verified(ts);
+        CREATE TABLE IF NOT EXISTS revisions(id TEXT, ver INTEGER, ts REAL, data TEXT, PRIMARY KEY(id,ver));
+        CREATE TABLE IF NOT EXISTS inbox(id TEXT PRIMARY KEY, ts REAL, payload TEXT);
+        CREATE TABLE IF NOT EXISTS local_outbox(id TEXT PRIMARY KEY, ver INTEGER, ts REAL);
+        CREATE TABLE IF NOT EXISTS readings(camera TEXT,id TEXT,ts REAL,num TEXT,score REAL,
+                    PRIMARY KEY(camera,id,num));
+        CREATE INDEX IF NOT EXISTS readings_time ON readings(ts);
+        """)
+        self.clean()
+    def clean(self):
+        with self.lock,self.db:
+            cutoff=time.time()-LOG_DAYS*86400
+            self.db.execute("DELETE FROM verified WHERE ts<?",(cutoff,))
+            self.db.execute("DELETE FROM revisions WHERE id NOT IN (SELECT id FROM verified)")
+            self.db.execute("DELETE FROM local_outbox WHERE id NOT IN (SELECT id FROM verified)")
+            self.db.execute("DELETE FROM inbox WHERE ts<?",(cutoff,))
+            self.db.execute("DELETE FROM readings WHERE ts<?",(time.time()-3600,))
+    def read(self,uid):
+        row=self.db.execute("SELECT data FROM verified WHERE id=?",(uid,)).fetchone()
+        return json.loads(row[0]) if row else None
+    def save(self,s):
+        s['ver']=s.get('ver',0)+1
+        data=json.dumps(s,ensure_ascii=False)
+        uid,v=s['id'],s['ver']
+        self.db.execute('INSERT OR REPLACE INTO verified VALUES(?,?,?,?)',(uid,s['ts'],v,data))
+        self.db.execute('INSERT INTO revisions VALUES(?,?,?,?)',(uid,v,time.time(),data))
+        self.db.execute('INSERT OR REPLACE INTO local_outbox VALUES(?,?,?)',(uid,v,time.time()))
+    def stage(self,item,state):
+        # Persist only the fields used for analysis, never raw MQTT packets.
+        keep={k:item.get(k) for k in ('id','start_time','end_time','frame_time','camera','label')}
+        if isinstance(item.get('snapshot'),dict) and type(item['snapshot'].get('frame_time')) in (int,float):
+            keep['snapshot']={'frame_time':item['snapshot']['frame_time']}
+        if not time.time()-86400<float(keep['start_time'])<=float(keep['end_time'])<=time.time()+30:return
+        with self.lock,self.db:
+            if self.read(item['id']):return
+            self.db.execute('INSERT OR IGNORE INTO inbox VALUES(?,?,?)',
+                            (item['id'],item['end_time'],json.dumps([keep,state])))
+        self.pump()
+    def pump(self):
+        with self.lock:
+            for uid,raw in self.db.execute("SELECT id,payload FROM inbox ORDER BY ts LIMIT 40"):
+                if uid in self.busy:continue
+                if jobs.full():break
+                e,s=json.loads(raw)
+                try:jobs.put_nowait((e,s,False))
+                except queue.Full:break
+                self.busy.add(uid)
+    def remember(self,cam,uid,t,num,score):
+        num=plate(num)
+        if not num or cam not in WITNESSES|{CAM} or not re.fullmatch(ID_PATTERN,uid or ''):return
+        t=float(t)
+        if not time.time()-180<t<time.time()+30:return
+        val=confidence(score)
+        with self.lock,self.db:
+            self.db.execute("""INSERT INTO readings VALUES(?,?,?,?,?)
+                ON CONFLICT(camera,id,num) DO UPDATE SET score=MAX(score,excluded.score),
+                ts=MIN(ts,excluded.ts)""",(cam,uid,t,num,val))
+            if cam==CAM:
+                rows=[self.read(uid)]
+            else:
+                rows=[json.loads(r[0]) for r in self.db.execute(
+                    "SELECT data FROM verified WHERE ts BETWEEN ? AND ?",(t-120,t+20))]
+            for s in rows:
+                if not s or s.get("review") or s.get('manual_edit'):continue
+                before=json.dumps(s,sort_keys=True)
+                self.combine(s)
+                if json.dumps(s,sort_keys=True)!=before:
+                    self.project(s)
+                    self.save(s)
+    def combine(self,s):
+        readings=self.db.execute("SELECT num,score FROM readings WHERE id=? AND camera=? ORDER BY score DESC,num",(s["id"],CAM)).fetchall()
+        scores=dict(s['plates'])
+        for num,val in readings:scores[num]=max(scores.get(num,0),val)
+        s['plates']=scores
+        if scores:
+            s['lpr']=max(scores,key=scores.get)
+            s['score']=scores[s['lpr']]
+        s['witness']=sorted(set(s.get("witness",[]))|{cam for cam, in self.db.execute(
+            """SELECT DISTINCT a.camera FROM readings a WHERE a.num=? AND a.score>=?
+            AND a.ts BETWEEN ? AND ? AND NOT EXISTS
+            (SELECT 1 FROM readings b WHERE b.camera=a.camera AND b.id=a.id AND b.num<>a.num)""",
+            (s['lpr'],MIN_SCORE,s['end']-15,s['end']+20)) if cam in WITNESSES})
+        s.update(verdict(s))
+    def project(self,s):
+        uid=s['id']
+        # Never overwrite a newer placement or an explicit manual move.
+        if self.db.execute("SELECT 1 FROM corrections WHERE id=? AND test=0",(uid,)).fetchone():return
+        if s['status']=='auto':
+            self.db.execute("INSERT OR REPLACE INTO presence VALUES(?,?,?,?,0)",(uid,s['end'],s['prediction'],s['placement']))
+            self.p._sync(uid)
+        elif s['status']=='conflict':
+            self.db.execute("UPDATE presence SET conflict=1 WHERE id=? AND side IN ('shop','yard')",(uid,))
+    def finish(self,item,state,result):
+        uid=item['id']
+        with self.lock,self.db:
+            prior=self.read(uid)
+            if prior:return prior
+            t=float(item['end_time'])
+            f=plate(result.get('lpr')) or ''
+            a=plate(result.get('plate_candidate')) or ''
+            scores=dict(state.get("scores",{}))
+            if f:scores.setdefault(f,0)
+            move=result.get('image_motion')
+            d=route(state['seq'])
+            expected=SETTINGS.get("motion_in")
+            s=dict(id=uid,ts=float(item['start_time']),end=t,dir=d,seq=state['seq'],
+                camera=CAM,ai_on=bool(OL),lpr=f,ai=a,plates=scores,score=0,
+                ocr=result.get('reads',[]),frames=result.get("detail_count",0),motion=move,
+                fallback=result.get("source")=="unavailable",vehicle=result.get('vehicle',{}),
+                unreadable=result.get("plate_status")=="Ingen skylt synlig" and bool(f),
+                motion_conflict=bool(expected and d in SIDES and move in ('left_to_right','right_to_left')
+                                     and ((d=='in')!=(expected==move))),
+                latency=round(max(0,time.time()-t),1),review=None)
+            self.combine(s)
+            if s['prediction'] and d in SIDES:
+                previous=self.db.execute("""SELECT ts,side FROM presence WHERE num=? AND side IN
+                 ('shop','yard') AND conflict=0 AND ts<? ORDER BY ts DESC LIMIT 1""",(s['prediction'],t)).fetchone()
+                s['repeat']=bool(previous and previous[1]==SIDES[d])
+                s['duplicate']=any(r['prediction']==s['prediction'] and r['dir']==d and r['status']!='reject'
+                    for r in (json.loads(row[0]) for row in self.db.execute(
+                        "SELECT data FROM verified WHERE ts BETWEEN ? AND ?",(s['ts']-12,s['ts']+12))))
+                s.update(verdict(s))
+            s['first']={k:s[k] for k in ('status','prediction','dir','lpr','ai','score')}
+            self.project(s)
+            self.save(s)
+            return s
+    def done(self,uid):
+        with self.lock,self.db:
+            self.db.execute("DELETE FROM inbox WHERE id=?",(uid,))
+            self.busy.discard(uid)
+        self.pump()
+    def decide(self,req):
+        uid=req.get("id","")
+        action=req.get("action")
+        num=plate(req.get("num"))
+        direction=req.get("direction")
+        if action not in ('manual','reject','skip') or not isinstance(uid,str):
+            return dict(error='Ogiltigt val.')
+        if action=='manual' and (not num or direction not in ('in','out','unknown')):
+            return dict(error='Kontrollera regnummer och riktning.')
+        with self.lock,self.db:
+            s=self.read(uid)
+            if not s or req.get("ver")!=s['ver']:return dict(error='Nyare uppgifter finns. Öppna posten igen.')
+            actor=re.sub(r'[^a-zA-Z0-9ÅÄÖåäö ._-]','',str(req.get('actor','HA')))[:48] or 'HA'
+            apply=req.get('apply') is True and action=='manual' and direction in SIDES
+            original=s['first']['prediction']
+            prev=self.p.read(uid,False,original)
+            if apply and prev['stamp']>s['end']:
+                return dict(error='En nyare flytt finns. Spara utan att uppdatera platsen.')
+            s['review']=dict(action=action,actor=actor,at=time.time(),num=num if action=='manual' else '',
+                             direction=direction if action=='manual' else '',apply=apply)
+            s['status']=action
+            s.pop('manual_edit',None)
+            if action=='manual':
+                z=SIDES[direction] if apply else prev['side']
+                self.db.execute("INSERT OR REPLACE INTO corrections VALUES(?,0,?,?,?,?,?,?)",
+                                (uid,prev['rev']+1,time.time(),num,z,actor,prev['original']))
+                self.db.execute("INSERT INTO audit(id,test,ts,actor,old_num,new_num,old_side,new_side) VALUES(?,0,?,?,?,?,?,?)",
+                                (uid,time.time(),actor,prev['num'],num,prev['side'],z))
+                if apply:
+                    self.db.execute('INSERT OR REPLACE INTO presence VALUES(?,?,?,?,0)',(uid,s['end'],num,z))
+                    self.p._sync(uid)
+                elif prev['num']!=num or (direction in SIDES and SIDES[direction]!=prev['side']):
+                    self.db.execute("UPDATE presence SET conflict=1 WHERE id=? AND side IN ('shop','yard') AND ts<=?",(uid,s['end']))
+            if action!='manual' and s.get('human_correction') and prev['rev']==s['human_correction']:
+                self.db.execute("DELETE FROM corrections WHERE id=? AND test=0",(uid,))
+                self.db.execute("UPDATE presence SET conflict=1 WHERE id=? AND side IN ('yard','shop') AND ts<=?",(uid,s['end']))
+                s.pop('human_correction',None)
+            if action=='manual':s['human_correction']=prev['rev']+1
+            if action=='reject':
+                self.db.execute("UPDATE presence SET side='past' WHERE id=? AND ts<=?",(uid,s['end']))
+            self.save(s)
+            return dict(saved=True,ver=s['ver'])
+    def manual_edit(self,uid,num,side):
+        with self.lock,self.db:
+            row=self.read(uid)
+            if row:
+                row['manual_edit']=dict(num=num,side=side,at=time.time())
+                if (row['review'] or {}).get('num') and row['review']['num']!=num:
+                    row['review']=None
+                    row['status']='wait'
+                    row['reasons']=['Regnummer ändrat efter granskning']
+                self.save(row)
+    def batch(self,req):
+        with self.lock,self.db:
+            for entry in (req.get('ack') or [])[:12]:
+                if isinstance(entry,list) and len(entry)==2:
+                    self.db.execute('DELETE FROM local_outbox WHERE id=? AND ver=?',tuple(entry))
+            result=[json.loads(x[0]) for x in self.db.execute(
+                'SELECT v.data FROM local_outbox o JOIN verified v ON v.id=o.id ORDER BY o.ts LIMIT 10')]
+            return dict(events=result,remaining=self.db.execute("SELECT count(*) FROM local_outbox").fetchone()[0])
+    def dashboard(self,req):
+        day=req.get('day') or datetime.now(SITE_TZ).date().isoformat()
+        mode=req.get("mode","queue")
+        with self.lock:
+            start=datetime.fromisoformat(day).replace(tzinfo=SITE_TZ)
+            rows=[json.loads(x[0]) for x in self.db.execute(
+                "SELECT data FROM verified WHERE ts>=? AND ts<? ORDER BY ts DESC",
+                (start.timestamp(),(start+timedelta(days=1)).timestamp()))]
+            backlog=self.db.execute("SELECT count(*) FROM inbox").fetchone()[0]
+            dates=[r[0] for r in self.db.execute("SELECT ts FROM verified ORDER BY ts DESC")]
+            queued=self.db.execute("SELECT count(*) FROM local_outbox").fetchone()[0]
+        waiting=lambda s:s['status'] in ('conflict','wait','seen')
+        eligible=[s for s in rows if s['status']!='reject' and s['dir'] in SIDES]
+        refs=[s for s in rows if s['status']=='manual']
+        predicted=[s for s in refs if s['first']['prediction']]
+        dirs=[s for s in refs if s['review']['direction'] in SIDES]
+        total=len(eligible)
+        stats=dict(total=total,observations=len(rows),waiting=sum(map(waiting,rows)),
+            reviewed=len(refs),automatic=sum(s['first']['status']=='auto' for s in rows),
+            rejected=sum(s['status']=='reject' for s in rows),skipped=sum(s['status']=='skip' for s in rows),
+            lpr=sum(bool(s['first']['lpr']) for s in eligible),
+            extra=sum(not s['first']['lpr'] and bool(s['first']['ai']) for s in eligible),
+            matched=sum(s['first']['prediction']==s['review']['num'] for s in predicted),
+            sampled=len(predicted),direction_n=len(dirs),direction_ok=sum(s['dir']==s['review']['direction'] for s in dirs),
+            conflict=sum(s['first']['status']=='conflict' for s in rows),
+            latency=round(sum(s['latency'] for s in rows)/len(rows),1) if rows else None,
+            inbound=sum(s['dir']=='in' for s in eligible),outbound=sum(s['dir']=='out' for s in eligible))
+        subset=[s for s in rows if mode=='all' or mode=='queue' and waiting(s) or
+                mode=='sample' and s['status']=='auto' or mode=='reviewed' and s['review']]
+        offset=max(0,min(int(req.get('offset',0)),max(0,(len(subset)-1)//6*6)))
+        for s in subset[offset:offset+6]:
+            s['time']=datetime.fromtimestamp(s['ts'],SITE_TZ).strftime('%H:%M:%S')
+        return dict(version='0.5.0',day=day,stats=stats,backlog=backlog,pending=queued,
+                    available=sorted({datetime.fromtimestamp(t,SITE_TZ).date().isoformat() for t in dates},reverse=True),
+                    witnesses=len(WITNESSES),minimum=MIN_SCORE,offset=offset,count=len(subset),rows=subset[offset:offset+6])
+
+def fixture():
+    # No database, messages to other services, vehicles or real camera data.
+    base=dict(lpr="ABC123",score=.94,plates={"ABC123":.94},ocr=["ABC123"]*2,ai="ABC123",
+              dir="in",ai_on=True,witness=[])
+    samples=[base,dict(base,ocr=["ABC12A"],ai=""),dict(base,dir="unknown"),
+             dict(base,score=.54),dict(base,ai="",ocr=[],witness=["demo"])]
+    statuses=[verdict(x)["status"] for x in samples]
+    tmp=Places(":memory:")
+    try:
+        verify_test=Verifier(tmp)
+        ts=time.time()-5
+        rec=verify_test.finish(dict(id=str(int(ts))+"-demo",start_time=ts,end_time=ts+1),
+                dict(seq=[SETTINGS.get("outside","outside"),SETTINGS.get("inside","inside")]),
+                dict(lpr="ABC123",source='test',reads=["ABC12A"]))
+        saved=verify_test.decide(dict(id=rec['id'],ver=rec['ver'],action='manual',direction='in',num="ABC12A",apply=True))
+        day=datetime.fromtimestamp(ts,SITE_TZ).date().isoformat()
+        stats=verify_test.dashboard(dict(day=day))['stats']
+        if not (saved.get('saved') and stats['matched']==0 and stats['sampled']==1 and
+                tmp.report()['active'][0]['num']=="ABC12A" and
+                verify_test.batch(dict(ack=[[rec['id'],2]]))['remaining']==0):
+            return dict(results=[])
+        return dict(results=statuses)
+    finally:tmp.db.close()
 
 def init_mqtt(test):
     client=mqtt.Client(**({'callback_api_version':mqtt.CallbackAPIVersion.VERSION2} if hasattr(mqtt,'CallbackAPIVersion') else {}),client_id='mm-live-'+('check-' if test else 'gate-')+uuid.uuid4().hex[:8])
@@ -621,9 +927,14 @@ def init_mqtt(test):
                 try:
                     obj=json.loads(msg.payload)
                     p=plate(obj.get('plate'))
-                    if obj.get('type')=='lpr' and obj.get('camera')==CAM and p:
-                        locations.note(obj['id'],float(obj['timestamp']),p)
-                        if obj['id'] in tracks:tracks[obj['id']]['best']=p
+                    if obj.get('type')=='lpr' and p:
+                        cam=obj.get('camera')
+                        verify.remember(cam,obj['id'],obj['timestamp'],p,obj.get('score'))
+                        if cam==CAM and obj['id'] in tracks:
+                            st=tracks[obj['id']]
+                            scores=st.setdefault('scores',{})
+                            scores[p]=max(scores.get(p,0),confidence(obj.get('score')))
+                            st['best']=max(scores,key=scores.get)
                 except Exception as exc:logerr('lpr',exc)
         elif msg.topic=='homeassistant/status':
             if msg.payload==b'online':
@@ -664,7 +975,7 @@ def send(client,result,test):
         try:
             index.add(result,test)
             index.display(client)
-        except Exception as e:logerr('index',e)
+        except Exception as e:logerr('index',e);raise
     result['analysed_at']=int(time.time())
     info=client.publish(BASE+'/'+key,json.dumps(result),1,False)
     info.wait_for_publish(timeout=20)
@@ -707,12 +1018,14 @@ def run(test=False):
         while True:
             if time.monotonic()-last>600:
                 try:
+                    verify.clean()
                     index.prune()
                     trim_media()
                     locations.report()
                     later(c)
                 except Exception as e: logerr('prune',e)
                 last=time.monotonic()
+            verify.pump()
             if c.is_connected():
                 with open('/tmp/mqtt-ok','w') as f: f.write('ok')
             time.sleep(10)
@@ -725,22 +1038,31 @@ def run(test=False):
             except Exception as e: logerr('test',e)
             finally: jobs.task_done()
             continue
-        for attempt in range(3 if OL else 1):
-            try:
-                if OL:time.sleep((10,20,45)[attempt])
-                result=analyse(item,state,False)
-                send(c,result,False)
-                break
-            except Exception as e:
-                logerr('analysis '+str(attempt+1),e)
-                if attempt==2:
-                    try:send(c,fallback(item,state),False)
-                    except Exception as cause:logerr('fallback',cause)
-        jobs.task_done()
+        try:
+            result=None
+            for attempt in range(2 if OL else 1):
+                try:
+                    if OL:time.sleep((8,12)[attempt])
+                    result=analyse(item,state,False)
+                    break
+                except Exception as exc:logerr('analysis',exc)
+            result=result or fallback(item,state)
+            verified=verify.finish(item,state,result)
+            result.update(event_revision=verified['ver'],verification_status=verified['status'],
+                          plate_verified=verified['status']=='auto',lpr=verified['lpr'] or None,
+                          frigate_lpr_present=bool(verified['lpr']),schema_version=3)
+            send(c,result,False)
+            verify.done(item['id'])
+        except Exception as exc:
+            logerr('pending',exc)
+            with verify.lock:verify.busy.discard(item['id'])
+            time.sleep(3)
+        finally:jobs.task_done()
 if __name__=='__main__':
     import sys
     index=Index('/store/vehicles/log.db')
     locations=Places('/store/vehicles/places.db')
+    verify=Verifier(locations)
     try:
         if len(sys.argv)==1:
             print("Kontrollerar Frigate, lokal modell och MQTT",flush=True)

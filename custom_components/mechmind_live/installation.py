@@ -70,6 +70,13 @@ def profile(fields, time_zone):
         raise ValueError("Ange en lokal MQTT-värd.")
     if data["inside"] == data["outside"]:
         raise ValueError("Välj två olika zoner i Frigate.")
+    data['min_score']=count('min_score','LPR-gräns',1,100) if 'min_score' in fields else 85
+    extra=field('witnesses','bekräftande kameror',r'[a-zA-Z0-9_, -]{0,1600}')
+    data['witnesses']=[v.strip() for v in extra.split(',') if v.strip()]
+    if (len(data['witnesses'])>20 or data['camera'] in data['witnesses']
+            or any(not re.fullmatch(word,v) for v in data['witnesses'])):
+        raise ValueError('Ange högst 20 andra kamera-ID:n.')
+    data['motion_in']=field('motion_in','riktning',r'left_to_right|right_to_left|')
     if data["ai"]:
         data.update(
             ollama=origin("ollama", "Ollama"),

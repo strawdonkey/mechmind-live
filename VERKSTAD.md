@@ -1,4 +1,4 @@
-# MechMind Live 0.4.0 · Verkstad
+# MechMind Live 0.5.0 · Verkstad
 
 **Pilot för en passage per MQTT-broker.** Den nya adminpanelen **MechMind · Verkstad** har en lokal företagsprofil och en fordonslogg. Flödesredigeraren och simulatorn fungerar separat. Deras kartor ändrar ännu inte workerns två zoner.
 
@@ -14,6 +14,21 @@
 8. Välj **Öppna fordonsloggen**. Kontrollera status och prova **Testa senaste bilklippet** om ett avslutat klipp finns. Testposter har egen markering och påverkar inte verkliga placeringar. Verifiera därefter en verklig in- och utpassage. Statusen anger MQTT-kontakt och en matchande profilversion. När en ändrad profil sparas skapas ett nytt versions-ID. En avvikelse blockerar panelens fordonsredigering tills rätt stack är i drift. Den garanterar inte att kameran eller Ollama svarar.
 
 Vid ändring sparar du profilen på nytt och uppdaterar **samma stack** med den nya filen. Behåll volymen `logdata`. Formuläret distribuerar inte ändringar automatiskt. Vid avinstallation hanteras stack, volym och HA-profil separat. Säkerhetskopiera volymen innan byte eller avveckling. Starta aldrig två workrar med samma ämnen.
+
+## Verifiering
+
+Uppgradering från 0.4.0 kräver både ny panel och ny worker. Spara om profilen och uppdatera samma stack med bibehållen volym. Tidigare rader och manuella placeringar finns kvar. Verifieringsstatistik börjar med nya avslutade bilspår. Frigates ID är nyckel inom en installation. Systemet skapar inga retroaktiva referenser.
+
+1. Kör **Kör självtest** under dagens sammanfattning. Fem lokala regelprov och en tillfällig rättning i minnet körs utan verkliga fordon. Självtest och manuellt inlagda bilar påverkar inte statistiken.
+2. Välj dag och **Granska**. Jämför bilder, skylt, poäng, zonföljd och rörelseriktning. Ange korrekt skylt och riktning. **Bekräfta uppgifter** sparar en manuell referens. Markera rutan för att även applicera passagen på platslistan vid observationens tidpunkt.
+3. Välj **Ingen passage / dubblett** vid vändning eller felregistrering. Välj **Ej bedömbar** om bilderna inte räcker. Öppna **Granskade** för att ändra bedömning. En vanlig ändring via **Korrigera** avser drift och ger inget facit.
+4. Kontrollera även **Stickprov** bland automatiska träffar, exempelvis var femte. Vid låg trafik rekommenderas kontroll av samtliga. Att bara granska svåra fall ger en sned bild av precisionen.
+
+**Mätetal.** Passager är tydliga zonföljder minus avvisade. Nummer hittat är andelen av dessa med ett första förslag från Frigate eller, när det saknas, en entydig AI-kandidat. Det är täckning. Rätt regnummer är andelen korrekta ursprungsförslag bland de förslag som jämförts med manuella referenser. Riktning jämförs separat när verklig riktning är angiven. Tomt underlag visas som ett streck. Ett uteblivet kameraspår kräver en oberoende räkning för att upptäckas.
+
+**Regler.** Standardgräns 85 procent är en justerbar LPR-poäng, ingen garanti. AI-läget kräver samstämmighet med minst två tydliga AI-läsningar eller en konfigurerad stödkamera. Endast en primär tvåzonspassage styr riktning. Andra LPR-kameror kan ge stöd vid samma skylt med tillräcklig poäng från 15 sekunder före till 20 sekunder efter spårets slut. Välj enbart relevanta kameror vid samma passage. Rörelse i bilden används som konfliktkontroll om riktning är konfigurerad. Skilda läsningar, samma plats igen, möjlig dubblett inom 12 sekunder och oklar zonföljd kräver kontroll. Ett oidentifierat besök flyttar aldrig en känd bil. En annullerad passage kan behöva följas av manuell återställning av tidigare plats.
+
+**Lokal leverans.** SQLite lagrar väntande analysjobb, resultatversioner och senaste okvitterade version per ID under loggtiden. HA-panelen hämtar och kvitterar lokalt via media/request med sync5. Äldre kvittenser raderar inte nyare versioner. Antalet väntande kan öka medan panelen är stängd. Kvittens gäller webbläsarens mottagande, inte någon extern tjänst. Historik och lokala köer följer loggtiden. MQTT-avbrott före mottaget slutmeddelande kan fortfarande ge luckor. Flödesredigerarens och äldre HA-automatiseringars händelser är separata och ska inte användas som verifierade beslut. Ingen anslutning till MechMind App ingår.
 
 ## Använd loggen
 
