@@ -1,0 +1,19 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "MechMind Live – add a crossing",
+        "description": "Choose a Frigate camera tracking vehicles through both zones. If enabled, plates in local events may be stored by Home Assistant and other integrations.",
+        "data": {
+          "prefix": "MQTT prefix",
+          "camera": "Frigate camera name",
+          "outside": "Outside zone",
+          "inside": "Inside zone",
+          "include_plate": "Include the plate in local HA events"
+        }
+      }
+    },
+    "error": {"invalid_names": "Use distinct zones. Use letters A–Z, numbers, hyphens or underscores. The prefix also accepts multiple levels."},
+    "abort": {"already_configured": "This camera and prefix are already configured."}
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "MechMind Live – lägg till en passage",
+        "description": "Välj en Frigate-kamera där samma fordon kan följas genom två zoner. Om du delar registreringsnumret kan det sparas av Home Assistant och andra integrationer.",
+        "data": {
+          "prefix": "MQTT-prefix",
+          "camera": "Kamerans namn i Frigate",
+          "outside": "Yttre zon",
+          "inside": "Inre zon",
+          "include_plate": "Inkludera registreringsnummer i lokala HA-händelser"
+        }
+      }
+    },
+    "error": {"invalid_names": "Ange två olika zoner. Använd A–Z, a–z, siffror, bindestreck eller understreck. Prefixet kan även ha flera nivåer."},
+    "abort": {"already_configured": "Kameran finns redan för det här prefixet."}
+  }
+}
