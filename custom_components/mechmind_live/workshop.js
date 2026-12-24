@@ -239,7 +239,7 @@
         elem("p","quiet",s.automatic+" automatiskt verifierade · "+s.conflict+" ursprungliga konflikter · "+s.reviewed+" manuella referenser · "+s.rejected+" avvisade · "+s.skipped+" ej bedömbara"),
         elem("p","quiet","Frigate "+pct(s.lpr,s.total)+" · "+(s.total-s.lpr-s.extra)+" utan nummer · tid till resultat "+(s.latency==null?"–":s.latency+" s")+" i snitt."),
         elem("p","quiet","Passager räknas vid tydlig zonföljd, exklusive avvisade. Nummer hittat inkluderar förslag. Rätt regnummer jämför första förslaget med din manuella kontroll. Granska även stickprov för ett mer rättvisande resultat."),
-        elem("p","quiet","LPR-gräns "+Math.round(d.minimum*100)+" % · "+d.witnesses+" extra kameror · "+d.pending+" väntar på lokal kvittens · v"+d.version),
+        elem("p","quiet","LPR-gräns "+Math.round(d.minimum*100)+" % · Regelversion "+d.policy_rev+" · "+d.witnesses+" extra kameror · "+d.pending+" väntar på lokal kvittens · v"+d.version),
         check,answer);
       const tabs=elem("div","qTabs");
       for(const [k,name] of [["queue","Granska "+s.waiting],["sample","Stickprov"],["reviewed","Granskade"],["all","Alla"]]){
@@ -467,7 +467,7 @@
       `);
       this.shadowRoot.replaceChildren(css,main);
       const menu=elem("ha-menu-button");menu.hass=this.h;
-      title.append(elem("small","muted","MECHMIND LIVE  /  0.5.0"),elem("h2","",edit?"Konfigurera verkstad":f.name));
+      title.append(elem("small","muted","MECHMIND LIVE  /  0.6.0"),elem("h2","",edit?"Konfigurera verkstad":f.name));
       nav.append(menu,title);
       if(!edit || f.name)nav.append(button(edit?"Visa fordon":"Inställningar",()=>this.render(!edit)));
       main.append(nav);
@@ -489,7 +489,7 @@
       let g=group("1 · Kamera och riktning","Använd Frigates ID för kameran och två åtskilda zoner. Yttre → inre betyder in i verkstaden. Omvänd ordning betyder ut på gården.");
       add(g,"name","Anläggning");add(g,"camera","Kamera-ID");add(g,"outside","Yttre zon");add(g,"inside","Inre zon");
       add(g,"width","Detekteringens bredd (px)","",128,16384);add(g,"height","Detekteringens höjd (px)","",96,16384);
-      add(g,"min_score","Minsta LPR-poäng (%)","",1,100,"85");
+      add(g,"min_score","Startvärde för LPR (%)","",1,100,"85");
       const witness=add(g,"witnesses","Andra LPR-kameror (valfritt)","Kamera-ID:n med kommatecken");
       witness.value=(f.witnesses||[]).join(", ");
       const motion=elem("select"),lab=elem("label","","Rörelse vid inkörning");
@@ -500,7 +500,7 @@
       add(g,"api","Frigate internt","http://värd:port");add(g,"web","Frigate för webbläsaren","https://värd:port");add(g,"network","Frigates Docker-nät");
       add(g,"broker","MQTT-värd","Utan protokoll");add(g,"port","MQTT-port","",1,65535,"1883");add(g,"prefix","Frigates MQTT-prefix","Se Frigates inställningar");
       g=group("3 · Tid och historik","Efter den valda tiden visas en påminnelse. Bekräftade platser ligger kvar även när äldre loggposter rensas. Tidszonen hämtas från Home Assistant.");
-      add(g,"hours","Kontrollera plats efter (timmar)","",1,8760);add(g,"days","Logg och ändringshistorik (dygn)","",1,365);
+      add(g,"hours","Startvärde för påminnelse (timmar)","",1,8760);add(g,"days","Logg och ändringshistorik (dygn)","",1,365);
       const toggle=elem("label","check","Använd lokal bildanalys med Ollama"), ai=elem("input");
       ai.type="checkbox";ai.checked=!!f.ai;toggle.prepend(ai);form.append(toggle);
       g=group("4 · Bildanalys","Bildserier skickas till den lokala modellen. Den föreslår märke, modell, färg, riktning och skylt. Förslagen styr inga portar. Ange 0 för att avstå från bildarkiv.");

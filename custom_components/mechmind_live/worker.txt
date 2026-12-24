@@ -215,7 +215,7 @@ def analyse(event,state,test):
                 p=plate(reply['plate'])
                 if p: reads.append(p)
             except Exception as e: logerr('ocr',e)
-    match=reads[0] if len(reads)>=2 and len(set(reads))==1 else None
+    match=reads[0] if len(reads)>=active_policy()['reads'] and len(set(reads))==1 else None
     lpr=state.get('best')
     status=classify(lpr,match,reads,visibility)
     if 'locations' in globals():
@@ -444,6 +444,7 @@ def transmit(c,req):
         op=req.get('op')
         if req.get('revision')!=cfg['revision']:
             output(dict(error='Fel profil. Kontrollera installationen.'));return
+        if op=='policy6':output(locations.policies.request(req));return
         if op=='check5':output(fixture());return
         if op=='quality':output(verify.dashboard(req));return
         if op=='sync5':output(verify.batch(req));return
@@ -504,6 +505,7 @@ class Places:
         CREATE TABLE IF NOT EXISTS corrections(id TEXT, test INTEGER, rev INTEGER, ts REAL, num TEXT, side TEXT, actor TEXT, original TEXT, PRIMARY KEY(id,test));
         CREATE TABLE IF NOT EXISTS audit(seq INTEGER PRIMARY KEY, id TEXT, test INTEGER, ts REAL, actor TEXT, old_num TEXT, new_num TEXT, old_side TEXT, new_side TEXT);
         """)
+        self.policies=Policies(self)
     def note(self,uid,t,num=None,side=None,conflict=False):
         if not re.fullmatch(ID_PATTERN,uid or '') or not time.time()-86400<t<time.time()+30:return
         with self.lock,self.db:
@@ -558,7 +560,7 @@ class Places:
                 return dict(error='Posten har ändrats. Öppna den igen.')
             p=plate(req.get('num'))
             side=req.get('side','')
-            if not p:return dict(error='Ange ett nummer i format ABC123 eller ABC12A.')
+            if not (permitted(p,self.policies.current) or (not create and p and p==state['num'] and side=='gone')):return dict(error='Regnumret följer inte aktiva skyltformat.')
             if side not in ('','shop','yard','gone') or (create and side not in ('shop','yard')):return dict(error='Välj placering.')
             now=time.time()
             active=self.db.execute("SELECT id,ts FROM presence WHERE id!=? AND num=? AND side IN ('shop','yard') AND conflict=0",(uid,p)).fetchone()
@@ -587,10 +589,10 @@ class Places:
             if p and p in found:continue
             if p and not conf:found.add(p)
             if z=='gone':continue
-            a=dict(id=uid,ts=t,num=p or '',side=z,conflict=bool(conf),manual=bool(edit and edit>=t),old=now-t>REVIEW_HOURS*3600)
+            a=dict(id=uid,ts=t,num=p or '',side=z,conflict=bool(conf),manual=bool(edit and edit>=t),old=now-t>self.policies.current['hours']*3600)
             if not p or conf or z not in ('yard','shop'):other.append(a)
             else:active.append(a)
-        return dict(active=active,review=other[:50],review_count=len(other),review_hours=REVIEW_HOURS)
+        return dict(active=active,review=other[:50],review_count=len(other),review_hours=self.policies.current['hours'])
 def edit_request(req):
     uid=req.get('id','')
     test=req.get('test') is True
@@ -604,7 +606,7 @@ def edit_request(req):
         return reply
 
 SETTINGS=cfg
-# 0.5.0. All state is local. Source observations and human references are separate.
+# 0.6.0. All state is local. Source observations and human references are separate.
 from datetime import timedelta
 
 MIN_SCORE=float(SETTINGS.get("min_score",85))/100
@@ -613,6 +615,78 @@ SITE_TZ=ZoneInfo(SETTINGS["time_zone"])
 STATUS={"auto":"Verifierad","wait":"Preliminär","conflict":"Motstridig",
         "seen":"Observerad","manual":"Manuellt verifierad","reject":"Avvisad","skip":"Ej bedömbar"}
 SIDES={"in":"shop","out":"yard"}
+# Immutable per-observation policy. Never use user-provided regular expressions.
+DEFAULT_RULES=dict(digits=True,letter=True,minimum=round(MIN_SCORE*100),reads=2,
+                   duplicate=12,hours=REVIEW_HOURS,manual=False)
+def validate_policy(data):
+    if type(data)!=dict or set(data)!=set(DEFAULT_RULES):
+        raise ValueError("Ofullständiga regler. Läs in igen.")
+    for key in ('digits','letter','manual'):
+        if type(data[key])!=bool:raise ValueError("Ogiltigt val.")
+    if not (data['digits'] or data['letter']):
+        raise ValueError("Välj minst ett skyltformat.")
+    for key,lo,hi in [('minimum',1,100),('reads',2,3),('duplicate',1,300),('hours',1,8760)]:
+        if type(data[key])!=int or not lo<=data[key]<=hi:
+            raise ValueError("Kontrollera gränsvärdena.")
+    return dict(data)
+
+def permitted(num,rules):
+    p=plate(num)
+    return bool(p and rules['digits' if p[-1].isdigit() else 'letter'])
+
+def preview_policy(rules,example):
+    raw=example.get('number','')
+    score=example.get('score')
+    count=example.get('reads')
+    if (type(raw)!=str or len(raw)>24 or type(score)!=int or not 0<=score<=100 or
+        type(count)!=int or not 0<=count<=3):
+        raise ValueError("Kontrollera testvärdena.")
+    p=plate(raw)
+    if not p:return dict(status='wait',accepted=False,reasons=['Okänt skyltformat'])
+    s=dict(lpr=p,plates={p:score/100},ai=p if count>=rules['reads'] else '',
+           ocr=[p]*count,score=score/100,ai_on=bool(OL),dir='in',witness=[],policy=rules)
+    return dict(**verdict(s),accepted=permitted(p,rules),number=p)
+
+class Policies:
+    def __init__(self,places):
+        self.p=places
+        with places.lock,places.db:
+            places.db.execute("""CREATE TABLE IF NOT EXISTS live_rules(
+                rev INTEGER PRIMARY KEY, ts REAL, data TEXT NOT NULL)""")
+            row=places.db.execute('SELECT rev,data FROM live_rules ORDER BY rev DESC LIMIT 1').fetchone()
+            self.rev,self.current=(row[0],validate_policy(json.loads(row[1]))) if row else (0,dict(DEFAULT_RULES))
+    def request(self,req):
+        with self.p.lock:
+            try:
+                op=req.get('action')
+                if op in ('preview','save'):
+                    draft=validate_policy(req.get('rules'))
+                    if op=='preview':
+                        if not isinstance(req.get('example'),dict):raise ValueError("Testvärden saknas.")
+                        return preview_policy(draft,req['example'])
+                    if type(req.get('rev'))!=int or req['rev']!=self.rev:
+                        raise ValueError("Reglerna har ändrats. Läs in igen.")
+                    if draft!=self.current:
+                        with self.p.db:
+                            self.p.db.execute('INSERT INTO live_rules VALUES(?,?,?)',
+                                              (self.rev+1,time.time(),json.dumps(draft)))
+                            self.p.db.execute('DELETE FROM live_rules WHERE rev<=?',(self.rev-50,))
+                        self.rev+=1
+                        self.current=draft
+                elif op!='read':raise ValueError("Okänd åtgärd.")
+                return dict(rev=self.rev,rules=self.current,ai=bool(OL),version='0.6.0')
+            except ValueError as exc:return dict(error=str(exc))
+
+def active_policy():
+    return locations.policies.current if 'locations' in globals() else DEFAULT_RULES
+
+def rules_message(msg):
+    if msg.retain or len(msg.payload)>1100:return
+    data=json.loads(msg.payload)
+    if not isinstance(data,dict) or not re.fullmatch('[a-f0-9]{24}',str(data.get('nonce',''))):return
+    if data.get('action') not in ('read','preview','save'):return
+    return dict(data,op='policy6',_ready=time.monotonic()+.8)
+
 def confidence(x):
     return float(x) if type(x) in (float,int) and 0<=x<=1 else 0.
 
@@ -620,7 +694,9 @@ def verdict(s):
     f=s['lpr']
     numbers=set(s['ocr'])|set(s['plates'])
     if f:numbers.add(f)
-    strong=bool(f and s['score']>=MIN_SCORE)
+    policy=s.get('policy',DEFAULT_RULES)
+    allowed_format=permitted(f,policy)
+    strong=bool(allowed_format and s['score']>=policy['minimum']/100)
     agree=bool(s['ai'] and s['ai']==f)
     identity='conflict' if len(numbers)>1 else 'trusted' if strong else 'candidate' if numbers else 'unknown'
     direct=s['dir'] in SIDES
@@ -632,8 +708,10 @@ def verdict(s):
     if s.get('duplicate'):reasons.append("Möjlig dubbelregistrering")
     if s.get('repeat'):reasons.append("Samma plats igen")
     if not f:reasons.append("Frigate saknar nummer")
+    elif not allowed_format:reasons.append("Skyltformatet är avstängt")
     elif not strong:reasons.append("Låg eller saknad LPR-poäng")
     if s['ai_on'] and not supported:reasons.append("Saknar bekräftelse")
+    if policy["manual"]:reasons.append("Manuell granskning krävs")
     if s.get("fallback"):reasons.append("Bildanalys saknas")
     if s.get("unreadable"):reasons.append("Skylt syns inte i bildanalysen")
     conflict=identity=='conflict' or s.get('motion_conflict') or s.get('unreadable')
@@ -720,6 +798,7 @@ class Verifier:
                     self.project(s)
                     self.save(s)
     def combine(self,s):
+        policy=s.setdefault('policy',dict(DEFAULT_RULES))
         readings=self.db.execute("SELECT num,score FROM readings WHERE id=? AND camera=? ORDER BY score DESC,num",(s["id"],CAM)).fetchall()
         scores=dict(s['plates'])
         for num,val in readings:scores[num]=max(scores.get(num,0),val)
@@ -731,7 +810,7 @@ class Verifier:
             """SELECT DISTINCT a.camera FROM readings a WHERE a.num=? AND a.score>=?
             AND a.ts BETWEEN ? AND ? AND NOT EXISTS
             (SELECT 1 FROM readings b WHERE b.camera=a.camera AND b.id=a.id AND b.num<>a.num)""",
-            (s['lpr'],MIN_SCORE,s['end']-15,s['end']+20)) if cam in WITNESSES})
+            (s['lpr'],policy['minimum']/100,s['end']-15,s['end']+20)) if cam in WITNESSES})
         s.update(verdict(s))
     def project(self,s):
         uid=s['id']
@@ -749,14 +828,17 @@ class Verifier:
             if prior:return prior
             t=float(item['end_time'])
             f=plate(result.get('lpr')) or ''
-            a=plate(result.get('plate_candidate')) or ''
+            policy=self.p.policies.current
+            observations=result.get('reads',[])
+            a=plate(observations[0]) if len(observations)>=policy['reads'] and len(set(observations))==1 else ''
+            a=a or ''
             scores=dict(state.get("scores",{}))
             if f:scores.setdefault(f,0)
             move=result.get('image_motion')
             d=route(state['seq'])
             expected=SETTINGS.get("motion_in")
             s=dict(id=uid,ts=float(item['start_time']),end=t,dir=d,seq=state['seq'],
-                camera=CAM,ai_on=bool(OL),lpr=f,ai=a,plates=scores,score=0,
+                policy=dict(policy),policy_rev=self.p.policies.rev,camera=CAM,ai_on=bool(OL),lpr=f,ai=a,plates=scores,score=0,
                 ocr=result.get('reads',[]),frames=result.get("detail_count",0),motion=move,
                 fallback=result.get("source")=="unavailable",vehicle=result.get('vehicle',{}),
                 unreadable=result.get("plate_status")=="Ingen skylt synlig" and bool(f),
@@ -770,7 +852,7 @@ class Verifier:
                 s['repeat']=bool(previous and previous[1]==SIDES[d])
                 s['duplicate']=any(r['prediction']==s['prediction'] and r['dir']==d and r['status']!='reject'
                     for r in (json.loads(row[0]) for row in self.db.execute(
-                        "SELECT data FROM verified WHERE ts BETWEEN ? AND ?",(s['ts']-12,s['ts']+12))))
+                        "SELECT data FROM verified WHERE ts BETWEEN ? AND ?",(s['ts']-policy['duplicate'],s['ts']+policy['duplicate']))))
                 s.update(verdict(s))
             s['first']={k:s[k] for k in ('status','prediction','dir','lpr','ai','score')}
             self.project(s)
@@ -791,6 +873,8 @@ class Verifier:
         if action=='manual' and (not num or direction not in ('in','out','unknown')):
             return dict(error='Kontrollera regnummer och riktning.')
         with self.lock,self.db:
+            if action=='manual' and not permitted(num,self.p.policies.current):
+                return dict(error='Regnumret följer inte aktiva skyltformat.')
             s=self.read(uid)
             if not s or req.get("ver")!=s['ver']:return dict(error='Nyare uppgifter finns. Öppna posten igen.')
             actor=re.sub(r'[^a-zA-Z0-9ÅÄÖåäö ._-]','',str(req.get('actor','HA')))[:48] or 'HA'
@@ -873,9 +957,9 @@ class Verifier:
         offset=max(0,min(int(req.get('offset',0)),max(0,(len(subset)-1)//6*6)))
         for s in subset[offset:offset+6]:
             s['time']=datetime.fromtimestamp(s['ts'],SITE_TZ).strftime('%H:%M:%S')
-        return dict(version='0.5.0',day=day,stats=stats,backlog=backlog,pending=queued,
+        return dict(version='0.6.0',day=day,stats=stats,backlog=backlog,pending=queued,
                     available=sorted({datetime.fromtimestamp(t,SITE_TZ).date().isoformat() for t in dates},reverse=True),
-                    witnesses=len(WITNESSES),minimum=MIN_SCORE,offset=offset,count=len(subset),rows=subset[offset:offset+6])
+                    witnesses=len(WITNESSES),minimum=self.p.policies.current['minimum']/100,policy_rev=self.p.policies.rev,offset=offset,count=len(subset),rows=subset[offset:offset+6])
 
 def fixture():
     # No database, messages to other services, vehicles or real camera data.
@@ -914,13 +998,20 @@ def init_mqtt(test):
         if not test:
 
             c.publish(status,'online',1,True)
-            c.subscribe([(PREFIX+'/events',1),(PREFIX+'/tracked_object_update',1),(MEDIA+'/request',0),('homeassistant/status',1),(BASE+'/log/set/+',1),(BASE+'/test/request',0)])
+            c.subscribe([(PREFIX+'/events',1),(PREFIX+'/tracked_object_update',1),(MEDIA+'/request',0),(BASE+'/rules/request',0),('homeassistant/status',1),(BASE+'/log/set/+',1),(BASE+'/test/request',0)])
             threading.Timer(3,later,args=(c,)).start()
         ready.set()
     def receive(c,u,msg):
-        if msg.topic==MEDIA+'/request':
+        if msg.topic==BASE+'/rules/request':
+            try:
+                task=rules_message(msg)
+                if task:mail.put_nowait(task)
+            except Exception as exc:logerr('policy',exc)
+        elif msg.topic==MEDIA+'/request':
             if not msg.retain and len(msg.payload)<1800:
-                try:mail.put_nowait(dict(json.loads(msg.payload),_ready=time.monotonic()+0.8))
+                try:
+                    task=json.loads(msg.payload)
+                    if task.get('op')!='policy6':mail.put_nowait(dict(task,_ready=time.monotonic()+0.8))
                 except Exception as exc:logerr('request',exc)
         elif msg.topic==PREFIX+'/tracked_object_update':
             if not msg.retain and len(msg.payload)<10000:

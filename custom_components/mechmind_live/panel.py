@@ -75,10 +75,70 @@ async def workshop(hass, connection, msg):
         connection.send_error(msg["id"], "invalid_profile", str(exc))
 
 
+@websocket_api.websocket_command({
+    vol.Required("type"): "mechmind_live/rules",
+    vol.Required("action"): vol.In(["read", "preview", "save"]),
+    vol.Optional("rules"): dict,
+    vol.Optional("example"): dict,
+    vol.Optional("rev"): int,
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def rules(hass, connection, msg):
+    """Ask the local worker to read, evaluate or commit a bounded policy."""
+    import asyncio
+    import json
+    import secrets
+    from homeassistant.components import mqtt
+
+    base = "mechmind/live/workshop/v1"
+    nonce = secrets.token_hex(12)
+    packet = {key: msg[key] for key in ("action", "rules", "rev", "example") if key in msg}
+    packet["nonce"] = nonce
+    profile_data = await hass.data["mechmind_live.workshop"].async_load()
+    if not profile_data or not profile_data.get("revision"):
+        connection.send_error(msg["id"], "no_profile", "Skapa först en profil under Verkstad.")
+        return
+    packet["revision"] = profile_data["revision"]
+    wire = json.dumps(packet, ensure_ascii=False)
+    if len(wire.encode()) > 1100:
+        connection.send_error(msg["id"], "invalid", "För stora indata.")
+        return
+    done = asyncio.get_running_loop().create_future()
+
+    @callback
+    def receive(message):
+        if done.done() or message.retain or len(message.payload) > 4000:
+            return
+        try:
+            part, total, raw = json.loads(message.payload)
+            if part == 0 and total == 1:
+                result = json.loads(raw)
+                if isinstance(result, dict):
+                    done.set_result(result)
+        except (ValueError, TypeError):
+            return
+
+    unsubscribe = None
+    try:
+        async with asyncio.timeout(12):
+            unsubscribe = await mqtt.async_subscribe(hass, f"{base}/media/reply/{nonce}", receive, qos=1)
+            await mqtt.async_publish(hass, f"{base}/rules/request", wire, qos=0, retain=False)
+            result = await done
+        connection.send_result(msg["id"], result)
+    except Exception:
+        connection.send_error(msg["id"], "offline", "Svar saknas. Läs in igen och kontrollera MQTT och worker 0.6.0.")
+    finally:
+        if unsubscribe is not None:
+            unsubscribe()
+
+
 async def register(hass):
+    websocket_api.async_register_command(hass, rules)
     hass.data["mechmind_live.workshop"] = Store(hass, 1, "mechmind_live.workshop", private=True)
     websocket_api.async_register_command(hass, workshop)
     await hass.http.async_register_static_paths([
+        StaticPathConfig("/mechmind_live_assets/rules.js", str(Path(__file__).with_name("rules.js")), False),
         StaticPathConfig(URL, str(Path(__file__).with_name("editor.js")), False),
         StaticPathConfig("/mechmind_live_assets/workshop.js", str(Path(__file__).with_name("workshop.js")), False),
     ])
@@ -92,6 +152,12 @@ async def register(hass):
     await panel_custom.async_register_panel(
         hass, frontend_url_path="mechmind-workshop", webcomponent_name="mechmind-workshop",
         sidebar_title="MechMind · Verkstad", sidebar_icon="mdi:garage-variant",
-        module_url="/mechmind_live_assets/workshop.js?v=0.5.0", require_admin=True,
+        module_url="/mechmind_live_assets/workshop.js?v=0.6.0", require_admin=True,
+        embed_iframe=False,
+    )
+    await panel_custom.async_register_panel(
+        hass, frontend_url_path="mechmind-regler", webcomponent_name="mechmind-rules",
+        sidebar_title="MechMind · Regler", sidebar_icon="mdi:tune-variant",
+        module_url="/mechmind_live_assets/rules.js?v=0.6.0", require_admin=True,
         embed_iframe=False,
     )

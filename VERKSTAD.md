@@ -1,4 +1,4 @@
-# MechMind Live 0.5.0 · Verkstad
+# MechMind Live 0.6.0 · Verkstad
 
 **Pilot för en passage per MQTT-broker.** Den nya adminpanelen **MechMind · Verkstad** har en lokal företagsprofil och en fordonslogg. Flödesredigeraren och simulatorn fungerar separat. Deras kartor ändrar ännu inte workerns två zoner.
 
@@ -15,9 +15,21 @@
 
 Vid ändring sparar du profilen på nytt och uppdaterar **samma stack** med den nya filen. Behåll volymen `logdata`. Formuläret distribuerar inte ändringar automatiskt. Vid avinstallation hanteras stack, volym och HA-profil separat. Säkerhetskopiera volymen innan byte eller avveckling. Starta aldrig två workrar med samma ämnen.
 
+## Regler för passager
+
+Öppna **MechMind · Regler** i sidomenyn som administratör. Uppdatera både HA-komponenten och workern till 0.6.0 och behåll datavolymen. Låt bara Home Assistants betrodda konto publicera på `mechmind/live/workshop/v1/rules/request` via brokerbehörigheter. Ge bara workern skrivrätt på svarskanalen. HA kontrollerar adminbehörighet även på serversidan. Den kontrollen gäller inte direkt åtkomst till MQTT. Använd separata konton. Svar och kommandon har retain avstängt.
+
+1. Välj ett eller båda formaten ABC123 och ABC12A. A står för en bokstav A–Z och 1, 2 och 3 står för siffror. Det är en formatkontroll. Även en skylt som klarar formatet kan vara felläst. Övriga skyltformat stöds ännu inte.
+2. Ange minsta LPR-poäng, två eller tre samstämmiga AI-läsningar, dubblettgräns och påminnelsetid. Aktivera manuell granskning vid behov. Gränsvärden från installationsprofilen används tills du sparar egna regler.
+3. **Prova lokalt** använder utkastet för en fiktiv infart med känd riktning. Testvärden går till din lokala worker och sparas inte i loggen. Ingen kamera eller AI anropas.
+4. **Spara regler** uppdaterar den lokala workerns SQLite-databas. Sidan visar bekräftad regelversion. Vid uteblivet svar, läs in igen innan du försöker spara. Två administratörer kan inte skriva över samma version. De senaste 51 versionerna finns i tabellen live_rules.
+5. Nya bedömningar får en kopia av reglerna. Sent kamerastöd för en bedömd passage använder ursprungliga regler. Påminnelsetiden gäller direkt för befintliga platser. Manuellt inmatade nummer måste följa aktiva format. En bil med tidigare tillåtet nummer kan fortfarande markeras som lämnad.
+
+Reglerna gäller verkstadsworkern. Frigates rådata, Flöden och simulatorn har separat logik. Vid avstängt format kan det avlästa numret synas för granskning men ingen automatisk placering görs.
+
 ## Verifiering
 
-Uppgradering från 0.4.0 kräver både ny panel och ny worker. Spara om profilen och uppdatera samma stack med bibehållen volym. Tidigare rader och manuella placeringar finns kvar. Verifieringsstatistik börjar med nya avslutade bilspår. Frigates ID är nyckel inom en installation. Systemet skapar inga retroaktiva referenser.
+Uppgradering från 0.4.0 eller 0.5.0 kräver både ny panel och ny worker. Spara om profilen och uppdatera samma stack med bibehållen volym. Tidigare rader och manuella placeringar finns kvar. Verifieringsstatistik börjar med nya avslutade bilspår. Frigates ID är nyckel inom en installation. Systemet skapar inga retroaktiva referenser.
 
 1. Kör **Kör självtest** under dagens sammanfattning. Fem lokala regelprov och en tillfällig rättning i minnet körs utan verkliga fordon. Självtest och manuellt inlagda bilar påverkar inte statistiken.
 2. Välj dag och **Granska**. Jämför bilder, skylt, poäng, zonföljd och rörelseriktning. Ange korrekt skylt och riktning. **Bekräfta uppgifter** sparar en manuell referens. Markera rutan för att även applicera passagen på platslistan vid observationens tidpunkt.
@@ -26,7 +38,7 @@ Uppgradering från 0.4.0 kräver både ny panel och ny worker. Spara om profilen
 
 **Mätetal.** Passager är tydliga zonföljder minus avvisade. Nummer hittat är andelen av dessa med ett första förslag från Frigate eller, när det saknas, en entydig AI-kandidat. Det är täckning. Rätt regnummer är andelen korrekta ursprungsförslag bland de förslag som jämförts med manuella referenser. Riktning jämförs separat när verklig riktning är angiven. Tomt underlag visas som ett streck. Ett uteblivet kameraspår kräver en oberoende räkning för att upptäckas.
 
-**Regler.** Standardgräns 85 procent är en justerbar LPR-poäng, ingen garanti. AI-läget kräver samstämmighet med minst två tydliga AI-läsningar eller en konfigurerad stödkamera. Endast en primär tvåzonspassage styr riktning. Andra LPR-kameror kan ge stöd vid samma skylt med tillräcklig poäng från 15 sekunder före till 20 sekunder efter spårets slut. Välj enbart relevanta kameror vid samma passage. Rörelse i bilden används som konfliktkontroll om riktning är konfigurerad. Skilda läsningar, samma plats igen, möjlig dubblett inom 12 sekunder och oklar zonföljd kräver kontroll. Ett oidentifierat besök flyttar aldrig en känd bil. En annullerad passage kan behöva följas av manuell återställning av tidigare plats.
+**Grundvärden.** Standardgräns 85 procent är en justerbar LPR-poäng, ingen garanti. AI-läget kräver samstämmighet med minst två tydliga AI-läsningar eller en konfigurerad stödkamera. Endast en primär tvåzonspassage styr riktning. Andra LPR-kameror kan ge stöd vid samma skylt med tillräcklig poäng från 15 sekunder före till 20 sekunder efter spårets slut. Välj enbart relevanta kameror vid samma passage. Rörelse i bilden används som konfliktkontroll om riktning är konfigurerad. Skilda läsningar, samma plats igen, möjlig dubblett inom 12 sekunder och oklar zonföljd kräver kontroll. Ett oidentifierat besök flyttar aldrig en känd bil. En annullerad passage kan behöva följas av manuell återställning av tidigare plats.
 
 **Lokal leverans.** SQLite lagrar väntande analysjobb, resultatversioner och senaste okvitterade version per ID under loggtiden. HA-panelen hämtar och kvitterar lokalt via media/request med sync5. Äldre kvittenser raderar inte nyare versioner. Antalet väntande kan öka medan panelen är stängd. Kvittens gäller webbläsarens mottagande, inte någon extern tjänst. Historik och lokala köer följer loggtiden. MQTT-avbrott före mottaget slutmeddelande kan fortfarande ge luckor. Flödesredigerarens och äldre HA-automatiseringars händelser är separata och ska inte användas som verifierade beslut. Ingen anslutning till MechMind App ingår.
 
@@ -56,7 +68,7 @@ Alla ämnen nedan ligger under `mechmind/live/workshop/v1/`. Workern läser ocks
 
 | Avsändare | Ämnen |
 |---|---|
-| HA till worker | `media/request`, `log/set/+`, `test/request` |
+| HA till worker | `rules/request`, `media/request`, `log/set/+`, `test/request` |
 | Worker till HA | `status`, `log/matches`, `log/filter`, `log/order`, `log/query`, `media/reply/+`, `result`, `test` |
 
 Endast anslutningsstatus sparas med retain av workern. Ge enbart betrodda konton skrivrätt på respektive ämnen. Regnummer, bilder och meddelanden är lokala data. Ett externt CRM, kamerakonfiguration, hårdvarumätning och portstyrning ingår inte i mallen.
