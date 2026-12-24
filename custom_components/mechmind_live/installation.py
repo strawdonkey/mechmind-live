@@ -2,6 +2,7 @@
 from base64 import b64encode
 from ipaddress import ip_address
 import json
+from uuid import uuid4
 from pathlib import Path
 import re
 from textwrap import indent
@@ -63,6 +64,7 @@ def profile(fields, time_zone):
         ai=fields.get("ai") is True,
         frames=0,
         time_zone=time_zone,
+        revision=uuid4().hex,
     )
     if not local(data["broker"]):
         raise ValueError("Ange en lokal MQTT-värd.")

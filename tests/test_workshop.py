@@ -75,6 +75,86 @@ class WorkshopTests(unittest.TestCase):
             command = json.loads(res.stdout)["services"]["worker"]["command"][0]
             compile(command, "compose", "exec")
 
+    def test_crossing_and_edit(self):
+        w = load_worker(generate())
+        w.index = w.Index(":memory:")
+        w.locations = w.Places(":memory:")
+        now = time.time()
+        uid = str(int(now))+"-demo"
+        car = dict(id=uid, start_time=now, camera=w.CAM, label="car",
+                   recognized_license_plate="ABC123")
+        for i, zone in enumerate(["zone_a", "zone_b"]):
+            item = dict(car, current_zones=[zone], frame_time=now+i,
+                        end_time=now+i if i else None)
+            w.ingest(dict(after=item, type="end" if i else "new"))
+        event, state, test = w.jobs.get_nowait()
+        w.index.add(w.analyse(event, state, test), test)
+        self.assertEqual(w.locations.report()["active"][0]["side"], "shop")
+        self.assertEqual(w.index.search()["rows"][0]["num"], "ABC123")
+
+        class Broker:
+            def is_connected(self):
+                return True
+
+            def publish(self, topic, payload, qos, retain):
+                self_check.assertFalse(retain)
+                if "/reply/" in topic:
+                    self.response = json.loads(json.loads(payload)[2])
+                if topic.endswith("/matches"):
+                    self.revision = json.loads(payload)["revision"]
+                return self
+
+            def wait_for_publish(self, timeout):
+                pass
+
+            def is_published(self):
+                return True
+
+        self_check = self
+        client = Broker()
+        request = dict(id=uid, op="form", nonce="f"*24, revision="stale")
+        w.transmit(client, request)
+        self.assertIn("error", client.response)
+        request.update(revision=w.cfg["revision"])
+        w.transmit(client, request)
+        old = client.response
+        request.update(op="correct", num="ABC12A", previous=old["num"],
+                       stamp=old["stamp"], rev=old["rev"], side="yard")
+        w.transmit(client, request)
+        self.assertTrue(client.response["saved"])
+        self.assertEqual(client.revision, w.cfg["revision"])
+        self.assertEqual(w.index.search()["rows"][0]["original"], "ABC123")
+        self.assertEqual(w.index.search()["rows"][0]["num"], "ABC12A")
+        self.assertEqual(w.locations.report()["active"][0]["side"], "yard")
+        w.index.db.close()
+        w.locations.db.close()
+
+    def test_local_vision(self):
+        w = load_worker(generate(ai=True, frames="0", model="demo:v1",
+                                 ollama="http://vision", focus="Takräcke"))
+        calls = []
+
+        def fake(url, body=None):
+            if url == "http://vision/api/tags":
+                return {"models": [{"name": "demo:v1"}]}
+            self.assertEqual(url, "http://vision/api/chat")
+            calls.append(body["messages"][0])
+            data = dict(typ="Bil", farg="Blå", fabrikat="Demo", modell="X",
+                        beskrivning="En blå bil", motion="left_to_right", skyltvy="visible")
+            if "plate" in body["format"]["properties"]:
+                data = {"plate": "ABC123"}
+            return {"message": {"content": json.dumps(data)}}
+
+        w.call = fake
+        w.images = lambda e, s: ([(0, "a"), (1, "b")], [(1, 0, "c", None),
+                                                          (2, 1, "d", None)], "test")
+        r = w.analyse(dict(id="test", start_time=time.time()), dict(seq=[]), False)
+        self.assertEqual(r["vehicle"]["farg"], "Blå")
+        self.assertEqual(r["plate_candidate"], "ABC123")
+        self.assertFalse(r["plate_verified"])
+        self.assertIn("Takräcke", calls[0]["content"])
+        self.assertEqual(len(calls), 3)
+
     def test_weekend(self):
         w = load_worker(generate())
         with tempfile.TemporaryDirectory() as tmp:

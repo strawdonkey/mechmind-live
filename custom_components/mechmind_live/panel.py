@@ -65,6 +65,9 @@ async def workshop(hass, connection, msg):
         data = await hass.async_add_executor_job(
             profile, msg.get("fields", {}), hass.config.time_zone
         )
+        previous = await store.async_load()
+        if previous and {**previous, "revision": data["revision"]} == data and previous.get("revision"):
+            data["revision"] = previous["revision"]
         stack = await hass.async_add_executor_job(compose, data)
         await store.async_save(data)
         connection.send_result(msg["id"], {"fields": data, "stack": stack})

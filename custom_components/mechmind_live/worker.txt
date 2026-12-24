@@ -342,6 +342,7 @@ class Index:
             if cmd=='next':self.page+=1
             if cmd=='prev':self.page-=1
             out=self.search()
+            out["revision"]=cfg["revision"]
             for k,val in [('order',self.sort),('filter',self.filt),('query',self.q or ' '),('matches',json.dumps(out,ensure_ascii=False))]:
                 c.publish(BASE+'/log/'+k,val,1,False)
 def later(c):
@@ -434,6 +435,8 @@ def transmit(c,req):
             if not sent.is_published():raise TimeoutError()
     try:
         op=req.get('op')
+        if req.get('revision')!=cfg['revision']:
+            output(dict(error='Fel profil. Kontrollera installationen.'));return
         if op in ('form','correct','enroll'):
             reply=edit_request(req)
             output(reply)

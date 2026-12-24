@@ -9,7 +9,7 @@
   const image=(s,alt)=>{const i=elem("img");i.alt=alt;i.src="data:image/jpeg;base64,"+s;return i};
   const title=r=>[r.make==="Okänd"?"Fordon":r.make,r.model==="Okänd"?"":r.model].filter(Boolean).join(" ")+" · "+r.color;
   const waitMessage="Ingen kontakt med bildtjänsten. Försök igen.";
-  async function get(h,op,body={},timeout=18000) {
+  async function get(h,revision,op,body={},timeout=18000) {
     if(!h?.user?.is_admin)throw Error("Administratör krävs");
     const nonce=Array.from(crypto.getRandomValues(new Uint8Array(12)),n=>n.toString(16).padStart(2,"0")).join("");
     const parts=new Map();
@@ -25,7 +25,7 @@
           if(parts.size===n)done(JSON.parse(Array.from({length:n},(_,j)=>parts.get(j)).join("")));
         }catch(e){fail(e)}
       },{type:"mqtt/subscribe",topic:base+"/reply/"+nonce,qos:1});
-      await h.callService("mqtt","publish",{topic:base+"/request",payload:JSON.stringify({nonce,op,...body}),qos:0,retain:false});
+      await h.callService("mqtt","publish",{topic:base+"/request",payload:JSON.stringify({nonce,op,...body,revision}),qos:0,retain:false});
       timer=setTimeout(()=>fail(Error("timeout")),timeout);
       return await result;
     }finally{clearTimeout(timer);if(unsub)unsub()}
@@ -94,7 +94,7 @@
           if(pending||document.hidden&&root.dataset.loaded)return;
           pending=true;
           try{
-            const res=await get(this.h,"places",{},30000);if(n!==this.seq)return;
+            const res=await get(this.h,this.cfg.revision,"places",{},30000);if(n!==this.seq)return;
             if(!res.active)throw Error();
             this.places(root,res);root.dataset.loaded="1";
           }catch(e){if(n===this.seq)root.replaceChildren(elem("div","body",waitMessage))}
@@ -121,7 +121,7 @@
         const edit=button("Korrigera",()=>this.change(row));edit.setAttribute("aria-label","Korrigera "+title(row));info.append(edit);
         entry.append(thumb,info);root.append(entry);targets.push([row,thumb]);
       }
-      get(h,"thumbs",{rows:rows.map(r=>({id:r.id,test:!!r.test}))},35000).catch(()=>({})).then(pics=>{
+      get(h,this.cfg.revision,"thumbs",{rows:rows.map(r=>({id:r.id,test:!!r.test}))},35000).catch(()=>({})).then(pics=>{
         if(n!==this.seq)return;
         for(const [row,b] of targets){
           if(pics[row.id])b.replaceChildren(image(pics[row.id],title(row)),elem("span","play","▶ Visa"));
@@ -195,7 +195,7 @@
       const args={id:r?.id||'',test:!!r?.test};
       let state={num:'',side:''};
       const places={shop:'Verkstad',yard:'Gård',gone:'Lämnat området',past:'Tidigare passage',unknown:'Osäker'};
-      try{if(r)state=await get(this.h,'form',args,45000)}catch(e){state={error:waitMessage}}
+      try{if(r)state=await get(this.h,this.cfg.revision,'form',args,45000)}catch(e){state={error:waitMessage}}
       if(!dlg.open)return;
       if(state.error){body.textContent=state.error;return}
       body.replaceChildren();
@@ -219,7 +219,7 @@
         if(!r&&!side.value){status.textContent='Välj plats.';return}
         submit.disabled=true;status.textContent='Sparar …';
         try{
-          const reply=await get(this.h,r?'correct':'enroll',{...args,previous:state.num,rev:state.rev,stamp:state.stamp,num:value,side:side.value,actor:this.h.user.name||'HA',confirm_move:confirmMove},45000);
+          const reply=await get(this.h,this.cfg.revision,r?'correct':'enroll',{...args,previous:state.num,rev:state.rev,stamp:state.stamp,num:value,side:side.value,actor:this.h.user.name||'HA',confirm_move:confirmMove},45000);
           if(!reply.saved){
             confirmMove=reply.confirm||'';submit.textContent=confirmMove?'Bekräfta flytt':'Spara';
             status.textContent=reply.error||'Ingen ändring sparad.';return;
@@ -246,7 +246,7 @@
       const viewer=elem("div"), player=elem("div","notice","Hämtar videosekvens från Frigate …");
       viewer.append(player);
       const links=elem("div","tools"),id=encodeURIComponent(r.id);
-      links.append(link("Hela klippet i Frigate ↗",""+this.cfg.web+"/api/events/"+id+"/clip.mp4"),link("Ögonblicksbild ↗",""+this.cfg.web+"/api/events/"+id+"/snapshot.jpg"));
+      links.append(link("Hela klippet i Frigate ↗",this.cfg.web+"/api/events/"+id+"/clip.mp4"),link("Ögonblicksbild ↗",this.cfg.web+"/api/events/"+id+"/snapshot.jpg"));
       left.append(viewer,links,elem("strong","",[r.num,r.status,r.dir,r.test?"Självtest":""].filter(Boolean).join(" · ")),elem("div","notice",r.desc));
       right.append(elem("strong","heading","Ollamas bildunderlag"));
       const notice=elem("div","notice","Hämtar bilder …"),gallery=elem("div","gallery");right.append(notice,gallery);
@@ -261,7 +261,7 @@
         viewer.firstChild.className="big";
         viewer.append(button("← Till videon",()=>viewer.replaceChildren(player)),elem("small","",item.kind+" · +"+item.sec+" s"));
       };
-      get(this.h,"video",args,65000).then(res=>{
+      get(this.h,this.cfg.revision,"video",args,65000).then(res=>{
         if(!dlg.open)return;
         if(!res.video)throw Error();
         const raw=Uint8Array.from(atob(res.video),c=>c.charCodeAt(0));
@@ -270,7 +270,7 @@
         v.onerror=()=>player.replaceChildren(elem("div","","Videon kunde inte spelas här. Öppna Frigate nedan."));
         player.replaceChildren(v,elem("small","","Förhandsvisning · upp till 12 s från händelsens början · utan ljud"));
       }).catch(()=>{player.textContent="Förhandsvisning saknas. Prova originallänken om klippet finns kvar."});
-      get(this.h,"frames",args,85000).then(res=>{
+      get(this.h,this.cfg.revision,"frames",args,85000).then(res=>{
         if(!dlg.open)return;
         if(!res.frames?.length){notice.textContent="Inget bildunderlag finns kvar för den här analysen.";return}
         notice.textContent=res.original?"Sparade originalbilder från analysen. Klicka för att förstora.":"Äldre självtest. Bilderna har återskapats från klippet och kan skilja sig från originalen.";
@@ -386,15 +386,16 @@
     }
     async monitor(main){
       const n=this.generation;
+      let connected=false, matched=false;
       const state=elem("p","muted","Ansluter till lokal worker …"),bar=elem("div","actions"),paging=elem("div","actions");
       const publish=(path,payload)=>this.h.callService("mqtt","publish",{topic:topic+path,payload,qos:0,retain:false})
         .catch(()=>{state.textContent="Kunde inte skicka kommandot. Kontrollera MQTT."});
       bar.append(state,button("Uppdatera",()=>publish("log/set/refresh","press")));
-      bar.append(button("Testa senaste bilklippet",()=>{publish("test/request","last_car");state.textContent="Test begärt. Kräver ett sparat bilklipp."}));
+      bar.append(button("Testa senaste bilklippet",()=>{if(!connected||!matched){state.textContent="Kontrollera att rätt profil är i drift.";return}publish("test/request","last_car");state.textContent="Test begärt. Kräver ett sparat bilklipp."}));
       main.append(bar,elem("h3","","Senast kända plats"));
       for(const mode of ["places","filters","log"]){
         if(mode==="filters")main.append(elem("h3","","Fordonslogg"));
-        const c=elem("mm-workshop-card");c.setConfig({mode,web:this.fields.web});this.cards.push(c);c.hass=this.h;main.append(c);
+        const c=elem("mm-workshop-card");c.setConfig({mode,web:this.fields.web,revision:this.fields.revision});this.cards.push(c);c.hass=this.h;main.append(c);
       }
       paging.append(button("Föregående",()=>publish("log/set/prev","press")),button("Nästa",()=>publish("log/set/next","press")));
       main.append(paging);
@@ -403,12 +404,19 @@
           const off=await this.h.connection.subscribeMessage(msg=>{
             if(n!==this.generation)return;
             if(path==="status"){
-              const online=msg.payload==="online";
-              state.textContent=online?"Ansluten · "+this.fields.camera:"Workern är frånkopplad";
-              for(const c of this.cards){c.online=online?"on":"off";c.paint()}
+              connected=msg.payload==="online";
+              if(!connected)matched=false;
+              state.textContent=connected?(matched?"Ansluten · "+this.fields.camera:"Kontrollerar installerad profil …"):"Workern är frånkopplad";
+              for(const c of this.cards){c.online=connected&&matched?"on":"off";c.paint()}
             }else{
               const a=JSON.parse(msg.payload);
-              for(const c of this.cards){c.result={state:String(a.total),attributes:a};c.paint()}
+              matched=!!a.revision&&a.revision===this.fields.revision;
+              if(!matched)state.textContent="Den sparade profilen skiljer sig från workerns. Uppdatera stacken med er senaste fil.";
+              else if(connected)state.textContent="Ansluten · "+this.fields.camera;
+              for(const c of this.cards){
+                c.online=connected&&matched?"on":"off";
+                c.result=matched?{state:String(a.total),attributes:a}:null;c.paint();
+              }
             }
           },{type:"mqtt/subscribe",topic:topic+path,qos:1});
           if(n!==this.generation){off();return}
