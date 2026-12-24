@@ -26,14 +26,8 @@
           "name": "Anläggning",
           "prefix": "MQTT-prefix",
           "include_plate": "Inkludera registreringsnummer i lokala HA-händelser"
-        }
-      },
-      "map": {
-        "title": "Flödeskarta",
-        "description": "Ange platser, kameror och riktade förbindelser i YAML. Se STARTA.md för exempel. Sparade ändringar nollställer räknarna.",
-        "data": {
-          "layout": "Karta"
-        }
+        },
+        "description": "Efter registrering, öppna MechMind · Flöden i sidomenyn. MQTT aktiveras först när du sparar en karta."
       }
     },
     "error": {
@@ -48,7 +42,7 @@
     "step": {
       "init": {
         "title": "Flödeskarta",
-        "description": "Ange platser, kameror och riktade förbindelser i YAML. Se STARTA.md för exempel. Sparade ändringar nollställer räknarna.",
+        "description": "[Öppna grafisk flödeskarta](/mechmind-live). Fältet nedan är för avancerad import. Spara bara om du vill ersätta kartan och nollställa positioner.",
         "data": {
           "layout": "Karta"
         }

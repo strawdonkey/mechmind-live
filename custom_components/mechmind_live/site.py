@@ -31,7 +31,8 @@ async def setup_site(hass, entry):
 
     entry.runtime_data = state = Session(entry.options.get("layout", workshop()), demo, notify)
     entry.async_on_unload(entry.add_update_listener(reload_entry))
-    if not demo:
+    # New sites stay disconnected until an administrator saves a map.
+    if not demo and (not entry.data.get("await_layout") or "layout" in entry.options):
         if not await mqtt.async_wait_for_mqtt_client(hass):
             raise ConfigEntryNotReady("Configure MQTT first")
 

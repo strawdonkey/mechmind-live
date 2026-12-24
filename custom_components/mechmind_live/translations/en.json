@@ -26,14 +26,8 @@
           "name": "Site name",
           "prefix": "MQTT prefix",
           "include_plate": "Include the plate in local HA events"
-        }
-      },
-      "map": {
-        "title": "Site layout",
-        "description": "Edit locations, cameras and directed routes in YAML. Saving resets counters.",
-        "data": {
-          "layout": "Layout"
-        }
+        },
+        "description": "Open MechMind · Flöden in the sidebar after setup. MQTT starts when you save a map."
       }
     },
     "error": {
@@ -48,7 +42,7 @@
     "step": {
       "init": {
         "title": "Site layout",
-        "description": "Edit locations, cameras and directed routes in YAML. Saving resets counters.",
+        "description": "[Open visual editor](/mechmind-live). The field below is for advanced imports. Saving replaces the map and resets positions.",
         "data": {
           "layout": "Layout"
         }

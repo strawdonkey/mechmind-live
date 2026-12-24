@@ -1,4 +1,4 @@
-# MechMind Live 0.2 · flera kameror
+# MechMind Live 0.3 · flera kameror
 
 I Home Assistant, öppna **Inställningar → Enheter och tjänster → Lägg till integration → MechMind Live**. Välj **Flödessimulator**. Öppna enheten **MechMind Live TEST**.
 
@@ -9,9 +9,20 @@ I Home Assistant, öppna **Inställningar → Enheter och tjänster → Lägg ti
 
 Simuleringen körs i minnet med virtuella tider. Den skickar inga styrkommandon. Egna HA-automationer kan se testhändelserna. Använd enbart påhittade skyltar i testläge. Testets attribut kan sparas i HA:s historik.
 
-## Egen karta
+## Rita anläggningen i Home Assistant
 
-Välj **Konfigurera** för integrationsposten. Kartan redigeras som ett YAML-objekt. Spara hela kartan tillsammans. Följande lilla exempel kräver båda inomhuskamerorna. Välj därefter **Egen sekvens**. Ordinarie demonstrationsscenarier förutsätter originalkartan.
+Öppna **MechMind · Flöden** i sidomenyn som administratör. Välj rätt simulator eller MQTT-anläggning. Efter en uppdatering kan webbläsaren behöva laddas om. En äldre post för en enskild kamera använder fortfarande sina två zoner separat.
+
+1. Utgå från nuvarande karta eller välj **Börja med tom karta**. Ändringar ligger i fliken tills du väljer **Spara karta**. **Ångra allt** hämtar den senast sparade kartan.
+2. Skapa **områden** som Utomhus och Verkstad. Lägg till **platser** som Port 1 ute och Port 1 inne. ID använder A–Z, siffror, bindestreck eller understreck. Visningsnamn får innehålla svenska tecken. Dra korten till önskat läge.
+3. Lägg till **kameror** med exakta kamera-ID och zonnamn från Frigate. Ange taggar och välj plats för varje zon. Konfigurera själva videoströmmen och zonens polygon i Frigate. Kameror som bevakar samma plats kan bekräfta varandra. Välj krav 2 enbart om båda kan identifiera bilen.
+4. Markera en plats, välj **+ Flöde** och klicka på målet. Välj kortaste och längsta tid. **Tillåt även motsatt riktning** lägger till två separata vägar. Redigera eller radera varje riktning under **Flöden**.
+5. Lägg till fiktiva observationer under **Testsekvens** och välj **Provkör**. Händelserna körs i listordning utan att påverka vanliga räknare, MQTT eller HA-automationer. Testa också ett hopp som saknar tillåten väg.
+6. **Spara karta** laddar om just den valda anläggningen och tömmer aktuella positioner och räknare. En ny MQTT-post börjar lyssna efter första sparningen. I simulatorn kan du sedan köra **Egen sekvens** på enhetssidan. Sparade teststeg finns kvar efter omstart.
+
+## Avancerad import
+
+Välj **Konfigurera** för integrationsposten om du vill importera en hel karta som YAML. Följande lilla exempel kräver båda inomhuskamerorna. Välj därefter **Egen sekvens**. Ordinarie demonstrationsscenarier förutsätter originalkartan.
 
 ```yaml
 locations:

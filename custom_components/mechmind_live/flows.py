@@ -34,6 +34,18 @@ class Map:
         for group in (self.locations, self.cameras):
             _require(isinstance(group, dict) and 1 <= len(group) <= 256, "size")
             _require(all(_key(k) and isinstance(v, dict) for k, v in group.items()), "keys")
+        areas = schema.get("areas", {})
+        _require(isinstance(areas, dict) and len(areas) <= 256, "areas")
+        for group in (areas, self.locations, self.cameras):
+            for key, cfg in group.items():
+                _require(_key(key) and isinstance(cfg, dict), "keys")
+                label = cfg.get("name", key)
+                _require(isinstance(label, str) and 1 <= len(label.strip()) <= 80, "label")
+        for cfg in self.locations.values():
+            if "areas" in schema:
+                _require(_key(cfg.get("area")) and cfg["area"] in areas, "area")
+            for coord in ("x", "y"):
+                _require(_number(cfg.get(coord, 0)) and cfg.get(coord, 0) <= 50000, "coordinate")
         sequence = schema.get("simulation", [])
         _require(isinstance(sequence, list) and len(sequence) <= 100, "simulation")
         for step in sequence:

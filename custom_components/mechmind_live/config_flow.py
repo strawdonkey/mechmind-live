@@ -47,8 +47,10 @@ class MechMindLiveFlow(config_entries.ConfigFlow, domain=DOMAIN):
             if valid_config(dict(camera="site", prefix=prefix, inside="b", outside="a")):
                 await self.async_set_unique_id(f"site:{prefix}")
                 self._abort_if_unique_id_configured()
-                self._data = {**user_input, "prefix": prefix, "mode": "site"}
-                return await self.async_step_map()
+                return self.async_create_entry(
+                    title=user_input["name"],
+                    data={**user_input, "prefix": prefix, "mode": "site", "await_layout": True},
+                )
             errors["base"] = "invalid_names"
         form = vol.Schema({
             vol.Required("name", default="Workshop"): str,
@@ -56,19 +58,6 @@ class MechMindLiveFlow(config_entries.ConfigFlow, domain=DOMAIN):
             vol.Required("include_plate", default=False): bool,
         })
         return self.async_show_form(step_id="site", data_schema=form, errors=errors)
-
-    async def async_step_map(self, user_input=None):
-        errors = {}
-        if user_input is not None:
-            try:
-                Map(user_input["layout"])
-            except ValueError:
-                errors["base"] = "invalid_map"
-            else:
-                return self.async_create_entry(title=self._data["name"], data=self._data,
-                                               options=user_input)
-        return self.async_show_form(step_id="map", data_schema=layout(
-            user_input["layout"] if user_input else workshop()), errors=errors)
 
     async def async_step_single(self, user_input=None):
         errors = {}
@@ -97,7 +86,7 @@ class SiteOptions(config_entries.OptionsFlow):
             except ValueError:
                 errors["base"] = "invalid_map"
             else:
-                return self.async_create_entry(title="", data=user_input)
+                return self.async_create_entry(title="", data={**self.config_entry.options, **user_input})
         cfg = self.config_entry.options if user_input is None else user_input
         return self.async_show_form(step_id="init", errors=errors,
                                      data_schema=layout(cfg.get("layout", workshop())))

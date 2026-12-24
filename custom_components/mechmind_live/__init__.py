@@ -22,6 +22,14 @@ def event_name(prefix: str) -> str:
     return TEST_PASSAGE if prefix.split("/")[0] == "mechmind_test" else PASSAGE
 
 
+async def async_setup(hass, config):
+    """Register the panel once, independently of entry reloads."""
+    from .panel import register
+
+    await register(hass)
+    return True
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if entry.data.get("mode") in ("site", "demo"):
         return await setup_site(hass, entry)

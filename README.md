@@ -2,10 +2,14 @@
 
 A local Home Assistant integration for workshops. It pairs a Frigate license plate reading with two zone observations from the same camera and track. One crossing produces one local Home Assistant event.
 
-**Experimental pilot · 0.2.0 · Apache 2.0**
+**Experimental pilot · 0.3.0 · Apache 2.0**
 The tracking logic has offline tests. The simulator and dashboard have been exercised in Home Assistant. Live verification with real camera traffic is pending. No MechMind account is required.
 
 [Kom igång på svenska](STARTA.md) · [Frigate MQTT](https://docs.frigate.video/integrations/mqtt/) · [License](LICENSE)
+
+## Visual site editor
+
+Open **MechMind · Flöden** in the Home Assistant sidebar as an administrator. Choose a simulator or MQTT site. Drag locations on the schematic, assign Frigate zones and draw directed routes with travel times. The editor runs locally in Swedish. **Provkör** checks the draft against the editable test sequence without publishing any events. Saving reloads that site and resets its positions. A new MQTT site only starts listening after its first map save. Existing sites keep their current settings.
 
 ## Vehicle dashboard
 
@@ -17,7 +21,7 @@ The optional native HA dashboard groups synthetic cars by last accepted position
 
 Choose **Flow simulator** when adding the integration. On its device page select a scenario, then run all steps or advance one observation at a time. This mode emits only synthetic `mechmind_live_test_flow` events. It has no MQTT subscriptions and sends no device commands. The first sighting establishes a position. A legal movement increments the confirmed counter. Another camera at the same destination adds evidence. A forbidden jump leaves the last position intact.
 
-**Site** accepts Frigate MQTT data and uses one subscription per topic for the entire site. Configure camera tags, camera-zone bindings, location areas, confirmation thresholds and directed routes under the integration options. A valid plate is required for every participating track. Missing LPR or ambiguous zones can lead to missing observations. Test with an isolated prefix first. Counters and positions are volatile. See [the configuration guide](STARTA.md) for a complete example.
+**Site** accepts Frigate MQTT data and uses one subscription per topic for the entire site. Configure camera tags, camera-zone bindings, location areas, confirmation thresholds and directed routes in the visual editor. A valid plate is required for every participating track. Missing LPR or ambiguous zones can lead to missing observations. Test with an isolated prefix first. Counters and positions are volatile. See [the configuration guide](STARTA.md) for a complete example.
 
 ## Try it without hardware
 
