@@ -1,4 +1,8 @@
-# MechMind Live 0.3 · flera kameror
+# MechMind Live 0.4
+
+**[Öppna företagsmallen för verkstad](VERKSTAD.md)** för manuell placering, rättelser, Frigate, lokal logg och valfri bildanalys. Den här guiden beskriver den separata flödesredigeraren och simulatorn.
+
+## Flera kameror
 
 I Home Assistant, öppna **Inställningar → Enheter och tjänster → Lägg till integration → MechMind Live**. Välj **Flödessimulator**. Öppna enheten **MechMind Live TEST**.
 

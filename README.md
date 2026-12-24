@@ -2,10 +2,14 @@
 
 A local Home Assistant integration for workshops. It pairs a Frigate license plate reading with two zone observations from the same camera and track. One crossing produces one local Home Assistant event.
 
-**Experimental pilot · 0.3.0 · Apache 2.0**
+**Experimental pilot · 0.4.0 · Apache 2.0**
 The tracking logic has offline tests. The simulator and dashboard have been exercised in Home Assistant. Live verification with real camera traffic is pending. No MechMind account is required.
 
 [Kom igång på svenska](STARTA.md) · [Frigate MQTT](https://docs.frigate.video/integrations/mqtt/) · [License](LICENSE)
+
+## Optional workshop panel
+
+[Installationsguide för företagsmallen](VERKSTAD.md). **MechMind · Verkstad** is an admin-only setup and vehicle panel for one doorway per broker. The integration ships with no site profile. Generate a local Compose file, supply MQTT credentials on the Docker host and deploy the worker separately. It supports plate and location corrections, reminders without dropping active visits, media review and optional local Ollama analysis. Keep the generated stack and backups private. The existing flow editor and simulator remain independent. Storage and MQTT details below for the original integration modes do not describe the optional worker.
 
 ## Visual site editor
 
