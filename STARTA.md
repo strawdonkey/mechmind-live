@@ -1,4 +1,45 @@
-# Testa MechMind Live
+# MechMind Live 0.2 · flera kameror
+
+I Home Assistant, öppna **Inställningar → Enheter och tjänster → Lägg till integration → MechMind Live**. Välj **Flödessimulator**. Öppna enheten **MechMind Live TEST**.
+
+1. Välj **Port 1 · två bekräftelser**. Klicka på **Nästa observation** tre gånger. Först syns cam02 vid port1_ute. Cam05 bekräftar flytten till port1_inne. Cam06 ger stöd för samma position. Räknaren ska visa en förflyttning.
+2. Välj **Otillåtet hopp till grind** och tryck på **Kör hela scenariot**. Konflikter ska bli 1 och positionen stanna på port1_inne.
+3. Prova **Helt besök · ut via port 2**. Du ska få tio förflyttningar och noll konflikter. Grind är sista observerade plats, inte bevis för att fordonet lämnat området.
+4. Öppna **Flödesstatus** för detaljer om kameror, orsak, senaste 20 observationer och positioner per testbil. Byt scenario eller tryck på **Nollställ test** för att börja om.
+
+Simuleringen körs i minnet med virtuella tider. Den skickar inga styrkommandon. Egna HA-automationer kan se testhändelserna. Använd enbart påhittade skyltar i testläge. Testets attribut kan sparas i HA:s historik.
+
+## Egen karta
+
+Välj **Konfigurera** för integrationsposten. Kartan redigeras som ett YAML-objekt. Spara hela kartan tillsammans. Följande lilla exempel kräver båda inomhuskamerorna. Välj därefter **Egen sekvens**. Ordinarie demonstrationsscenarier förutsätter originalkartan.
+
+```yaml
+locations:
+  ute: {area: gard}
+  inne: {area: hall, confirm: 2}
+cameras:
+  port_ute: {tags: [utomhus, port], zones: {passage: ute}}
+  port_a: {tags: [inomhus, port], zones: {passage: inne}}
+  port_b: {tags: [inomhus, port], zones: {passage: inne}}
+routes:
+  - [ute, inne, 1, 30]
+  - [inne, ute, 1, 30]
+simulation:
+  - [0, port_ute, passage, ABC123]
+  - [4, port_a, passage, ABC123]
+  - [6, port_b, passage, ABC123]
+```
+
+Varje väg anger från, till, kortaste och längsta tid i sekunder sedan senaste observation på utgångsplatsen. Lägg till motsatt riktning separat. Varje simuleringsrad anger sekund, kamera, zon och testskylt. Standardvärdet för confirm är 1. Fler vittnen måste komma inom 30 sekunder och inom vägens tidsgräns. Ingen förflyttning får räknas vid första observationen. En konflikt behåller den senast accepterade platsen. Konfigurationen kan innehålla upp till 256 kameror. Det är en valideringsgräns, ingen prestandagaranti.
+
+## MQTT för flera kameror
+
+Välj **Anläggning** i en separat integrationspost. Testprefixet är `mechmind_test/site`. Använd kamerornas och zonernas exakta Frigate-namn. Integrationens två ämnen är `<prefix>/events` och `<prefix>/tracked_object_update`. Tid är Unixsekunder. Händelser äldre än 300 sekunder och mer än fem sekunder i framtiden filtreras bort. Kamerorna måste kunna knyta en läsbar skylt till respektive spår. Integrationens MQTT-läge behöver först testas med verkliga meddelanden.
+
+Alla prefix med första nivån `mechmind_test` använder `mechmind_live_test_flow`. Övriga använder `mechmind_live_flow`. Testsimulatorn är separat och använder aldrig nätet för att skicka meddelanden. Aktivera inte portstyrning utifrån dessa observationer. RAM-minnet töms vid omladdning. Inget beständigt besöksregister ingår.
+
+## Äldre läge med en kamera och två zoner
+
 
 ## Öppna projektet på Linux via VS Code
 
@@ -45,3 +86,22 @@ Kopiera hela `custom_components/mechmind_live` till motsvarande sökväg i Home 
 | Registreringsnummer avstängt | Fältet plate saknas i HA-händelsen |
 
 Använd endast för observation. Kontrollera lagring och åtkomst i MQTT, Frigate och Home Assistant innan riktiga fordon används. Dela bara fingerade testdata i GitHub-ärenden.
+
+## Simulera utan trafik vid grinden
+
+Skapa en egen testpost i integrationen med följande värden. Lämna registreringsnumret avstängt.
+
+| Fält | Testvärde |
+| --- | --- |
+| Prefix | `mechmind_test/pilot01` |
+| Kamera | `demo_gate` |
+| Yttre zon | `gate_outside` |
+| Inre zon | `gate_inside` |
+
+1. Kontrollera att inga befintliga automationer reagerar på testkanalen, även via MQTT-jokertecken.
+2. Skapa ett nytt skript i Home Assistant, öppna YAML-redigeraren och kopiera innehållet i [simulate.yaml](examples/simulate.yaml). Behåll testprefixet.
+3. Lyssna på `mechmind_live_test_passage` i **Utvecklarverktyg → Händelser**. Kör skriptet en gång.
+4. De sex meddelandena ska ge två testhändelser i ordning, `in` följt av `out`. Sensorn med TEST i namnet ska öka båda räknarna med ett. Extraobservationen och fordonet som stannar utanför ska inte ge någon ytterligare passage.
+5. Kör samma skript igen för att kontrollera en ny passage. Skriptet använder nya spår-id:n varje gång. Ta bort testposten och skriptet när du är klar.
+
+Testprefixets händelser är separata från `mechmind_live_passage`. Testet kontrollerar kedjan från MQTT till HA. Kamerornas bildkvalitet, verkliga zoner och skyltläsning måste verifieras separat.

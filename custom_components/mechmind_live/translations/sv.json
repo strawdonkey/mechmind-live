@@ -1,7 +1,7 @@
 {
   "config": {
     "step": {
-      "user": {
+      "single": {
         "title": "MechMind Live – lägg till en passage",
         "description": "Välj en Frigate-kamera där samma fordon kan följas genom två zoner. Om du delar registreringsnumret kan det sparas av Home Assistant och andra integrationer.",
         "data": {
@@ -11,9 +11,54 @@
           "inside": "Inre zon",
           "include_plate": "Inkludera registreringsnummer i lokala HA-händelser"
         }
+      },
+      "user": {
+        "title": "MechMind Live",
+        "menu_options": {
+          "demo": "Flödessimulator · 9 testkameror",
+          "site": "Anläggning · flera kameror via MQTT",
+          "single": "En kamera · två zoner"
+        }
+      },
+      "site": {
+        "title": "MQTT",
+        "data": {
+          "name": "Anläggning",
+          "prefix": "MQTT-prefix",
+          "include_plate": "Inkludera registreringsnummer i lokala HA-händelser"
+        }
+      },
+      "map": {
+        "title": "Flödeskarta",
+        "description": "Ange platser, kameror och riktade förbindelser i YAML. Se STARTA.md för exempel. Sparade ändringar nollställer räknarna.",
+        "data": {
+          "layout": "Karta"
+        }
       }
     },
-    "error": {"invalid_names": "Ange två olika zoner. Använd A–Z, a–z, siffror, bindestreck eller understreck. Prefixet kan även ha flera nivåer."},
-    "abort": {"already_configured": "Kameran finns redan för det här prefixet."}
+    "error": {
+      "invalid_names": "Ange två olika zoner. Använd A–Z, a–z, siffror, bindestreck eller understreck. Prefixet kan även ha flera nivåer.",
+      "invalid_map": "Kontrollera kameror, zoner, bekräftelsekrav och tider i kartan."
+    },
+    "abort": {
+      "already_configured": "Kameran finns redan för det här prefixet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Flödeskarta",
+        "description": "Ange platser, kameror och riktade förbindelser i YAML. Se STARTA.md för exempel. Sparade ändringar nollställer räknarna.",
+        "data": {
+          "layout": "Karta"
+        }
+      }
+    },
+    "error": {
+      "invalid_map": "Kontrollera kameror, zoner, bekräftelsekrav och tider i kartan."
+    },
+    "abort": {
+      "single": "Lägg till kameran igen för att ändra zoner."
+    }
   }
 }

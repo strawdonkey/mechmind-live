@@ -1,7 +1,7 @@
 {
   "config": {
     "step": {
-      "user": {
+      "single": {
         "title": "MechMind Live – add a crossing",
         "description": "Choose a Frigate camera tracking vehicles through both zones. If enabled, plates in local events may be stored by Home Assistant and other integrations.",
         "data": {
@@ -11,9 +11,54 @@
           "inside": "Inside zone",
           "include_plate": "Include the plate in local HA events"
         }
+      },
+      "user": {
+        "title": "MechMind Live",
+        "menu_options": {
+          "demo": "Flow simulator · 9 test cameras",
+          "site": "Site · multiple cameras via MQTT",
+          "single": "Single camera · two zones"
+        }
+      },
+      "site": {
+        "title": "MQTT",
+        "data": {
+          "name": "Site name",
+          "prefix": "MQTT prefix",
+          "include_plate": "Include the plate in local HA events"
+        }
+      },
+      "map": {
+        "title": "Site layout",
+        "description": "Edit locations, cameras and directed routes in YAML. Saving resets counters.",
+        "data": {
+          "layout": "Layout"
+        }
       }
     },
-    "error": {"invalid_names": "Use distinct zones. Use letters A–Z, numbers, hyphens or underscores. The prefix also accepts multiple levels."},
-    "abort": {"already_configured": "This camera and prefix are already configured."}
+    "error": {
+      "invalid_names": "Use distinct zones. Use letters A–Z, numbers, hyphens or underscores. The prefix also accepts multiple levels.",
+      "invalid_map": "Check cameras, zones, required confirmations and time windows."
+    },
+    "abort": {
+      "already_configured": "This camera and prefix are already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Site layout",
+        "description": "Edit locations, cameras and directed routes in YAML. Saving resets counters.",
+        "data": {
+          "layout": "Layout"
+        }
+      }
+    },
+    "error": {
+      "invalid_map": "Check cameras, zones, required confirmations and time windows."
+    },
+    "abort": {
+      "single": "Add the camera again to change zones."
+    }
   }
 }

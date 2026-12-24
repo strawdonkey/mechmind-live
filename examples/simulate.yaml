@@ -1,0 +1,54 @@
+alias: MechMind Live – simulerad passage
+description: Sex meddelanden med simulerad trafik på en isolerad MQTT-kanal.
+mode: single
+sequence:
+  - variables:
+      stamp: "{{ as_timestamp(now()) | int }}"
+      run_id: "{{ now().strftime('%Y%m%d%H%M%S%f') }}"
+  - action: mqtt.publish
+    data:
+      topic: mechmind_test/pilot01/events
+      qos: 0
+      retain: false
+      payload: >-
+        {"type":"update","after":{"id":"sim-in-{{ run_id }}","camera":"demo_gate","label":"car","frame_time":{{ stamp | int + 0 }},"current_zones":["gate_outside"],"recognized_license_plate":"ABC123","recognized_license_plate_score":0.97}}
+  - delay: "00:00:01"
+  - action: mqtt.publish
+    data:
+      topic: mechmind_test/pilot01/events
+      qos: 0
+      retain: false
+      payload: >-
+        {"type":"update","after":{"id":"sim-in-{{ run_id }}","camera":"demo_gate","label":"car","frame_time":{{ stamp | int + 1 }},"current_zones":["gate_inside"],"recognized_license_plate":"ABC123","recognized_license_plate_score":0.97}}
+  - delay: "00:00:01"
+  - action: mqtt.publish
+    data:
+      topic: mechmind_test/pilot01/events
+      qos: 0
+      retain: false
+      payload: >-
+        {"type":"update","after":{"id":"sim-in-{{ run_id }}","camera":"demo_gate","label":"car","frame_time":{{ stamp | int + 2 }},"current_zones":["gate_inside"],"recognized_license_plate":"ABC123","recognized_license_plate_score":0.97}}
+  - delay: "00:00:01"
+  - action: mqtt.publish
+    data:
+      topic: mechmind_test/pilot01/events
+      qos: 0
+      retain: false
+      payload: >-
+        {"type":"update","after":{"id":"sim-out-{{ run_id }}","camera":"demo_gate","label":"car","frame_time":{{ stamp | int + 3 }},"current_zones":["gate_inside"],"recognized_license_plate":"ABC123","recognized_license_plate_score":0.97}}
+  - delay: "00:00:01"
+  - action: mqtt.publish
+    data:
+      topic: mechmind_test/pilot01/events
+      qos: 0
+      retain: false
+      payload: >-
+        {"type":"update","after":{"id":"sim-out-{{ run_id }}","camera":"demo_gate","label":"car","frame_time":{{ stamp | int + 4 }},"current_zones":["gate_outside"],"recognized_license_plate":"ABC123","recognized_license_plate_score":0.97}}
+  - delay: "00:00:01"
+  - action: mqtt.publish
+    data:
+      topic: mechmind_test/pilot01/events
+      qos: 0
+      retain: false
+      payload: >-
+        {"type":"update","after":{"id":"sim-stop-{{ run_id }}","camera":"demo_gate","label":"car","frame_time":{{ stamp | int + 5 }},"current_zones":["gate_outside"],"recognized_license_plate":"ABC123","recognized_license_plate_score":0.97}}

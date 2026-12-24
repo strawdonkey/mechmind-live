@@ -2,10 +2,16 @@
 
 A local Home Assistant integration for workshops. It pairs a Frigate license plate reading with two zone observations from the same camera and track. One crossing produces one local Home Assistant event.
 
-**Experimental pilot · 0.1.0 · Apache 2.0**
+**Experimental pilot · 0.2.0 · Apache 2.0**
 The tracking logic has offline tests. Live verification with Home Assistant, a broker and a real camera is still pending. No MechMind account is required.
 
 [Kom igång på svenska](STARTA.md) · [Frigate MQTT](https://docs.frigate.video/integrations/mqtt/) · [License](LICENSE)
+
+## Multi-camera pilot
+
+Choose **Flow simulator** when adding the integration. On its device page select a scenario, then run all steps or advance one observation at a time. This mode emits only synthetic `mechmind_live_test_flow` events. It has no MQTT subscriptions and sends no device commands. The first sighting establishes a position. A legal movement increments the confirmed counter. Another camera at the same destination adds evidence. A forbidden jump leaves the last position intact.
+
+**Site** accepts Frigate MQTT data and uses one subscription per topic for the entire site. Configure camera tags, camera-zone bindings, location areas, confirmation thresholds and directed routes under the integration options. A valid plate is required for every participating track. Missing LPR or ambiguous zones can lead to missing observations. Test with an isolated prefix first. Counters and positions are volatile. See [the configuration guide](STARTA.md) for a complete example.
 
 ## Try it without hardware
 
@@ -18,11 +24,11 @@ python3 -m unittest discover -s tests -v
 
 The two simulated tracks produce one `in` and one `out` for ABC123. In VS Code, choose **Terminal → Run Task** and select **MechMind Live · Demo** or **MechMind Live · Test**.
 
-## Install on a test system
+## Install the single-camera mode on a test system
 
-1. Target Home Assistant 2026.11+ with its MQTT integration connected to the same broker as Frigate. Verify that LPR works in Frigate and that one camera reports both zones for the same object ID. A dedicated LPR-only camera may lack the zone updates.
+1. Target Home Assistant 2026.8.2+ with its MQTT integration connected to the same broker as Frigate. Verify that LPR works in Frigate and that one camera reports both zones for the same object ID. A dedicated LPR-only camera may lack the zone updates.
 2. Copy the folder [custom_components/mechmind_live](custom_components/mechmind_live) to `<config>/custom_components/mechmind_live` on your test Home Assistant host. Restart that instance.
-3. In **Settings → Devices & services → Add integration**, search for **MechMind Live**. Enter the Frigate MQTT prefix, camera name and two distinct zone names. Use the exact configured names. Setup checks syntax only.
+3. In **Settings → Devices & services → Add integration**, search for **MechMind Live**. Choose the single-camera option. Enter the Frigate MQTT prefix, camera name and two distinct zone names. Use the exact configured names. Setup checks syntax only.
 4. Under **Developer tools → Events**, listen for `mechmind_live_passage`. Test both directions. Compare real passes against the Frigate timeline before relying on counts.
 5. The sensor shows the most recent direction. Its attributes `in_count` and `out_count` reset when the integration reloads. Add the sensor to your dashboard if desired.
 
@@ -45,3 +51,7 @@ The integration listens to `<prefix>/events` and `<prefix>/tracked_object_update
 - No built-in video archive, visit database, AI analysis, Pro sync or gate actuation. Keep access decisions independent of camera observations.
 - Raw Frigate MQTT messages can contain plates. Home Assistant, the broker and automation traces have their own storage settings. Leave the optional plate field off unless needed. The sensor never displays it.
 - Use only synthetic data in issues and pull requests. Keep camera credentials, configuration backups and real recordings outside this repository.
+
+## Single-camera MQTT simulation
+
+Use the [Swedish test procedure](STARTA.md#simulera-utan-trafik-vid-grinden) and [Home Assistant script](examples/simulate.yaml) with the dedicated prefix `mechmind_test/pilot01`, camera `demo_gate` and the default zones. Prefixes starting with the segment `mechmind_test` emit only `mechmind_live_test_passage` with `simulated: true` and use a separate TEST sensor. Review wildcard MQTT subscriptions before running the script. Never route synthetic traffic to access controls.

@@ -95,5 +95,5 @@ class TestTracking(unittest.TestCase):
         self.assertEqual(json.loads((folder/"manifest.json").read_text())["domain"], folder.name)
         for lang in ("sv", "en"):
             cfg = json.loads((folder/f"translations/{lang}.json").read_text())
-            self.assertEqual(set(cfg["config"]["step"]["user"]["data"]),
+            self.assertEqual(set(cfg["config"]["step"]["single"]["data"]),
                              {"prefix", "camera", "outside", "inside", "include_plate"})
