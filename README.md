@@ -2,10 +2,16 @@
 
 A local Home Assistant integration for workshops. It pairs a Frigate license plate reading with two zone observations from the same camera and track. One crossing produces one local Home Assistant event.
 
-**Experimental pilot · 0.7.0 · Apache 2.0**
+**Experimental pilot · 0.8.0 · Apache 2.0**
 The tracking logic has offline tests. The simulator and dashboard have been exercised in Home Assistant. Live verification with real camera traffic is pending. No MechMind account is required.
 
 [Kom igång på svenska](STARTA.md) · [Frigate MQTT](https://docs.frigate.video/integrations/mqtt/) · [License](LICENSE)
+
+## Languages
+
+**Admin → Settings** follows the Home Assistant language by default. Choose a language per HA user and browser, then reload other open tabs. English is the fallback. The supported locales are en, sv, de, fr, it, nl, fi, nb (Norwegian Bokmål) and da. Native integration strings live in `translations/`. The custom panels load local JSON from `frontend/translations/`. Run `python3 -m unittest discover -s tests` with Node installed to check both catalogs and legacy records.
+
+AI description language is a separate site policy for future analyses. Language selection leaves historical text, site names and plate rules intact. Use the same persistent worker volume when upgrading. The worker reads legacy Swedish records. Check custom consumers before enabling the updated worker. New result and test messages use schema version 4 and `vehicle.make`, `model`, `color`, `kind`, `description` and `description_language`.
 
 ## Admin tabs
 
@@ -13,7 +19,7 @@ Open **MechMind · Admin** for Flöden (map and drafts), Simulator (existing dem
 
 ## Admin rules
 
-**MechMind · Admin → Regler** lets an HA administrator preview and save plate formats, minimum scores, AI consensus, duplicate windows, reminders and manual review policy for the optional local worker. Update both components to 0.7.0. Restrict publish access to the rules topic to Home Assistant at the broker before use. See [policy setup](VERKSTAD.md#regler-för-passager).
+**MechMind · Admin → Regler** lets an HA administrator preview and save plate formats, minimum scores, AI consensus, duplicate windows, reminders and manual review policy for the optional local worker. Update both components to 0.8.0. Restrict publish access to the rules topic to Home Assistant at the broker before use. See [policy setup](VERKSTAD.md#regler-för-passager).
 
 ## Local verification pilot
 
@@ -25,7 +31,7 @@ The optional worker now persists finished tracks before analysis, checks directi
 
 ## Visual site editor
 
-Open **MechMind · Admin → Flöden** in the Home Assistant sidebar as an administrator. Choose a simulator or MQTT site. Drag locations on the schematic, assign Frigate zones and draw directed routes with travel times. The editor runs locally in Swedish. **Provkör** checks the draft against the editable test sequence without publishing any events. Saving reloads that site and resets its positions. A new MQTT site only starts listening after its first map save. Existing sites keep their current settings.
+Open **MechMind · Admin → Flöden** in the Home Assistant sidebar as an administrator. Choose a simulator or MQTT site. Drag locations on the schematic, assign Frigate zones and draw directed routes with travel times. The editor runs locally. **Provkör** checks the draft against the editable test sequence without publishing any events. Saving reloads that site and resets its positions. A new MQTT site only starts listening after its first map save. Existing sites keep their current settings.
 
 ## Vehicle dashboard
 

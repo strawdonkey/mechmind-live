@@ -127,7 +127,7 @@ async def rules(hass, connection, msg):
             result = await done
         connection.send_result(msg["id"], result)
     except Exception:
-        connection.send_error(msg["id"], "offline", "Svar saknas. Läs in igen och kontrollera MQTT och worker 0.7.0.")
+        connection.send_error(msg["id"], "offline", "Svar saknas. Läs in igen och kontrollera MQTT och worker 0.8.0.")
     finally:
         if unsubscribe is not None:
             unsubscribe()
@@ -176,6 +176,8 @@ async def register(hass):
     hass.data["mechmind_live.workshop"] = Store(hass, 1, "mechmind_live.workshop", private=True)
     websocket_api.async_register_command(hass, workshop)
     await hass.http.async_register_static_paths([
+        StaticPathConfig("/mechmind_live_assets/languages", str(Path(__file__).parent / "frontend" / "translations"), False),
+        StaticPathConfig("/mechmind_live_assets/bootstrap.js", str(Path(__file__).with_name("bootstrap.js")), False),
         StaticPathConfig("/mechmind_live_assets/rules.js", str(Path(__file__).with_name("rules.js")), False),
         StaticPathConfig(URL, str(Path(__file__).with_name("editor.js")), False),
         StaticPathConfig("/mechmind_live_assets/workshop.js", str(Path(__file__).with_name("workshop.js")), False),
@@ -183,18 +185,18 @@ async def register(hass):
     websocket_api.async_register_command(hass, maps)
     websocket_api.async_register_command(hass, draft)
     await panel_custom.async_register_panel(
-        hass, frontend_url_path="mechmind-live", webcomponent_name="mechmind-admin",
+        hass, frontend_url_path="mechmind-live", webcomponent_name="mechmind-admin-8",
         sidebar_title="MechMind · Admin", sidebar_icon="mdi:tune-variant",
-        module_url="/mechmind_live_assets/rules.js?v=0.7.0", require_admin=True, embed_iframe=False,
+        module_url="/mechmind_live_assets/bootstrap.js?v=080", require_admin=True, embed_iframe=False,
     )
     await panel_custom.async_register_panel(
-        hass, frontend_url_path="mechmind-workshop", webcomponent_name="mechmind-workshop",
+        hass, frontend_url_path="mechmind-workshop", webcomponent_name="mechmind-workshop-8",
         sidebar_title="MechMind · Verkstad", sidebar_icon="mdi:garage-variant",
-        module_url="/mechmind_live_assets/workshop.js?v=0.7.0", require_admin=True,
+        module_url="/mechmind_live_assets/bootstrap.js?v=080", require_admin=True,
         embed_iframe=False,
     )
     await panel_custom.async_register_panel(
-        hass, frontend_url_path="mechmind-regler", webcomponent_name="mechmind-admin-rules",
-        module_url="/mechmind_live_assets/rules.js?v=0.7.0", require_admin=True,
+        hass, frontend_url_path="mechmind-regler", webcomponent_name="mechmind-rules-8",
+        module_url="/mechmind_live_assets/bootstrap.js?v=080", require_admin=True,
         embed_iframe=False,
     )

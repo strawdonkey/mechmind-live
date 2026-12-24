@@ -1,6 +1,14 @@
-# MechMind Live 0.7.0 · Verkstad
+# MechMind Live 0.8.0 · Verkstad
 
 **Pilot för en passage per MQTT-broker.** Den nya adminpanelen **MechMind · Verkstad** har en lokal företagsprofil och en fordonslogg. Flödesredigeraren och simulatorn fungerar separat. Deras kartor ändrar ännu inte workerns två zoner.
+
+## Språk
+
+Under **MechMind · Admin → Inställningar** kan du följa Home Assistants språk eller välja språk för din användare i den här webbläsaren. Spara andra ändringar först. Ladda om övriga öppna flikar efter bytet. Engelska är reservspråk. Namn på platser och kameror behåller era egna formuleringar.
+
+AI-språket gäller hela verkstaden och styr beskrivningar för kommande analyser. Tidigare beskrivningar bevaras. Gränssnittsspråk och skyltformat kan väljas oberoende av varandra.
+
+Vid uppgradering ska samma datavolym användas. Äldre svenska loggrader översätts vid visning. Granska egna MQTT-mottagare för resultat och test före uppdatering. Version 4 av meddelandet använder `vehicle.make`, `model`, `color`, `kind`, `description` och `description_language`.
 
 ## Installera en tom mall
 
@@ -17,7 +25,7 @@ Vid ändring sparar du profilen på nytt och uppdaterar **samma stack** med den 
 
 ## Regler för passager
 
-Öppna **MechMind · Admin → Regler** i sidomenyn som administratör. Uppdatera både HA-komponenten och workern till 0.7.0 och behåll datavolymen. Låt bara Home Assistants betrodda konto publicera på `mechmind/live/workshop/v1/rules/request` via brokerbehörigheter. Ge bara workern skrivrätt på svarskanalen. HA kontrollerar adminbehörighet även på serversidan. Den kontrollen gäller inte direkt åtkomst till MQTT. Använd separata konton. Svar och kommandon har retain avstängt.
+Öppna **MechMind · Admin → Regler** i sidomenyn som administratör. Uppdatera både HA-komponenten och workern till 0.8.0 och behåll datavolymen. Låt bara Home Assistants betrodda konto publicera på `mechmind/live/workshop/v1/rules/request` via brokerbehörigheter. Ge bara workern skrivrätt på svarskanalen. HA kontrollerar adminbehörighet även på serversidan. Den kontrollen gäller inte direkt åtkomst till MQTT. Använd separata konton. Svar och kommandon har retain avstängt.
 
 1. Välj önskade skyltformat. Vid uppgradering behålls gamla val. Franska, italienska och tyska förval samt egna mallar är inaktiva tills ni väljer dem. Ange upp till 12 egna mallar med en per rad. Använd A för A–Z och 9 för en siffra 0–9. Varje mall ska bestå av 3–10 tecken och innehålla båda typerna. Exempelvis matchar AA-9999 regnumret AB-1234. Mellanslag och bindestreck tas bort. Ta bort en rad för att sluta använda mallen.
    - Frankrike (SIV) och Italien matchar samma normaliserade form AA999AA.
