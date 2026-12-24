@@ -1,0 +1,190 @@
+views:
+  - title: Fordonsöversikt
+    path: fordon
+    type: sections
+    max_columns: 3
+    dense_section_placement: false
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Gård
+            heading_style: title
+            icon: mdi:parking
+          - type: markdown
+            grid_options:
+              columns: full
+              rows: auto
+            content: |-
+              {% set cars = state_attr('sensor.mechmind_live_test_flodesstatus', 'positions') or {} %}
+              {% set group = ["gard","port1_ute","port2_ute"] %}
+              {% set names = {"gard":"Gård","port1_ute":"Vid Port 1","port2_ute":"Vid Port 2"} %}
+              {% set rows = cars.items() | selectattr('1','in',group) | list %}
+              <ha-alert alert-type="info"><b>{{ rows | count }} fordon</b> · Gård</ha-alert>
+
+              {% for plate, loc in rows %}
+              ### <ha-icon icon="mdi:car-side"></ha-icon>  {{ plate }}　<small>{{ names.get(loc, loc) }}</small>
+              {% else %}
+              *Inga fordon här*
+              {% endfor %}
+      - type: grid
+        cards:
+          - type: heading
+            heading: Verkstad · Port 1
+            heading_style: title
+            icon: mdi:garage-open-variant
+          - type: markdown
+            grid_options:
+              columns: full
+              rows: auto
+            content: |-
+              {% set cars = state_attr('sensor.mechmind_live_test_flodesstatus', 'positions') or {} %}
+              {% set group = ["port1_inne"] %}
+              {% set names = {"port1_inne":"Inne"} %}
+              {% set rows = cars.items() | selectattr('1','in',group) | list %}
+              <ha-alert alert-type="success"><b>{{ rows | count }} fordon</b> · Verkstad · Port 1</ha-alert>
+
+              {% for plate, loc in rows %}
+              ### <ha-icon icon="mdi:car-side"></ha-icon>  {{ plate }}　<small>{{ names.get(loc, loc) }}</small>
+              {% else %}
+              *Inga fordon här*
+              {% endfor %}
+      - type: grid
+        cards:
+          - type: heading
+            heading: Verkstad · Port 2
+            heading_style: title
+            icon: mdi:garage-variant
+          - type: markdown
+            grid_options:
+              columns: full
+              rows: auto
+            content: |-
+              {% set cars = state_attr('sensor.mechmind_live_test_flodesstatus', 'positions') or {} %}
+              {% set group = ["port2_inne"] %}
+              {% set names = {"port2_inne":"Inne"} %}
+              {% set rows = cars.items() | selectattr('1','in',group) | list %}
+              <ha-alert alert-type="success"><b>{{ rows | count }} fordon</b> · Verkstad · Port 2</ha-alert>
+
+              {% for plate, loc in rows %}
+              ### <ha-icon icon="mdi:car-side"></ha-icon>  {{ plate }}　<small>{{ names.get(loc, loc) }}</small>
+              {% else %}
+              *Inga fordon här*
+              {% endfor %}
+      - type: grid
+        cards:
+          - type: heading
+            heading: Simulator
+            heading_style: title
+            icon: mdi:play-circle-outline
+          - type: entities
+            show_header_toggle: false
+            entities:
+              - entity: select.mechmind_live_test_scenario
+                name: Scenario
+              - entity: sensor.mechmind_live_test_simuleringssteg
+                name: Observation
+          - type: button
+            entity: button.mechmind_live_test_kor_hela_scenariot
+            name: Kör alla
+            icon: mdi:play
+            icon_height: 32px
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.mechmind_live_test_kor_hela_scenariot
+            grid_options:
+              columns: 4
+              rows: 2
+          - type: button
+            entity: button.mechmind_live_test_nasta_observation
+            name: Nästa
+            icon: mdi:skip-next
+            icon_height: 32px
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.mechmind_live_test_nasta_observation
+            grid_options:
+              columns: 4
+              rows: 2
+          - type: button
+            entity: button.mechmind_live_test_nollstall_test
+            name: Nollställ
+            icon: mdi:restore
+            icon_height: 32px
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.mechmind_live_test_nollstall_test
+            grid_options:
+              columns: 4
+              rows: 2
+          - type: markdown
+            content: |-
+              **Testläge** · Egen sekvens visar sju bilar. Nollställ och välj Nästa för att följa en observation i taget.
+      - type: grid
+        cards:
+          - type: heading
+            heading: Senast observerat
+            heading_style: title
+            icon: mdi:cctv
+          - type: markdown
+            content: |-
+              {% set eid = 'sensor.mechmind_live_test_flodesstatus' %}
+              {% set cars = state_attr(eid, 'positions') or {} %}
+              {% set history = state_attr(eid, 'history') or [] %}
+              {% set places = {'gard':'Gård','port1_inne':'Port 1 inne','port1_ute':'Port 1 ute','port2_inne':'Port 2 inne','port2_ute':'Port 2 ute','hall':'Verkstadshall','lyft1':'Lyft 1','grind':'Grind'} %}
+              {% set text = {'conflict':'Motstridig observation','confirmed':'Förflyttning bekräftad','observed':'Första observation','pending':'Väntar på bekräftelse','support':'Bekräftad av fler kameror','expired':'Tidsgräns passerad','ignored':'Observation överhoppad'} %}
+              {% set st = states(eid) %}
+              <ha-alert alert-type="{{ 'warning' if st in ['conflict','expired','ignored'] else 'info' }}">{{ text.get(st, 'Väntar på test') }}</ha-alert>
+
+              {% if history %}
+              {% set last = history[0] %}
+              ### {{ last.get('plate') or 'Okänd skylt' }} · {{ last.get('camera') | upper }}
+
+              Senast kända plats **{{ places.get(last.get('position'), last.get('position') or 'Okänd') }}**
+              {% if st == 'conflict' %}
+
+              Avvikande observation vid **{{ places.get(last.get('observed'), last.get('observed')) }}**. Bilen står kvar på senast bekräftad plats.
+              {% endif %}
+              {% endif %}
+
+              **Andra platser**
+              {% for p,loc in cars.items() if loc not in ['gard','port1_ute','port1_inne','port2_ute','port2_inne'] %}
+
+              **{{ p }}** · {{ places.get(loc, loc or 'Väntar') }}
+              {% else %}
+
+              *Inga andra positioner*
+              {% endfor %}
+          - type: tile
+            entity: sensor.mechmind_live_test_bekraftade_forflyttningar
+            name: Förflyttningar
+            color: green
+          - type: tile
+            entity: sensor.mechmind_live_test_konflikter
+            name: Konflikter
+            color: amber
+      - type: grid
+        cards:
+          - type: heading
+            heading: Senaste observationer
+            heading_style: title
+            icon: mdi:history
+          - type: markdown
+            content: |-
+              {% set h = state_attr('sensor.mechmind_live_test_flodesstatus', 'history') or [] %}
+              {% set labels = {'conflict':'Konflikt','confirmed':'Flytt','observed':'Ny','pending':'Väntar','support':'Stöd','expired':'För sent','ignored':'Ignorerad'} %}
+              {% if h %}
+              | Fordon | Kamera | Händelse |
+              |:---|:---|:---|
+              {% for e in h[:8] -%}
+              | **{{ e.get('plate') or 'Okänd' }}** | {{ e.get('camera') | upper }} | {{ labels.get(e.get('status'),'—') }} |
+              {% endfor %}
+              {% else %}
+              *Starta en simulering för att se händelser.*
+              {% endif %}

@@ -1,0 +1,203 @@
+locations:
+  grind:
+    area: ute
+  gard:
+    area: ute
+  port1_ute:
+    area: ute
+  port1_inne:
+    area: inne
+  port2_ute:
+    area: ute
+  port2_inne:
+    area: inne
+  hall:
+    area: inne
+  lyft1:
+    area: inne
+cameras:
+  cam01:
+    tags:
+    - ute
+    - grind
+    - lpr
+    zones:
+      passage: grind
+  cam02:
+    tags:
+    - ute
+    - port
+    - lpr
+    zones:
+      passage: port1_ute
+  cam03:
+    tags:
+    - ute
+    - port
+    - lpr
+    zones:
+      passage: port2_ute
+  cam04:
+    tags:
+    - ute
+    - oversikt
+    zones:
+      passage: gard
+  cam05:
+    tags:
+    - inne
+    - port
+    - bekraftelse
+    zones:
+      passage: port1_inne
+  cam06:
+    tags:
+    - inne
+    - port
+    - bekraftelse
+    zones:
+      passage: port1_inne
+  cam07:
+    tags:
+    - inne
+    - oversikt
+    zones:
+      passage: hall
+  cam08:
+    tags:
+    - inne
+    - lyft
+    zones:
+      passage: lyft1
+  cam09:
+    tags:
+    - inne
+    - port
+    zones:
+      passage: port2_inne
+routes:
+- - grind
+  - gard
+  - 2
+  - 180
+- - gard
+  - grind
+  - 2
+  - 180
+- - gard
+  - port1_ute
+  - 1
+  - 1800
+- - port1_ute
+  - gard
+  - 1
+  - 1800
+- - port1_ute
+  - port1_inne
+  - 1
+  - 30
+- - port1_inne
+  - port1_ute
+  - 1
+  - 30
+- - port1_inne
+  - hall
+  - 1
+  - 120
+- - hall
+  - port1_inne
+  - 1
+  - 120
+- - hall
+  - lyft1
+  - 1
+  - 3600
+- - lyft1
+  - hall
+  - 1
+  - 3600
+- - hall
+  - port2_inne
+  - 1
+  - 120
+- - port2_inne
+  - hall
+  - 1
+  - 120
+- - port2_inne
+  - port2_ute
+  - 1
+  - 30
+- - port2_ute
+  - port2_inne
+  - 1
+  - 30
+- - port2_ute
+  - gard
+  - 1
+  - 1800
+- - gard
+  - port2_ute
+  - 1
+  - 1800
+simulation:
+- - 0
+  - cam04
+  - passage
+  - TST001
+- - 1
+  - cam04
+  - passage
+  - TST002
+- - 2
+  - cam04
+  - passage
+  - TST003
+- - 3
+  - cam04
+  - passage
+  - TST004
+- - 4
+  - cam04
+  - passage
+  - TST005
+- - 5
+  - cam04
+  - passage
+  - TST006
+- - 6
+  - cam04
+  - passage
+  - TST007
+- - 10
+  - cam02
+  - passage
+  - TST005
+- - 13
+  - cam05
+  - passage
+  - TST005
+- - 14
+  - cam06
+  - passage
+  - TST005
+- - 17
+  - cam02
+  - passage
+  - TST006
+- - 20
+  - cam05
+  - passage
+  - TST006
+- - 22
+  - cam06
+  - passage
+  - TST006
+- - 25
+  - cam03
+  - passage
+  - TST007
+- - 28
+  - cam09
+  - passage
+  - TST007

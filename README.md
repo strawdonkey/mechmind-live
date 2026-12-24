@@ -3,9 +3,15 @@
 A local Home Assistant integration for workshops. It pairs a Frigate license plate reading with two zone observations from the same camera and track. One crossing produces one local Home Assistant event.
 
 **Experimental pilot · 0.2.0 · Apache 2.0**
-The tracking logic has offline tests. Live verification with Home Assistant, a broker and a real camera is still pending. No MechMind account is required.
+The tracking logic has offline tests. The simulator and dashboard have been exercised in Home Assistant. Live verification with real camera traffic is pending. No MechMind account is required.
 
 [Kom igång på svenska](STARTA.md) · [Frigate MQTT](https://docs.frigate.video/integrations/mqtt/) · [License](LICENSE)
+
+## Vehicle dashboard
+
+[Dashboard YAML](examples/dashboards/vehicles.yaml) · [Seven-car simulation](examples/dashboards/seven-cars.yaml) · [Installationsguide](STARTA.md#fordonsöversikt-i-home-assistant)
+
+The optional native HA dashboard groups synthetic cars by last accepted position. Create a blank dashboard before copying the YAML. The sample layout includes 15 observations and seven fictional plates. Select **Egen sekvens** and press **Kör alla** to see four cars in the yard, two at bay entrance 1 and one at bay entrance 2. This example uses the simulator's attributes only. Live sites do not publish plate lists to this dashboard.
 
 ## Multi-camera pilot
 

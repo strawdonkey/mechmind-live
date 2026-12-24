@@ -105,3 +105,16 @@ Skapa en egen testpost i integrationen med följande värden. Lämna registrerin
 5. Kör samma skript igen för att kontrollera en ny passage. Skriptet använder nya spår-id:n varje gång. Ta bort testposten och skriptet när du är klar.
 
 Testprefixets händelser är separata från `mechmind_live_passage`. Testet kontrollerar kedjan från MQTT till HA. Kamerornas bildkvalitet, verkliga zoner och skyltläsning måste verifieras separat.
+
+## Fordonsöversikt i Home Assistant
+
+[Öppna panelmallen](examples/dashboards/vehicles.yaml) · [Öppna testkartan](examples/dashboards/seven-cars.yaml)
+
+Panelen visar senast accepterad plats för varje simulerat fordon. Du kan använda den direkt med standardscenarierna. Exempelkartan lägger till sju fiktiva fordon, TST001–TST007. Inga extra kort eller externa resurser krävs.
+
+1. Skapa **Flödessimulator**. Kontrollera att entiteterna har samma ID som i panelmallen. Har du döpt om dem eller har de ett annat suffix behöver du ändra motsvarande ID i panelmallen.
+2. För testet med sju bilar, öppna **Konfigurera** för simulatorn. Spara först en kopia av den befintliga kartan om du har anpassat den. Klistra in hela testkartan och bekräfta. Detta återställer simulatorns tillstånd.
+3. Skapa en **ny tom kontrollpanel** från grunden. I den nya panelen väljer du **Redigera kontrollpanel → Öppna kontrollpanelens meny → Redigera i YAML**. Ersätt den tomma konfigurationen med hela panelmallen och spara.
+4. Välj **Egen sekvens → Kör alla**. Efter 15 observationer ska fyra bilar stå på gården, två vid Port 1 och en vid Port 2. Du ska se sex förflyttningar och noll konflikter. **Nollställ** tömmer vyn och **Nästa** visar en observation i taget.
+
+Utomhusytorna framför portarna listas under Gård. Grind, hall, lyft och övriga positioner syns under Andra platser. Attributet som driver panelen är simulatorns `positions` i sensorn för flödesstatus. Kartan sparas i HA. Fordonens positioner finns bara i minnet. Efter en omladdning kör du scenariot igen. Panelen är avsedd för simulerade data och visar ingen fysisk närvaro i realtid.
