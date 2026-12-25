@@ -130,6 +130,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
         info.append(elem("small","",[row.ts?M.date(row.ts):row.time,M.label(row.dir),row.test?T("test"):""].filter(Boolean).join(" · ")),elem("div","heading",title(row)));
         if(row.num)info.append(elem("span","plate",row.num));
         info.append(elem("span","badge",M.label(row.status)),elem("div","desc",row.desc));
+        if(row.door10)info.append(elem("small","",[row.door10,T('res10_'+row.grade10),row.support10,row.opened10?T('opened10'):'',row.prev10?T(row.prev10):''].filter(Boolean).join(" · ")));
         if(row.own)info.append(elem("span","badge",T("gBadge")));
         if(row.manual)info.append(elem("small","",T("manualNumber")+" · "+T("original")+" "+(row.original||T("noneRead"))+(row.test&&row.assigned?" · "+T("test")+" "+({yard:T("yard"),shop:T("shop"),gone:T("gone")}[row.assigned]||"—"):"")));
         const diag86=row.source86;
@@ -328,7 +329,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
         const box=elem("div","group");box.append(elem("div","loc",label+" · "+rows.length));
         if(!rows.length)box.append(elem("div","quiet",T("noCar")));
         for(const row of rows){
-          const line=elem("div","row");line.append(button(row.num+" ✎",()=>this.change(row)),elem("small","",time(row.ts)+(row.manual?" · "+T("manual"):"")+(row.old?" · "+T("review"):"")));box.append(line);
+          const line=elem("div","row");line.append(button(row.num+(row.lift10?" · "+row.lift10:"")+" ✎",()=>this.change(row)),elem("small","",time(row.ts)+(row.manual?" · "+T("manual"):"")+(row.old?" · "+T("review"):"")));box.append(line);
         }
         grid.append(box);
       }
@@ -581,7 +582,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
       `);
       this.shadowRoot.replaceChildren(css,main);
       const menu=elem("ha-menu-button");menu.hass=this.h;
-      title.append(elem("small","muted","MECHMIND LIVE  /  0.9.0"),elem("h2","",edit?T("configure"):f.name));
+      title.append(elem("small","muted","MECHMIND LIVE  /  0.10.0"),elem("h2","",edit?T("configure"):f.name));
       nav.append(menu,title);
       if(!edit || f.name)nav.append(button(edit?T("log"):T("settings"),()=>this.render(!edit)));
       main.append(nav);

@@ -1,6 +1,21 @@
-# MechMind Live 0.9.0 · Verkstad
+# MechMind Live 0.10.0 · Verkstad
 
-**Pilot för en passage per MQTT-broker.** Den nya adminpanelen **MechMind · Verkstad** har en lokal företagsprofil och en fordonslogg. Flödesredigeraren och simulatorn fungerar separat. Deras kartor ändrar ännu inte workerns två zoner.
+**Pilot för en verkstad per MQTT-broker.** Den nya adminpanelen **MechMind · Verkstad** har en lokal företagsprofil och en fordonslogg. Flödesredigeraren och simulatorn fungerar separat. Deras kartor ändrar ännu inte workerns två zoner.
+
+## Portar och sen upptäckt i 0.10.0
+
+Välj portlinje i installationsprofilen och driftsätt workern. I **MechMind · Admin → Portar & kameror** börjar ni med den befintliga kameran. Första porten ärver sparad gräns och marginal. Konfigurera ett namn, sidorna, huvudkamerans upplösning, riktning, linje, tidsfönster och rörelsegräns. Den första kamerans ID och upplösning ändras i installationsprofilen. Ett sparat portkort uppdaterar workern direkt över MQTT. Listan över egna fordon ändras separat. Äldre öppna flikar behöver laddas om.
+
+- **Gräns passerad** kräver ett sammanhängande spår genom öppningen med observationer på båda sidor. Skylt och identitet verifieras separat.
+- **Sannolik passage** kräver minst tre observationer i samma spår. Första punkten måste ligga vid öppningen, inom 12 procentenheter av bildhöjden eller två marginaler om det är mer. Bilen måste sedan röra sig vidare i samma riktning. En bil som redan är på den sidan räknas inte som en ny sannolik passage. Välj strikt läge för att alltid kräva synlig gränspassage.
+- **Två kameror bekräftar** kräver en rörlig bil med samma starka skyltavläsning på rätt sida av samma port före huvudspårets första punkt. Händelsetiden räknas även när MQTT-meddelandena kommer i omvänd ordning. Välj en separat utomhuskamera för infart och en inomhuskamera för utfart. Stödkameran behöver normaliserade rörelsepunkter i Frigates path_data. Ett stillastående fordon eller enbart en skylt räcker inte. En annan skylt är inte ett bevis för samma bil. En konflikt i huvudspåret ska granskas.
+- **Lokal granskning** gäller sannolika passager. Kontrollera dem i fordonsloggen. De ändrar inte placering och förs inte över till appen före bekräftelse. Stödkameror skapar aldrig egna passager. Samma ID uppdateras vid kompletterande bevis. Enbart en stödkamera kan inte ersätta ett helt uteblivet huvudspår.
+- **Intern rörelse** skapar ingen ny inkörning. En namngiven lyftkamera kan visa senaste lyft för en identifierad bil som redan finns i verkstaden. Detta säger inget säkert om fysisk beläggning.
+- **Portsensor** är valfri. Importera [automationsmallen](examples/door_contact.yaml) och ange samma binary_sensor i portkortet. Öppen ska motsvara on. Endast en ny öppning markeras som stöd. Den kan aldrig bekräfta en passage eller manövrera porten. Ge HA ensam skrivrätt på contact under workerns MQTT-prefix.
+
+Använd **Simulera 8 passager** på det sparade portkortet. Provet kör samma rörelse- och matchningsregler med virtuella kameror utan att skapa fordonsloggar, styra utrustning eller kontakta AI och app. Strikta gränser kan ge andra provresultat.
+
+**Avgränsning**. Upp till 20 unika kameror i portkorten per worker. En huvudkamera per port. Stödkameror får inte samtidigt finnas i den äldre listan med bekräftande LPR-kameror. Huvudkameran för första porten använder den befintliga AI- och appkopplingen. Övriga portar registreras lokalt med Frigate och samma platskategorier gård och verkstad. Sidorna är visningsnamn. De ändrar inte den separata flödeskartan. Kamerastöd mellan två spår sparas en kort stund i minnet och överlever inte omstart. Inga kameror läggs till automatiskt.
 
 ## Lokala anslutningar och lagring
 
@@ -15,13 +30,13 @@
 | Ollama | Valfri separat lokal adress, modell med tagg, bildtid och extra analysinstruktion. |
 | Lagring | Lokal volym som standard. För nätverkslagring anger ni monterad katalog på workerns Docker-värd och ett unikt arkivnamn. |
 
-Använd privata IPv4-adresser eller lokala namn. Samma värd kan ha flera portar. Docker-containerns loopback är inte värddatorn. En verkstad per broker och en primär passage per worker stöds. Övriga kameror kan bidra med skyltavläsningar.
+Använd privata IPv4-adresser eller lokala namn. Samma värd kan ha flera portar. Docker-containerns loopback är inte värddatorn. En verkstad per broker stöds. Övriga kameror kan bidra med skyltavläsningar.
 
 **Spara och skapa installationsfil** ger en ny profilrevision i HA. Uppdatera samma Docker-stack med filen och behåll volymen. Panelens redigering kräver matchande revision. **Testa driftsatt profil** kontrollerar kontakt med workern över MQTT, arkivstatus, en liten kamerabild från Frigate och vid aktiverad AI en syntetisk färgbild till Ollama. Testet gäller installerade värden. Ändringar i osparade fält testas inte.
 
 ### Passage och logg
 
-- Välj **Endast zoner** för ordnad passage över två Frigate-zoner. Med portlinje används i stället bildens lodräta rörelse över en horisontell gräns. Justera linje, bredd och marginal under **Egna fordon & port**. Nedåt är in. Kontrollera bortfiltrerade rörelser innan extern synk aktiveras.
+- Välj **Endast zoner** för ordnad passage över två Frigate-zoner. Med portlinje används i stället bildens lodräta rörelse över en horisontell gräns. Justera linje, bredd och marginal under **Portar & kameror**. Nedåt är in som standard. Kontrollera bortfiltrerade rörelser innan extern synk aktiveras.
 - Registrera verkstadens egna nummer innan ni aktiverar appkopplingen. Dessa kan döljas i loggen och undantas från nya överföringar. Kontrollera felavläsningar. Tidigare leveranser raderas inte när ett nummer läggs till.
 - Loggen visar separat status för händelse, video och miniatyr. HTTP 404 betyder att den efterfrågade resursen inte hittades. Orsaken kan inte fastställas enbart från statuskoden. Om bild finns kan en miniatyr på högst 64 KiB sparas utan extra AI-anrop. En miniatyr garanterar inte att video finns.
 
@@ -63,7 +78,7 @@ Vid ändring sparar du profilen på nytt och uppdaterar **samma stack** med den 
 
 ## Regler för passager
 
-Öppna **MechMind · Admin → Regler** i sidomenyn som administratör. Uppdatera både HA-komponenten och workern till 0.9.0 och behåll datavolymen. Låt bara Home Assistants betrodda konto publicera på `mechmind/live/workshop/v1/rules/request` via brokerbehörigheter. Ge bara workern skrivrätt på svarskanalen. HA kontrollerar adminbehörighet även på serversidan. Den kontrollen gäller inte direkt åtkomst till MQTT. Använd separata konton. Svar och kommandon har retain avstängt.
+Öppna **MechMind · Admin → Regler** i sidomenyn som administratör. Uppdatera både HA-komponenten och workern till 0.10.0 och behåll datavolymen. Låt bara Home Assistants betrodda konto publicera på `mechmind/live/workshop/v1/rules/request` via brokerbehörigheter. Ge bara workern skrivrätt på svarskanalen. HA kontrollerar adminbehörighet även på serversidan. Den kontrollen gäller inte direkt åtkomst till MQTT. Använd separata konton. Svar och kommandon har retain avstängt.
 
 1. Välj önskade skyltformat. Vid uppgradering behålls gamla val. Franska, italienska och tyska förval samt egna mallar är inaktiva tills ni väljer dem. Ange upp till 12 egna mallar med en per rad. Använd A för A–Z och 9 för en siffra 0–9. Varje mall ska bestå av 3–10 tecken och innehålla båda typerna. Exempelvis matchar AA-9999 regnumret AB-1234. Mellanslag och bindestreck tas bort. Ta bort en rad för att sluta använda mallen.
    - Frankrike (SIV) och Italien matchar samma normaliserade form AA999AA.

@@ -107,6 +107,18 @@ def ingest_lpr(obj):
     p=plate(obj.get('plate'))
     if (obj.get('type')!='lpr' or not p or type(uid)!=str or not re.fullmatch(ID_PATTERN,uid)
         or type(t) not in (int,float) or not time.time()-180<t<time.time()+30):return
+    if cam not in WITNESSES and cam!=CAM:
+        rev,ports=portals10(verify)
+        for port in ports:
+            if port['primary']==cam:
+                if uid not in seen:cache_plate(state_for(uid),p,obj.get('score'))
+                return
+            for c in port['cameras']:
+                if cam==c['id']:
+                    observe_side10(dict(id=uid,frame_time=t,recognized_license_plate=p,
+                        recognized_license_plate_score=obj.get('score')),'lpr',rev,port,c)
+                    return
+        return
     if cam in WITNESSES or (cam==CAM and seen.get(uid)):
         verify.remember(cam,uid,t,p,obj.get('score'))
     elif cam==CAM and uid not in seen:
@@ -220,12 +232,211 @@ def gate_request(v,a,save):
                 if is_own(v,s,old[0] if old else ''):sync86(v,s)
         return dict(gate_config(v),saved=True)
 
-def track85(st,r,start,end):
+# Portal configuration is independent of the simulator's topology and the own-plate list.
+# A primary track owns the passage ID. Secondary cameras supply evidence only.
+from collections import deque
+evidence10=deque(maxlen=512)
+contacts10={}
+side_tracks10=OrderedDict()
+def default10(v):
+    old=gate_config(v)
+    return dict(name="Port 1",primary=CAM,origin="Gård",destination="Verkstad",
+                y=old['y'],margin=old['margin'],left=old['left'],right=old['right'],
+                window=30,minimum=0,late=True,strict=False,pair=True,reverse=False,
+                width=WIDTH,height=HEIGHT,sensor='',cameras=[])
+
+def portals10(v):
+    with v.lock:
+        row=v.db.execute("SELECT rev,data FROM portals10 WHERE id=1").fetchone()
+        if row:
+            ports=json.loads(row[1])
+            if ports[0]['primary']==CAM:return row[0],ports
+            return row[0],[default10(v)]
+        return 0,[default10(v)]
+
+def validate10(p,first=False):
+    if not isinstance(p,dict):raise ValueError()
+    def text(key,pattern):
+        val=p[key]
+        if type(val)!=str or not re.fullmatch(pattern,val):raise ValueError()
+        return val
+    def number(key,a,b):
+        x=p[key]
+        if type(x)!=int or not a<=x<=b:raise ValueError()
+        return x
+    def flag(k):
+        if type(p[k])!=bool:raise ValueError()
+        return p[k]
+    camera=r'[A-Za-z0-9_-]{1,80}'
+    q={k:text(k,r'[\w .&()/-]{1,36}') for k in ('name','origin','destination')}
+    if any(not x.strip() for x in q.values()) or q['origin']==q['destination']:raise ValueError()
+    q.update(primary=text('primary',camera),sensor=text('sensor',r'(?:binary_sensor\.[a-z0-9_]{1,80})?'),
+             window=number('window',3,90),minimum=number('minimum',0,50),y=number('y',15,80),
+             left=number('left',0,90),right=number('right',10,100),margin=number('margin',2,10),
+             width=number('width',128,16384),height=number('height',96,16384),cameras=[])
+    if q['left']+10>q['right'] or (first and (q['primary'],q['width'],q['height'])!=(CAM,WIDTH,HEIGHT)):raise ValueError()
+    for k in ('late','strict','pair','reverse'):q[k]=flag(k)
+    if type(p['cameras'])!=list or len(p['cameras'])>19:raise ValueError()
+    for c in p['cameras']:
+        if not re.fullmatch(camera,c['id']) or c['side'] not in ('yard','shop','lift'):raise ValueError()
+        if not re.fullmatch(r'[\w .-]{0,28}',c['label']) or (c['side']=='lift' and not c['label'].strip()):raise ValueError()
+        q['cameras'].append(dict(id=c['id'],side=c['side'],label=c['label']))
+    if len(json.dumps(q,ensure_ascii=False).encode())>1800:raise ValueError()
+    return q
+
+def admin10(v,a,save):
+    with v.lock,v.db:
+        rev,ports=portals10(v)
+        i=a.get('index',0)
+        if type(i)!=int or not 0<=i<=len(ports):return dict(error='invalid')
+        if save:
+            if a.get('rev')!=rev:return dict(error='stale')
+            if a.get('delete') is True:
+                if i==0 or i>=len(ports):return dict(error='invalid')
+                ports.pop(i);i=0
+            else:
+                try:q=validate10(a['port'],i==0)
+                except (ValueError,TypeError,KeyError):return dict(error='invalid')
+                ports[i:i+1]=[q]
+            ids=[cam for p in ports for cam in [p['primary']]+[c['id'] for c in p['cameras']]]
+            if (len(ids)>20 or len(set(ids))!=len(ids) or set(ids)&WITNESSES or
+                    len({p['name'].casefold() for p in ports})!=len(ports)):return dict(error='duplicate')
+            rev+=1
+            v.db.execute("INSERT OR REPLACE INTO portals10 VALUES(1,?,?)",(rev,json.dumps(ports)))
+        if i==len(ports):i=0
+        return dict(version='0.10.0',rev=rev,index=i,count=len(ports),port=ports[i],saved=save,
+                    mode=SETTINGS.get('mode','gate'),limit=active_policy()['motion_pct'])
+
+def motion10(st,p,limit):
+    # The first point must be in the doorway, and the same track must progress
+    # away from it. Never treat a lateral traverse or a parked car as a late entry.
+    for src in ('plate','path','car'):
+        path=[(t,x,y) for t,(x,y) in sorted(st.get('paths85',{}).get(src,{}).items())]
+        if len(path)<3:continue
+        t,x,y=path[0]
+        if not p['left']<=x<=p['right']:continue
+        for sign,d in ((1,'in'),(-1,'out')):
+            if not 0<=sign*(y-p['y'])<=max(12,p['margin']*2):continue
+            for j in range(2,len(path)):
+                end,u,b=path[j]
+                dy=sign*(b-y)
+                if (dy<limit or dy<abs(u-x)*.7 or not .35<=end-t<=15 or
+                    not any(1.5<sign*(z-y)<dy-1.5 for _,_,z in path[1:j])):continue
+                if any(bt-at>6 or abs(bx-ax)>38 or sign*(by-ay)<-2
+                       for (at,ax,ay),(bt,bx,by) in zip(path[:j],path[1:j+1])):break
+                return dict(direction=d,at=t,x=round(x,1),y=round(y,1),src=src,
+                            travel=round(dy,1),continued=False)
+
+def assess10(st,p,prior=None,opened=False):
+    limit=p['minimum'] or active_policy()['motion_pct']
+    proof=gate85(st,p,limit)
+    if proof:return dict(proof,grade='cross',port=p['name'])
+    if p['strict'] or not p['late']:return
+    soft=motion10(st,p,limit)
+    if not soft:return
+    if prior==SIDES[soft['direction']]:
+        st['reason85']='insideMove' if prior=='shop' else 'gateOutside'
+        return
+    return dict(soft,grade='late',port=p['name'],previous=prior,opened=opened)
+
+def correlate10(g,num,records):
+    if not num or not g.get('pair') or g['grade'] not in ('late','pair'):return
+    other='yard' if g['direction']=='in' else 'shop'
+    candidates=[r for r in records if r['root']==g['root'] and r['rev']==g['rev']
+                and r['side']==other and r['plate']==num and .1<=g['at']-r['at']<=g['window']]
+    if candidates:
+        r=max(candidates,key=lambda x:x['at'])
+        g.update(grade='pair',matched=num,support=r['cam'],support_id=r['uid'])
+
+def prior10(v,num,t):
+    if not num:return
+    row=v.db.execute("SELECT side FROM presence WHERE num=? AND ts<? AND conflict=0 AND side IN ('shop','yard','gone') ORDER BY ts DESC LIMIT 1",(num,t)).fetchone()
+    return row[0] if row else None
+
+def enrich10(s):
+    g=s.get('portal10')
+    if not g:return
+    if g['grade']=='late' and s['score']>=s['policy']['minimum']/100 and len(s['plates'])==1:
+        correlate10(g,s['lpr'],evidence10)
+    if g['grade']=='pair' and g.get('matched')==s['lpr'] and len(s['plates'])==1:
+        s['witness']=sorted(set(s['witness'])|{g['support']})
+    elif g['grade']=='pair':
+        g['grade']='late'
+
+def partner10(v,p,rev,c,uid,t,num):
+    r=dict(root=p['primary'],rev=rev,cam=c['id'],side=c['side'],uid=uid,plate=num,at=t)
+    with v.lock,v.db:
+        evidence10.append(r)
+        if c['side']=='lift':
+            if prior10(v,num,t)=='shop':
+                v.db.execute("INSERT OR REPLACE INTO moves10 VALUES(?,?,?,?)",(num,t,p['name'],c['label']))
+            return
+        for (raw,) in v.db.execute("SELECT data FROM verified WHERE ts BETWEEN ? AND ?",(t-2,t+p['window']+2)).fetchall():
+            s=json.loads(raw)
+            g=s.get('portal10',{})
+            if (g.get('grade')!='late' or g.get('root')!=p['primary'] or s['lpr']!=num
+                or s.get('review') or s.get('manual_edit') or s.get('duplicate')):continue
+            v.combine(s)
+            if g.get('grade')=='pair':
+                v.project(s);v.save(s)
+                break
+
+def observe_side10(item,kind,rev,p,c):
+    uid=item['id'];t=item['frame_time']
+    key=(rev,c['id'],uid)
+    st=side_tracks10.setdefault(key,dict(path={},scores={}))
+    if len(side_tracks10)>256:side_tracks10.popitem(last=False)
+    cache_plate(st,item.get('recognized_license_plate'),item.get('recognized_license_plate_score'))
+    for data in (item.get('path_data') or [])[-56:]:
+        if not isinstance(data,list) or len(data)!=2:continue
+        xy,when=data
+        if (isinstance(xy,list) and len(xy)==2 and type(when) in (float,int)
+            and t-p['window']<=when<=t and all(type(z) in (float,int) and 0<=z<=1 for z in xy)):
+            st['path'][when]=tuple(xy)
+    if len(st['path'])>96:st['path']=dict(sorted(st['path'].items())[-56:])
+    pts=sorted(st['path'].items())
+    if not st.get('done') and len(st['scores'])==1 and len(pts)>=3:
+        num=st['best'];a,(x,y)=pts[0];b,(u,z)=pts[-1]
+        dist=((u-x)**2+(z-y)**2)**.5
+        if (st['scores'][num]>=active_policy()['minimum']/100 and permitted(num,active_policy())
+            and .25<=b-a<=p['window'] and dist>=max(.03,(p['minimum'] or active_policy()['motion_pct'])/200)
+            and any(.05<((qx-x)*(u-x)+(qy-y)*(z-y))/dist**2<.95 for _,(qx,qy) in pts[1:-1])):
+            st['done']=True
+            partner10(verify,p,rev,c,uid,b,num)
+    if kind=='end' and st.get('done'):side_tracks10.pop(key,None)
+
+def simulate10(p):
+    # Synthetic normalized tracks. This function never queues work or publishes events.
+    x=(p['left']+p['right'])/2
+    base=p['y'];sign=1 if base<=65 else -1
+    def track(ys,xs=None):
+        return dict(paths85={'path':{100+i:(xs[i] if xs else x,y) for i,y in enumerate(ys)}})
+    def run(st,prior=None,records=()):
+        g=assess10(st,p,prior)
+        if not g:return st.get('reason85','ignored')
+        g.update(pair=p['pair'],window=p['window'],root=p['primary'],rev=1)
+        correlate10(g,'TST001',records)
+        return g['grade']
+    points=[base+sign*i for i in [2,8,17,min(34,99-base if sign==1 else base-1)]]
+    points=sorted(set(points),reverse=sign<0)
+    other='yard' if sign==1 else 'shop'
+    evidence=dict(cam='sim2',root=p['primary'],rev=1,side=other,at=98,plate='TST001',uid='synthetic')
+    return dict(simulated=True,version='0.10.0',direction='in' if sign==1 else 'out',
+        rows=[run(track([max(0,base-22),base-8,base+8,min(99,base+22)])),
+              run(track(points)),run(track(points),records=[evidence]),
+              run(track(points),records=[dict(evidence,plate='TST002')]),
+              run(track(points),records=[dict(evidence,root='')]),
+              run(track(points),SIDES['in' if sign==1 else 'out']),
+              run(track([base-8]*4)),run(track([max(55,base+10)]*4,[15,35,60,78]))])
+
+
+def track85(st,r,start,end,port=None):
+    WIDTH,HEIGHT=(port["width"],port["height"]) if port else (globals()["WIDTH"],globals()["HEIGHT"])
     paths=st.setdefault('paths85',{})
     def add(src,t,x,y):
         if not all(type(z) in (float,int) for z in (t,x,y)) or not(start<=t<=end and 0<=x<=1 and 0<=y<=1):return
         pts=paths.setdefault(src,{})
-        pts[t]=(x*100,y*100)
+        pts[t]=(x*100,(1-y if port and port['reverse'] else y)*100)
         if len(pts)>96:del pts[min(pts)]
     for p in (r.get('path_data') or [])[-96:]:
         if isinstance(p,list) and len(p)==2 and isinstance(p[0],list) and len(p[0])==2:
@@ -241,9 +452,9 @@ def track85(st,r,start,end):
     snap=r.get('snapshot')
     if isinstance(snap,dict):box(snap.get('box'),snap.get('frame_time'),'car')
 
-def gate85(st):
-    cfg=gate_config(verify)
-    y0=cfg['y'];m=cfg['margin'];limit=active_policy()['motion_pct']
+def gate85(st,config=None,threshold=None):
+    cfg=config or gate_config(verify)
+    y0=cfg['y'];m=cfg['margin'];limit=threshold or active_policy()['motion_pct']
     tracks85=st.get('paths85',{})
     best=None
     for src in ('plate','path','car'):
@@ -302,6 +513,7 @@ def check_delivery(v,a,save):
     with v.lock,v.db:
         s=v.read(uid)
         if not s or s['camera']!=CAM:return dict(state='absent')
+        if s.get('portal10',{}).get('grade')=='late' and s['status']!='manual':return dict(state='review10')
         num=(s.get('review') or {}).get('num') or s.get('prediction') or ''
         existing=v.db.execute("SELECT state,code,direction FROM app_delivery WHERE id=?",(uid,)).fetchone()
         if existing and existing[0]=='accepted':
@@ -378,18 +590,31 @@ def ingest(payload):
     if camera in WITNESSES and item.get('label')=='car' and not item.get('false_positive'):
         verify.remember(camera,uid,item['frame_time'],item.get('recognized_license_plate'),item.get('recognized_license_plate_score'))
         return
-    if (camera!=CAM or item.get('label')!='car' or item.get('false_positive')
+    if (item.get('label')!='car' or item.get('false_positive')
         or type(uid)!=str or not re.fullmatch(ID_PATTERN,uid) or uid in seen):return
     t=float(item['frame_time'])
     if not time.time()-180<t<time.time()+30:return
     start=float(item['start_time'])
+    rev,ports=portals10(verify)
+    port=next((p for p in ports if p['primary']==camera),None)
+    if not port:
+        for p in ports:
+            for c in p['cameras']:
+                if c['id']==camera:
+                    observe_side10(item,payload.get('type'),rev,p,c)
+                    return
+        return
+    if SETTINGS.get('mode','gate')=='zones' and camera!=CAM:return
     state=state_for(uid)
+    if state.get('root10',(camera,rev))!=(camera,rev):
+        tracks.pop(uid,None);state=state_for(uid)
+    state['root10']=(camera,rev)
     for r in (payload.get('before'),item):
         if (not isinstance(r,dict) or r.get('id')!=uid or r.get('camera')!=camera
             or r.get('label')!='car' or r.get('false_positive')):continue
         if isinstance(r.get('snapshot'),dict):observe(state,r['snapshot'],start,t)
         observe(state,r,start,t)
-        track85(state,r,start,t)
+        track85(state,r,start,t,port)
         rt=r.get('frame_time')
         if type(rt) in (int,float) and state['last']<=rt<=t:
             state['last']=rt
@@ -414,8 +639,19 @@ def ingest(payload):
         seen[uid]=passed;tracks.pop(uid,None)
         if len(seen)>2048:seen.popitem(last=False)
         return
-    proof=gate85(state)
+    gate85(state,port,port['minimum'] or active_policy()['motion_pct'])
     if payload['type']!='end' or not item.get('end_time'):return
+    num=state.get('best')
+    with verify.lock:
+        prior=prior10(verify,num,start)
+        opened=bool(port['sensor'] and 0<=start-contacts10.get(port['sensor'],0)<=port['window'])
+        proof=assess10(state,port,prior,opened)
+        if proof:
+            proof.update(root=camera,rev=rev,window=port['window'],pair=port['pair'],
+                         matched=num,origin=port['origin'],destination=port['destination'])
+            if len(state.get('scores',{}))==1 and state['scores'][num]>=active_policy()['minimum']/100:
+                correlate10(proof,num,evidence10)
+            state['proof85']=proof
     state.pop('paths85',None)
     moved=proof and proof['at']
     if moved:
@@ -427,7 +663,7 @@ def ingest(payload):
     if moved:
         state['points']=state.pop('motion_points')
         metric=measure(state,dict(limit=active_policy()['motion_pct']))
-        state['media']=dict(gate=proof,pct=proof['travel'],limit=metric['limit'],
+        state['media']=dict(gate=proof,pct=proof['travel'],limit=port['minimum'] or metric['limit'],
              position_changes=item.get('position_changes'),snapshot=item.get('has_snapshot'),
              has_clip=item.get('has_clip'),movement_time=moved)
         state.pop('samples',None)
@@ -749,7 +985,7 @@ OLD_DIR={'In':'in','Ut':'out','V → H':'left_to_right','H → V':'right_to_left
 OLD_SORT=['Nyast först','Äldst först','Bilmärke','Modell','Färg','Registreringsnummer']
 OLD_VIEW=['Alla','Utan Frigate-nummer','Ollama-förslag','Ingen skylt synlig','Oläslig','Osäker','Motstridiga nummer','Endast drift','Endast självtest']
 SORT=['newest','oldest','make','model','color','plate']
-FILTERS=['all','without','aiOffer','invisible','unreadable','unsure','different','liveOnly','testsOnly','hideOwn','onlyOwn','missingEvent86','missingClip86','missingThumb86']
+FILTERS=['all','without','aiOffer','invisible','unreadable','unsure','different','liveOnly','testsOnly','hideOwn','onlyOwn','missingEvent86','missingClip86','missingThumb86','late10']
 LEGACY={**dict(zip(OLD_SORT,SORT)),**dict(zip(OLD_VIEW,FILTERS))}
 COLORS={'gra':'grey','gray':'grey','grafargad':'grey','grametallic':'grey','silvergra':'silver','silvrig':'silver',
         'silverfargad':'silver','silvermetallic':'silver','svart':'black','gul':'yellow','vit':'white','rod':'red',
@@ -838,6 +1074,7 @@ class Index:
                  kind=clean(v['typ']),status=r['plate_status'],num=r['lpr'] or r['plate_candidate'] or '',
                  dir={'in':'In','out':'Ut'}.get(r['direction'],{'left_to_right':'V → H','right_to_left':'H → V','stationary':'Stilla'}.get(r['image_motion'],'Okänd')),
                  time=datetime.fromtimestamp(ts,SITE_TZ).strftime('%d/%m %H:%M'))
+        row['camera10']=r.get('camera',CAM)
         row['has_lpr']=bool(r['lpr']);row['desc']=v['beskrivning']
         row['description_language']=v.get('description_language','und')
         read_codes(row)
@@ -868,6 +1105,7 @@ class Index:
             if self.filt=='missingClip86' and diag.get('state') not in ('noEvent','noClip'):continue
             if self.filt=='missingThumb86' and diag.get('code')!='404':continue
             if not row['test']:row.update(extras.get(row['id'],{}))
+            if self.filt=='late10' and row.get('grade10')!='late':continue
             row['own']=bool(not row['test'] and normalized_number(row.get('num')) in mine)
             if self.filt=='hideOwn' and row['own'] or self.filt=='onlyOwn' and not row['own']:continue
             keep=True
@@ -973,6 +1211,7 @@ def preserve(event,test,overview,details,has_lpr):
     os.utime(tmp,(expiry,expiry))
     tmp.replace(path)
 def prepare(e,offset=0):
+    CAM=e['camera']
     a=int(float(e['start_time'])-1)+offset
     b=min(a+12,int(float(e['end_time'])+2))
     if b<=a:raise ValueError('time')
@@ -1198,7 +1437,7 @@ def picture86(uid,test,deep=False):
             pic=small86(call(FR+'/events/'+uid+'/snapshot.jpg',raw=True))
             if pic:src='snapshot'
         except Exception:pass
-    if not pic and deep and not test:
+    if not pic and deep and row.get('camera10',CAM)==CAM and not test:
         try:
             ev,_=passage_event(uid)
             until=ev['start_time']+86400*(LOG_DAYS if row.get('has_lpr') else 1)
@@ -1238,7 +1477,7 @@ def inspect86(uid,test,reason):
             if media.get('has_clip') is True:before='flagAtEnd'
     try:
         ev=call(FR+'/events/'+uid)
-        if ev.get('id')!=uid or ev.get('camera')!=CAM:return
+        if ev.get('id')!=uid or ev.get('camera')!=row.get('camera10',CAM):return
         end=min(t+120,max(t+1,ev.get('end_time') or end))
         code='hasClip' if ev.get('has_clip') else 'noClip'
         if ev.get('has_clip'):had=1
@@ -1247,7 +1486,7 @@ def inspect86(uid,test,reason):
     span='unchecked'
     if code in ('noClip','noEvent'):
         try:
-            rows=call(f'{FR}/{CAM}/recordings?after={t}&before={end}')
+            rows=call(f"{FR}/{row.get('camera10',CAM)}/recordings?after={t}&before={end}")
             if isinstance(rows,list):span='segment' if rows else 'noSegment'
         except Exception:pass
     if reason=='saved':reason=old[1] if old else 'saved'
@@ -1352,6 +1591,10 @@ def transmit(c,req):
             output(dict(error='Fel profil. Kontrollera installationen.'));return
         if op=='policy6':
             arg=req.get('example')
+            if isinstance(arg,dict) and arg.get('diagnostic') in ('portal10','simulate10'):
+                view=admin10(verify,arg,req.get('action')=='save' and arg['diagnostic']=='portal10')
+                output(simulate10(view['port']) if arg['diagnostic']=='simulate10' and 'port' in view else view)
+                return
             if isinstance(arg,dict) and arg.get('diagnostic') in ('gate85','send85'):
                 action=gate_request if arg['diagnostic']=='gate85' else check_delivery
                 reply=action(verify,arg,req.get('action')=='save')
@@ -1434,7 +1677,7 @@ def transmit(c,req):
         if op=='frames' and cfg['frames'] and path.is_file() and path.stat().st_mtime>time.time():
             output(dict(frames=json.loads(path.read_text()),original=True));return
         e=call(FR+'/events/'+uid)
-        if e['id']!=uid or e['camera']!=CAM or e['label']!='car' or not e.get('end_time'):raise ValueError('scope')
+        if e['id']!=uid or e['camera']!=known(uid,test).get('camera10',CAM) or e['label']!='car' or not e.get('end_time'):raise ValueError('scope')
         if op=='video':
             output(dict(video=video(prepare(e)),duration=round(e['end_time']-e['start_time'])));return
         output(dict(frames=[]))
@@ -1457,6 +1700,7 @@ class Places:
         self.lock=threading.RLock()
         self.db.executescript("""
         PRAGMA secure_delete=ON;
+        CREATE TABLE IF NOT EXISTS moves10(num TEXT PRIMARY KEY, ts REAL, port TEXT, label TEXT);
         CREATE TABLE IF NOT EXISTS presence(id TEXT PRIMARY KEY, ts REAL, num TEXT, side TEXT, conflict INTEGER DEFAULT 0);
         CREATE TABLE IF NOT EXISTS corrections(id TEXT, test INTEGER, rev INTEGER, ts REAL, num TEXT, side TEXT, actor TEXT, original TEXT, PRIMARY KEY(id,test));
         CREATE TABLE IF NOT EXISTS audit(seq INTEGER PRIMARY KEY, id TEXT, test INTEGER, ts REAL, actor TEXT, old_num TEXT, new_num TEXT, old_side TEXT, new_side TEXT);
@@ -1548,6 +1792,10 @@ class Places:
             if p and not conf:found.add(p)
             if z=='gone':continue
             a=dict(id=uid,ts=t,num=p or '',side=z,conflict=bool(conf),manual=bool(edit and edit>=t),old=now-t>self.policies.current['hours']*3600)
+            if z=='shop' and p and not conf:
+                with self.lock:
+                    lift=self.db.execute('SELECT label FROM moves10 WHERE num=? AND ts>=?',(p,t)).fetchone()
+                if lift:a['lift10']=lift[0]
             if not p or conf or z not in ('yard','shop'):other.append(a)
             else:active.append(a)
         return dict(active=active,review=other[:50],review_count=len(other),review_hours=self.policies.current['hours'])
@@ -1577,7 +1825,7 @@ def edit_request(req):
         return reply
 
 SETTINGS=cfg
-# 0.9.0. All state is local. Source observations and human references are separate.
+# 0.10.0. All state is local. Source observations and human references are separate.
 from datetime import timedelta
 
 MIN_SCORE=float(SETTINGS.get("min_score",85))/100
@@ -1650,7 +1898,7 @@ class Policies:
                         self.rev+=1
                         self.current=draft
                 elif op!='read':raise ValueError("Okänd åtgärd.")
-                return dict(rev=self.rev,rules=self.current,movement=dict(motion_counts),ai=bool(OL),version='0.9.0')
+                return dict(rev=self.rev,rules=self.current,movement=dict(motion_counts),ai=bool(OL),version='0.10.0')
             except ValueError as exc:return dict(error=str(exc))
 
 def active_policy():
@@ -1678,6 +1926,7 @@ def verdict(s):
     direct=s['dir'] in SIDES
     supported=agree or bool(s['witness']) or not s['ai_on']
     reasons=[]
+    if s.get('portal10',{}).get('grade')=='late':reasons.append('late10')
     if identity=='conflict':reasons.append("different")
     if not direct:reasons.append("unclear")
     if s.get('motion_conflict'):reasons.append("badMotion")
@@ -1818,6 +2067,9 @@ def extras86():
         for uid,raw in verify.db.execute('SELECT id,data FROM verified'):
             s=json.loads(raw)
             patch={}
+            if s.get('portal10'):
+                g=s['portal10']
+                patch.update(door10=g['port'],grade10=s['status'] if s['status'] in ('manual','reject','conflict','skip') else g['grade'],support10=g.get('support',''),opened10=g.get('opened',False),prev10=g.get('previous'))
             if 'direction86' in s:patch['dir']=s['direction86']
             if 'note86' in s:patch['desc']=s['note86']
             if (s.get('review') or {}).get('direction'):patch.setdefault('dir',s['review']['direction'])
@@ -1871,6 +2123,9 @@ def late86(c):
 def relay_stage(v,s):
     if not cfg.get("sync_app"):return
     uid=s['id']
+    if s.get('portal10') and s.get('status')!='manual' and (s['portal10']['grade']=='late' or s.get('repeat') or s.get('duplicate') or s.get('status')=='conflict'):
+        v.db.execute("UPDATE app_delivery SET state='local' WHERE id=? AND state='queued'",(uid,))
+        return
     manual=s.get('review') or {}
     existing=v.db.execute("SELECT state FROM app_delivery WHERE id=?",(uid,)).fetchone()
     if existing and existing[0]=='accepted':
@@ -1983,6 +2238,8 @@ class Verifier:
         CREATE TABLE IF NOT EXISTS mirror86(id TEXT PRIMARY KEY,base TEXT,want TEXT,flight TEXT DEFAULT '',
           token TEXT DEFAULT '',state TEXT DEFAULT 'accepted',code INTEGER DEFAULT 0,due REAL DEFAULT 0,tries INTEGER DEFAULT 0);
         CREATE TABLE IF NOT EXISTS late86(id TEXT PRIMARY KEY,due REAL,payload TEXT);
+        CREATE TABLE IF NOT EXISTS portals10(id INTEGER PRIMARY KEY, rev INTEGER, data TEXT);
+        CREATE TABLE IF NOT EXISTS moves10(num TEXT PRIMARY KEY, ts REAL, port TEXT, label TEXT);
         CREATE TABLE IF NOT EXISTS gate85(id INTEGER PRIMARY KEY, rev INTEGER, data TEXT);
         CREATE TABLE IF NOT EXISTS manual85(id TEXT PRIMARY KEY, added REAL, original REAL);
         CREATE TABLE IF NOT EXISTS filter_audit(id TEXT PRIMARY KEY, ts REAL, record TEXT, rev INTEGER, mark TEXT);
@@ -2001,6 +2258,7 @@ class Verifier:
     def clean(self):
         with self.lock,self.db:
             cutoff=time.time()-LOG_DAYS*86400
+            self.db.execute("DELETE FROM moves10 WHERE ts<?",(cutoff,))
             self.db.execute("DELETE FROM filter_audit WHERE ts<?",(time.time()-172800,))
             self.db.execute("DELETE FROM app_delivery WHERE ts<?",(time.time()-LOG_DAYS*86400,))
             self.db.execute("DELETE FROM manual85 WHERE added<?",(time.time()-LOG_DAYS*86400,))
@@ -2078,6 +2336,7 @@ class Verifier:
             AND a.ts BETWEEN ? AND ? AND NOT EXISTS
             (SELECT 1 FROM readings b WHERE b.camera=a.camera AND b.id=a.id AND b.num<>a.num)""",
             (s['lpr'],policy['minimum']/100,s['end']-15,s['end']+20)) if cam in WITNESSES})
+        enrich10(s)
         s.update(verdict(s))
     def project(self,s):
         uid=s['id']
@@ -2106,13 +2365,16 @@ class Verifier:
             d=route(state['seq'])
             expected=SETTINGS.get("motion_in")
             s=dict(id=uid,ts=float(item['start_time']),end=t,dir=d,seq=state['seq'],
-                policy=dict(policy),policy_rev=self.p.policies.rev,camera=CAM,ai_on=bool(OL),lpr=f,ai=a,plates=scores,score=0,
+                policy=dict(policy),policy_rev=self.p.policies.rev,camera=item.get('camera',CAM),ai_on=bool(OL) and item.get('camera',CAM)==CAM,lpr=f,ai=a,plates=scores,score=0,
                 ocr=result.get('reads',[]),frames=result.get("detail_count",0),motion=move,
                 fallback=result.get("source")=="unavailable",vehicle=stable_vehicle(result.get('vehicle',{})),
                 unreadable=result.get("plate_status") in ("Ingen skylt synlig","invisible") and bool(f),
                 motion_conflict=bool(not state.get("proof85") and expected and d in SIDES and move in ('left_to_right','right_to_left')
                                      and ((d=='in')!=(expected==move))),
                 latency=round(max(0,time.time()-t),1),review=None)
+            if (state.get('proof85') or {}).get('grade'):
+                s['portal10']=dict(state['proof85'])
+                s['media']=dict(state.get('media',{}))
             self.combine(s)
             if s['prediction'] and d in SIDES:
                 previous=self.db.execute("""SELECT ts,side FROM presence WHERE num=? AND side IN
@@ -2125,7 +2387,7 @@ class Verifier:
             s['media']=dict(state.get('media',{}))
             s['motion_proof']=bool(state.get('moved'))
             s['first']={k:s[k] for k in ('status','prediction','dir','lpr','ai','score')}
-            if OL and s['fallback'] and state.get('moved'):
+            if OL and s['camera']==CAM and s['fallback'] and state.get('moved'):
                 self.db.execute('INSERT OR IGNORE INTO late86 VALUES(?,?,?)',(uid,time.time()+90,json.dumps([item,state])))
             self.project(s)
             self.save(s)
@@ -2215,7 +2477,7 @@ class Verifier:
             dates=[r[0] for r in self.db.execute("SELECT ts FROM verified ORDER BY ts DESC")]
             queued=self.db.execute("SELECT count(*) FROM local_outbox").fetchone()[0]
         waiting=lambda s:s['status'] in ('conflict','wait','seen')
-        eligible=[s for s in rows if s['status']!='reject' and s['dir'] in SIDES]
+        eligible=[s for s in rows if s['status']!='reject' and s['dir'] in SIDES and (s['status']=='manual' or s.get('portal10',{}).get('grade')!='late')]
         refs=[s for s in rows if s['status']=='manual']
         predicted=[s for s in refs if s['first']['prediction']]
         dirs=[s for s in refs if s['review']['direction'] in SIDES]
@@ -2235,7 +2497,7 @@ class Verifier:
         offset=max(0,min(int(req.get('offset',0)),max(0,(len(subset)-1)//6*6)))
         for s in subset[offset:offset+6]:
             s['time']=datetime.fromtimestamp(s['ts'],SITE_TZ).strftime('%H:%M:%S')
-        return dict(version='0.9.0',day=day,stats=stats,backlog=backlog,pending=queued,
+        return dict(version='0.10.0',day=day,stats=stats,backlog=backlog,pending=queued,
                     available=sorted({datetime.fromtimestamp(t,SITE_TZ).date().isoformat() for t in dates},reverse=True),
                     witnesses=len(WITNESSES),minimum=self.p.policies.current['minimum']/100,policy_rev=self.p.policies.rev,offset=offset,count=len(subset),rows=subset[offset:offset+6])
 
@@ -2275,10 +2537,15 @@ def init_mqtt(test):
             return
         if not test:
             c.publish(status,'online',1,True)
-            c.subscribe([(BASE+'/app/receipt',1),(PREFIX+'/events',1),(PREFIX+'/tracked_object_update',1),(MEDIA+'/request',0),(BASE+'/rules/request',0),('homeassistant/status',1),(BASE+'/log/set/+',1),(BASE+'/test/request',0)])
+            c.subscribe([(BASE+'/contact',0),(BASE+'/app/receipt',1),(PREFIX+'/events',1),(PREFIX+'/tracked_object_update',1),(MEDIA+'/request',0),(BASE+'/rules/request',0),('homeassistant/status',1),(BASE+'/log/set/+',1),(BASE+'/test/request',0)])
             threading.Timer(3,later,args=(c,)).start()
         ready.set()
     def receive(c,u,msg):
+        if msg.topic==BASE+'/contact':
+            if not msg.retain and len(msg.payload)<100:
+                key=msg.payload.decode(errors='ignore')
+                if key and any(p['sensor']==key for p in portals10(verify)[1]):contacts10[key]=time.time()
+            return
         if msg.topic==BASE+'/app/receipt':
             if not msg.retain and len(msg.payload)<256:
                 try:relay_ack(json.loads(msg.payload))
@@ -2407,7 +2674,10 @@ def run(test=False):
             continue
         try:
             result=None
-            for attempt in range(2 if OL else 1):
+            if item.get('camera')!=CAM:
+                result=fallback(item,state)
+                result.update(camera=item['camera'],source='frigate')
+            for attempt in range(0 if result else 2 if OL else 1):
                 try:
                     if OL:time.sleep((8,12)[attempt])
                     result=analyse(item,state,False)
@@ -2421,7 +2691,11 @@ def run(test=False):
             result.update(event_revision=verified['ver'],verification_status=verified['status'],
                           plate_verified=verified['status']=='auto',lpr=verified['lpr'] or None,
                           frigate_lpr_present=bool(verified['lpr']),schema_version=3)
-            send(c,result,False)
+            if verified.get('portal10'):
+                result.update(passage=verified['portal10']['grade'],door=verified['portal10']['port'])
+            if verified.get('portal10',{}).get('grade')=='late' or verified['camera']!=CAM:
+                index.add(result,False);index.display(c)
+            else:send(c,result,False)
             verify.done(item['id'])
         except Exception as exc:
             logerr('pending',exc)

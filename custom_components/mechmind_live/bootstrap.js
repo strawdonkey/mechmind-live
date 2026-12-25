@@ -27,7 +27,7 @@
   }
   async function load(code){
     if(bundled[code])return;
-    const r=await fetch("/mechmind_live_assets/languages/"+code+".json?v=090",{credentials:"same-origin"});
+    const r=await fetch("/mechmind_live_assets/languages/"+code+".json?v=0100",{credentials:"same-origin"});
     if(!r.ok)throw Error("Language data unavailable");
     bundled[code]=await r.json();
   }
@@ -66,7 +66,7 @@
       async start(){
         try{
           await M.prepare(this.h);
-          if(!customElements.get(child))await import("/mechmind_live_assets/"+file+".js?v=090");
+          if(!customElements.get(child))await import("/mechmind_live_assets/"+file+".js?v=0100");
           this.style.cssText="display:block;height:100%;overflow:auto";
           this.page=document.createElement(child);
           this.shadowRoot.replaceChildren(this.page);
