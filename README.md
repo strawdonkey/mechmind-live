@@ -7,6 +7,11 @@ The tracking logic has offline tests. The simulator and dashboard have been exer
 
 [Kom igång på svenska](STARTA.md) · [Frigate MQTT](https://docs.frigate.video/integrations/mqtt/) · [License](LICENSE)
 
+
+## Systemövervakning (valfri)
+
+[AI-serverns nätverkstrafik och Home Assistant-datorns CPU/RAM/nätverk](NATVERKSOVERVAKNING.md). En valfri MQTT-källa för fysiska nätverkskort, 15-sekunders uppdatering och offline-tester ingår. Installeras separat; påverkar inte fordonsflöde eller LPR.
+
 ## Doors and cameras in 0.10.0
 
 Configure one primary track source per door and up to 20 cameras total in gate mode. A late track that starts just beyond the line stays local for review. A matching moving vehicle on the correct side of the same doorway can confirm it. The optional [contact blueprint](examples/door_contact.yaml) supplies context only. Each saved door includes eight isolated simulations. Only the first door uses Ollama and optional CRM delivery. Additional doors use Frigate locally. See [setup and limits](VERKSTAD.md).
