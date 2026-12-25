@@ -265,7 +265,7 @@ class LanguageSettings extends HTMLElement {
       button,select{padding:10px 14px;min-height:44px;border-radius:9px;font:inherit;max-width:100%;border:1px solid var(--divider-color,#9995)}
       select{flex:1;min-width:145px;background:var(--card-background-color,#fff);color:inherit}button{background:#007965;color:white;cursor:pointer;font-weight:500}button:disabled{opacity:.55;cursor:default}
       @media(max-width:550px){main{padding:16px}section{padding:16px}button{width:100%}}
-    </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.10.0</small><h1>${M.html("language")}</h1>
+    </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.11.0</small><h1>${M.html("language")}</h1>
     <section><h2><label for="ui">${M.html("ui")}</label></h2><p>${M.html("reloadHint")}</p>
     <div class="line"><select id="ui"></select><button id="apply">${M.html("apply")}</button></div>
     <dl><div><dt>${M.html("fallback")}</dt><dd>English</dd></div><div><dt>${M.html("timezone")}</dt><dd id="tz"></dd></div>
@@ -391,6 +391,28 @@ class FilterAudit extends HTMLElement {
             b.setAttribute('aria-pressed',String(row.mark===k));r.append(b);
           }
           right.append(r);
+          if(row.track11?.length){
+            const detail=make('details');
+            detail.append(make('summary',T('v11track')+' · '+row.track11.length+' (s, x %, y %)'));
+            for(const [t,x,y] of row.track11)detail.append(make('p',t+' s · '+x+' % · '+y+' %'));
+            right.append(detail);
+          }
+          if(row.recovered11)right.append(make('p',T('v11recovered')+' · '+T('v11track')+' '+(row.pathCount11||0)+' · '+(row.recovered11==='operator'?T('v11manual'):T('g'+row.recovered11))));
+          else if(row.start>Date.now()/1000-86400 && (!row.camera||row.camera===data.camera)){
+            const action=this.btn(T('v11log'),()=>{
+              const ok=this.btn(T('v11confirm'),async()=>{
+                ok.disabled=true;
+                try{
+                  const res=await this.h.callWS({type:'mechmind_live/rules',action:'save',example:{diagnostic:'recover11',id:row.id,rev:row.rev,direction:'in'}});
+                  if(!res.queued)throw Error();
+                  await this.load();
+                }catch{say(T('auError'));ok.disabled=false}
+              });
+              const back=this.btn('×',()=>right.replaceChild(action,confirm));
+              const confirm=make('div','','row');confirm.append(ok,back);right.replaceChild(confirm,action);
+            });
+            right.append(action);
+          }
         }
         card.append(left,right);rows.append(card)
       }
@@ -645,8 +667,8 @@ customElements.define("mechmind-filter-audit",FilterAudit);
       if(!view){
         view=this.views[key]=make("div");view.setAttribute("role","tabpanel");this.r.append(view);
         try{
-          if(key==="flow"&&!customElements.get("mechmind-flow-editor8"))await import("/mechmind_live_assets/editor.js?v=0100");
-          if(key==="connections"&&!customElements.get("mechmind-workshop"))await import("/mechmind_live_assets/workshop.js?v=0100");
+          if(key==="flow"&&!customElements.get("mechmind-flow-editor8"))await import("/mechmind_live_assets/editor.js?v=0110");
+          if(key==="connections"&&!customElements.get("mechmind-workshop"))await import("/mechmind_live_assets/workshop.js?v=0110");
           const node=make({portals:"mechmind-portals10",gate:"mechmind-gate85",audit:"mechmind-filter-audit",flow:"mechmind-flow-editor8",sim:"mechmind-sim-panel",rules:"mechmind-rules",connections:"mechmind-workshop",settings:"mechmind-settings8"}[key]);
           node.setAttribute("embedded","");view.append(node);node.hass=this.h;
           if(key==="settings"){

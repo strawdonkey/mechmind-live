@@ -127,7 +127,7 @@ async def rules(hass, connection, msg):
             result = await done
         connection.send_result(msg["id"], result)
     except Exception:
-        connection.send_error(msg["id"], "offline", "Svar saknas. Läs in igen och kontrollera MQTT och worker 0.10.0.")
+        connection.send_error(msg["id"], "offline", "Svar saknas. Läs in igen och kontrollera MQTT och worker 0.11.0.")
     finally:
         if unsubscribe is not None:
             unsubscribe()
@@ -187,16 +187,16 @@ async def register(hass):
     await panel_custom.async_register_panel(
         hass, frontend_url_path="mechmind-live", webcomponent_name="mechmind-admin-8",
         sidebar_title="MechMind · Admin", sidebar_icon="mdi:tune-variant",
-        module_url="/mechmind_live_assets/bootstrap.js?v=0100", require_admin=True, embed_iframe=False,
+        module_url="/mechmind_live_assets/bootstrap.js?v=0110", require_admin=True, embed_iframe=False,
     )
     await panel_custom.async_register_panel(
         hass, frontend_url_path="mechmind-workshop", webcomponent_name="mechmind-workshop-8",
         sidebar_title="MechMind · Verkstad", sidebar_icon="mdi:garage-variant",
-        module_url="/mechmind_live_assets/bootstrap.js?v=0100", require_admin=True,
+        module_url="/mechmind_live_assets/bootstrap.js?v=0110", require_admin=True,
         embed_iframe=False,
     )
     await panel_custom.async_register_panel(
         hass, frontend_url_path="mechmind-regler", webcomponent_name="mechmind-rules-8",
-        module_url="/mechmind_live_assets/bootstrap.js?v=0100", require_admin=True,
+        module_url="/mechmind_live_assets/bootstrap.js?v=0110", require_admin=True,
         embed_iframe=False,
     )

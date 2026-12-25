@@ -1,13 +1,33 @@
-# MechMind Live 0.10.0 · Verkstad
+# MechMind Live 0.11.0 · Verkstad
 
 **Pilot för en verkstad per MQTT-broker.** Den nya adminpanelen **MechMind · Verkstad** har en lokal företagsprofil och en fordonslogg. Flödesredigeraren och simulatorn fungerar separat. Deras kartor ändrar ännu inte workerns två zoner.
+
+## Nytt i 0.11.0
+
+Uppdatera integrationen och driftsätt även den nya workern med befintlig profil och datavolym. Ta en lokal säkerhetskopia först. Frigates inställningar för inspelning och lagring påverkas inte.
+
+### Källor i fordonsloggen
+
+Regnummer och beskrivning har egna källor. En bock efter Ollama betyder att modellens nummerförslag stämmer med Frigates läsning. En redigerad modelltext visas som **Ollama → Manuell** när originalet finns kvar. Saknas belägg i äldre data visas okänd källa. En korrigerad placering ändrar inte i sig numrets källa. Vid aktiv bildanalys kan även passager med läst skylt gå till Ollama för beskrivning och extra avläsningar.
+
+### Sen inkörning och granskning
+
+Vid portläge med sen upptäckt aktiverad kan ett sammanhängande fordonsspår börja högst 20 procentenheter innanför linjen, i öppningens bredd. Den utökade regeln kräver minst fyra punkter, minst 20 procentenheters rörelse inåt och fortsatt rörelse till motsatt nedre bildhalva inom tio sekunder. Den följer vald horisontell riktning. Enbart rörelse i sidled räcker inte. Strikt läge kräver fortfarande en passage över linjen. En sannolik passage kan analyseras för identifiering men behöver granskas om ingen andra kamera bekräftar den.
+
+För utvalda bortfiltrerade rörelser kontrollerar workern också Frigates slutspår på den primära kameran. I **Bortfiltrerat** kan administratören se tillgängliga spårpunkter och bekräfta en missad inkörning lokalt inom 24 timmar. Detta kräver en kvarvarande Frigate-händelse på rätt kamera. Posten får samma id och tid. En sådan efterregistrering skickas inte automatiskt till appen och flyttar inte bilen på kartan. Den ursprungliga filterorsaken ligger kvar.
+
+### Video och 404
+
+Nya passager kontrolleras omkring 15, 45 och 120 sekunder efter händelsens slut. Ett bildprov ska kunna avkodas. En kraftigt försenad kontroll görs en gång och markeras separat. Öppna posten för att se kontroller och uppspelningskälla. Vid saknad händelse eller för långa klipp används samma kameras tidslinje för en kort förhandsvisning, förutsatt att inspelning finns kvar. Ett tidsbaserat klipp kan innehålla flera fordon. Ingen ny permanent videokopia skapas.
+
+En 404 gäller den efterfrågade resursen. En verifierad tidigare video som inte längre kan hittas markeras som tidigare tillgänglig. Om ingen tidigare uppspelning eller avkodning har dokumenterats går det inte att avgöra om en inspelning saknades från början eller senare försvann. Tekniska fel redovisas separat. Statistikens täljare avser kontrollerade händelser där video någon gång verifierats.
 
 ## Portar och sen upptäckt i 0.10.0
 
 Välj portlinje i installationsprofilen och driftsätt workern. I **MechMind · Admin → Portar & kameror** börjar ni med den befintliga kameran. Första porten ärver sparad gräns och marginal. Konfigurera ett namn, sidorna, huvudkamerans upplösning, riktning, linje, tidsfönster och rörelsegräns. Den första kamerans ID och upplösning ändras i installationsprofilen. Ett sparat portkort uppdaterar workern direkt över MQTT. Listan över egna fordon ändras separat. Äldre öppna flikar behöver laddas om.
 
 - **Gräns passerad** kräver ett sammanhängande spår genom öppningen med observationer på båda sidor. Skylt och identitet verifieras separat.
-- **Sannolik passage** kräver minst tre observationer i samma spår. Första punkten måste ligga vid öppningen, inom 12 procentenheter av bildhöjden eller två marginaler om det är mer. Bilen måste sedan röra sig vidare i samma riktning. En bil som redan är på den sidan räknas inte som en ny sannolik passage. Välj strikt läge för att alltid kräva synlig gränspassage.
+- **Grundregeln för sannolik passage** kräver minst tre observationer i samma spår. Första punkten måste ligga vid öppningen, inom 12 procentenheter av bildhöjden eller två marginaler om det är mer. Bilen måste sedan röra sig vidare i samma riktning. En bil som redan är på den sidan räknas inte som en ny sannolik passage. Välj strikt läge för att alltid kräva synlig gränspassage.
 - **Två kameror bekräftar** kräver en rörlig bil med samma starka skyltavläsning på rätt sida av samma port före huvudspårets första punkt. Händelsetiden räknas även när MQTT-meddelandena kommer i omvänd ordning. Välj en separat utomhuskamera för infart och en inomhuskamera för utfart. Stödkameran behöver normaliserade rörelsepunkter i Frigates path_data. Ett stillastående fordon eller enbart en skylt räcker inte. En annan skylt är inte ett bevis för samma bil. En konflikt i huvudspåret ska granskas.
 - **Lokal granskning** gäller sannolika passager. Kontrollera dem i fordonsloggen. De ändrar inte placering och förs inte över till appen före bekräftelse. Stödkameror skapar aldrig egna passager. Samma ID uppdateras vid kompletterande bevis. Enbart en stödkamera kan inte ersätta ett helt uteblivet huvudspår.
 - **Intern rörelse** skapar ingen ny inkörning. En namngiven lyftkamera kan visa senaste lyft för en identifierad bil som redan finns i verkstaden. Detta säger inget säkert om fysisk beläggning.

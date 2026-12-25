@@ -92,6 +92,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
         this.editor.onclose=()=>{this.editor.remove();this.editor=null;this.key="";this.paint()};
         return;
       }
+      if(this.dialog?.open && h.user?.is_admin && online==='on')return;
       this.key=key;this.dialog?.close();const n=++this.seq;
       this.detach?.();clearInterval(this.clock);this.clock=null;
       const root=elem("ha-card");this.shadowRoot.replaceChildren(elem("style","",styles),root);
@@ -120,6 +121,8 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
       }
       const top=elem("div","body line");
       top.append(elem("strong","",s?.state==="1"?T("match"):(s?.state||0)+" "+T("hits")),elem("small","",T("page")+" "+(s?.attributes?.page||1)+" "+T("of")+" "+(s?.attributes?.pages||1)));
+      const summary=s?.attributes?.stats11;
+      if(summary?.checked)top.append(elem('small','',T('v11total')+' · '+summary.verified+'/'+summary.checked));
       root.append(top);
       if(!rows.length){root.append(elem("div","body",T("noMatches")));return}
       const targets=[];
@@ -132,13 +135,17 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
         info.append(elem("span","badge",M.label(row.status)),elem("div","desc",row.desc));
         if(row.door10)info.append(elem("small","",[row.door10,T('res10_'+row.grade10),row.support10,row.opened10?T('opened10'):'',row.prev10?T(row.prev10):''].filter(Boolean).join(" · ")));
         if(row.own)info.append(elem("span","badge",T("gBadge")));
-        if(row.manual)info.append(elem("small","",T("manualNumber")+" · "+T("original")+" "+(row.original||T("noneRead"))+(row.test&&row.assigned?" · "+T("test")+" "+({yard:T("yard"),shop:T("shop"),gone:T("gone")}[row.assigned]||"—"):"")));
+        if(row.manual&&(row.test||row.original!==row.num))info.append(elem("small","",T("manualNumber")+" · "+T("original")+" "+(row.original||T("noneRead"))+(row.test&&row.assigned?" · "+T("test")+" "+({yard:T("yard"),shop:T("shop"),gone:T("gone")}[row.assigned]||"—"):"")));
+        info.append(elem('div','quiet',this.by11(row)));
+        if(row.authors11?.recovered)info.append(elem('small','badge',T('v11recovered')));
+        const m=row.media11;
+        if(m?.state && m.state!=='unknown')info.append(elem('div','quiet',T('v11'+m.state)+' · '+M.date(m.at,true)));
         const diag86=row.source86;
         if(diag86){
           const x=[T(diag86.state+"86")];
           if(diag86.code==="404"&&diag86.state!=="noEvent")x.push(T("missingThumb86"));
           if(diag86.state!=="hasClip"){
-            if(diag86.had)x.push(T("had86"));
+            if(diag86.had&&!m?.checks?.length)x.push(T("had86"));
             else if(["flagAtEnd","noClipAtEnd"].includes(diag86.initial))x.push(T(diag86.initial+"86"));
             if(["segment","noSegment"].includes(diag86.span))x.push(T(diag86.span+"86"));
           }
@@ -411,6 +418,11 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
         body.append(h);
       }
     }
+    by11(row){
+      const a=row.authors11||{};
+      const src=k=>({ollama:'Ollama',frigate:'Frigate',manual:T('v11manual'),edited:'Ollama → '+T('v11manual'),none:'—'})[k]||T('v11origin');
+      return T('v11plate')+': '+src(a.number)+(a.confirmed?' + Ollama ✓':'')+'  ·  '+T('v11desc')+': '+src(a.description);
+    }
     open(r){
       if(!/^[0-9.]+-[a-zA-Z0-9]+$/.test(r.id))return;
       this.dialog?.close();
@@ -422,6 +434,15 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
       const links=elem("div","tools"),id=encodeURIComponent(r.id);
       links.append(link(T("fullVideo")+" ↗",this.cfg.web+"/api/events/"+id+"/clip.mp4"),link(T("snapshot")+" ↗",this.cfg.web+"/api/events/"+id+"/snapshot.jpg"));
       left.append(viewer,links,elem("strong","",[r.num,M.label(r.status),M.label(r.dir),r.test?T("test"):""].filter(Boolean).join(" · ")),elem("div","notice",r.desc));
+      left.append(elem('div','notice',this.by11(r)));
+      if(r.media11?.checks?.length){
+        const audit=elem('div','notice');audit.append(elem('strong','',T('v11checks')));
+        for(const [step,time,result] of r.media11.checks){
+          const name=({analysis:'Ollama',play:T('v11play'),restart:'↻'})[step]||('+'+step+' s');
+          audit.append(elem('div','',M.date(time,true)+' · '+name+' · '+T('v11'+result)));
+        }
+        left.append(audit);
+      }
       if(this.h.user?.is_admin&&!r.test){
         const panel=elem('div','quality'),status=elem('div','notice',T('loading')),tools=elem('div','tools');
         panel.append(elem('strong','','MechMind App'),status,tools);left.append(panel);
@@ -455,7 +476,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
       two.append(left,right);dlg.append(hdr,two);
       this.shadowRoot.append(dlg);dlg.showModal();
       let url="",v=null;
-      dlg.onclose=()=>{if(v)v.pause();if(url)URL.revokeObjectURL(url);dlg.remove()};
+      dlg.onclose=()=>{if(v)v.pause();if(url)URL.revokeObjectURL(url);dlg.remove();if(this.dialog===dlg){this.dialog=null;this.paint()}};
       const args={id:r.id,test:!!r.test};
       const show=(item)=>{
         if(v)v.pause();
@@ -475,7 +496,13 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
           field84("Frigate · position_changes",d.position_changes??"—"),
           field84(T("evVideo"),yes84(d.video)),field84(T("snapshot"),yes84(d.snapshot)),
           field84(T("evSent"),d.sent??0));
-        if(d.gate){const g=d.gate;stats84.append(field84(T("gGate"),T(g.direction)+" · "+T('g'+g.src)+" · x "+g.x+" % / y "+g.y+" %"));if(g.continued)stats84.append(elem("div","",T("gContinued")))}
+        if(d.gate){
+          const g=d.gate;
+          const source=g.src==='operator'?T('v11manual'):T('g'+g.src);
+          const xy=Number.isFinite(g.x)&&Number.isFinite(g.y)?' · x '+g.x+' % / y '+g.y+' %':'';
+          stats84.append(field84(T('gGate'),T(g.direction)+' · '+source+xy));
+          if(g.continued)stats84.append(elem('div','',T('gContinued')));
+        }
         if(d.error)stats84.append(field84(T("evProblem"),d.error==="no_media"?T("evNone"):d.error==="ai"?T("evModel"):T("aiOff")));
         for(const [k,v] of Object.entries(d))if(k.endsWith("_error"))stats84.append(field84(k.replace("_error",""),v));
         if(d.ocr?.length)stats84.append(field84("OCR",d.ocr.map(x=>x.plate==="unknown"?"—":x.plate).join(" · ")));
@@ -522,7 +549,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
         url=URL.createObjectURL(new Blob([raw],{type:"video/mp4"}));
         v=elem("video");v.controls=true;v.muted=true;v.playsInline=true;v.src=url;
         v.onerror=()=>player.replaceChildren(elem("div","",T("videoError")));
-        player.replaceChildren(v,elem("small","",T("previewVideo")));
+        player.replaceChildren(v,elem("small","",(res.source==='interval'?T('v11interval')+' · ':'')+T('previewVideo')));
       }).catch(()=>{player.textContent=T("videoError")});
       get(this.h,this.cfg.revision,"frames",args,85000).then(res=>{
         if(!dlg.open)return;
@@ -582,7 +609,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
       `);
       this.shadowRoot.replaceChildren(css,main);
       const menu=elem("ha-menu-button");menu.hass=this.h;
-      title.append(elem("small","muted","MECHMIND LIVE  /  0.10.0"),elem("h2","",edit?T("configure"):f.name));
+      title.append(elem("small","muted","MECHMIND LIVE  /  0.11.0"),elem("h2","",edit?T("configure"):f.name));
       nav.append(menu,title);
       if(!edit || f.name)nav.append(button(edit?T("log"):T("settings"),()=>this.render(!edit)));
       main.append(nav);
