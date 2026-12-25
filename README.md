@@ -2,10 +2,16 @@
 
 A local Home Assistant integration for workshops. It pairs a Frigate license plate reading with two zone observations from the same camera and track. One crossing produces one local Home Assistant event.
 
-**Experimental pilot · 0.8.0 · Apache 2.0**
+**Experimental pilot · 0.9.0 · Apache 2.0**
 The tracking logic has offline tests. The simulator and dashboard have been exercised in Home Assistant. Live verification with real camera traffic is pending. No MechMind account is required.
 
 [Kom igång på svenska](STARTA.md) · [Frigate MQTT](https://docs.frigate.video/integrations/mqtt/) · [License](LICENSE)
+
+## Workshop setup in 0.9.0
+
+Open **MechMind · Admin → Connections** to configure Frigate API and browser URLs, an optional Docker network, local Ollama, MQTT host, port, TLS and prefix, plus local storage or a mounted NAS share. Generate Compose and deploy the worker separately. The HA broker connection and Docker credentials remain separate. The [workshop guide](VERKSTAD.md) covers prerequisites and the optional relay.
+
+A worker can review discarded tracks, filter workshop vehicles, distinguish missing media and store one thumbnail per passage when available. The optional NAS mirror groups JSON and thumbnails by plate and follows log retention. The operational database stays local. No installation profile, credentials, footage or customer lists are required in Git.
 
 ## Languages
 
@@ -19,11 +25,11 @@ Open **MechMind · Admin** for Flöden (map and drafts), Simulator (existing dem
 
 ## Admin rules
 
-**MechMind · Admin → Regler** lets an HA administrator preview and save plate formats, minimum scores, AI consensus, duplicate windows, reminders and manual review policy for the optional local worker. Update both components to 0.8.0. Restrict publish access to the rules topic to Home Assistant at the broker before use. See [policy setup](VERKSTAD.md#regler-för-passager).
+**MechMind · Admin → Regler** lets an HA administrator preview and save plate formats, minimum scores, AI consensus, duplicate windows, reminders and manual review policy for the optional local worker. Update both components to 0.9.0. Restrict publish access to the rules topic to Home Assistant at the broker before use. See [policy setup](VERKSTAD.md#regler-för-passager).
 
 ## Local verification pilot
 
-The optional worker now persists finished tracks before analysis, checks direction and plate evidence, accepts corroboration from selected LPR cameras, and serves a local review queue. Compare the first machine reading with manual references by day. Delivery receipts cover only the open Home Assistant panel. No CRM client or actuator commands. See [daily checks](VERKSTAD.md#verifiering).
+The optional worker now persists finished tracks before analysis, checks direction and plate evidence, accepts corroboration from selected LPR cameras, and serves a local review queue. Compare the first machine reading with manual references by day. An optional HA blueprint can forward selected metadata and corrections to an independently configured endpoint. App sync defaults to off. No actuator commands. See [daily checks](VERKSTAD.md#verifiering).
 
 ## Optional workshop panel
 
@@ -80,7 +86,7 @@ The integration listens to `<prefix>/events` and `<prefix>/tracked_object_update
 ## Limits and privacy
 
 - The tracker keeps up to 512 tracks per camera in memory. Tracks expire after five minutes, with cleanup on new observations and once per minute. A restarted tracker, a new track ID or an evicted track may cause a duplicate. A U-turn under the same ID only counts its first confirmed crossing.
-- No built-in video archive, visit database, AI analysis, Pro sync or gate actuation. Keep access decisions independent of camera observations.
+- The standalone tracker does not include the optional worker or app relay. Keep access decisions independent of camera observations.
 - Raw Frigate MQTT messages can contain plates. Home Assistant, the broker and automation traces have their own storage settings. Leave the optional plate field off unless needed. The sensor never displays it.
 - Use only synthetic data in issues and pull requests. Keep camera credentials, configuration backups and real recordings outside this repository.
 

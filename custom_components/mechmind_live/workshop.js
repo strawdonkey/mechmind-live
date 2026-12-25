@@ -130,14 +130,28 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
         info.append(elem("small","",[row.ts?M.date(row.ts):row.time,M.label(row.dir),row.test?T("test"):""].filter(Boolean).join(" · ")),elem("div","heading",title(row)));
         if(row.num)info.append(elem("span","plate",row.num));
         info.append(elem("span","badge",M.label(row.status)),elem("div","desc",row.desc));
+        if(row.own)info.append(elem("span","badge",T("gBadge")));
         if(row.manual)info.append(elem("small","",T("manualNumber")+" · "+T("original")+" "+(row.original||T("noneRead"))+(row.test&&row.assigned?" · "+T("test")+" "+({yard:T("yard"),shop:T("shop"),gone:T("gone")}[row.assigned]||"—"):"")));
+        const diag86=row.source86;
+        if(diag86){
+          const x=[T(diag86.state+"86")];
+          if(diag86.code==="404"&&diag86.state!=="noEvent")x.push(T("missingThumb86"));
+          if(diag86.state!=="hasClip"){
+            if(diag86.had)x.push(T("had86"));
+            else if(["flagAtEnd","noClipAtEnd"].includes(diag86.initial))x.push(T(diag86.initial+"86"));
+            if(["segment","noSegment"].includes(diag86.span))x.push(T(diag86.span+"86"));
+          }
+          const hint=elem("small","quiet",x.join(" · "));hint.title="Frigate · "+M.date(diag86.at);hint.style.display="block";info.append(hint);
+        }
         const edit=button(T("correct"),()=>this.change(row));edit.setAttribute("aria-label",T("correct")+" "+title(row));info.append(edit);
         entry.append(thumb,info);root.append(entry);targets.push([row,thumb]);
       }
       get(h,this.cfg.revision,"thumbs",{rows:rows.map(r=>({id:r.id,test:!!r.test}))},35000).catch(()=>({})).then(pics=>{
         if(n!==this.seq)return;
         for(const [row,b] of targets){
-          if(pics[row.id])b.replaceChildren(image(pics[row.id],title(row)),elem("span","play","▶ "+T("show")));
+          const k=row.id+(row.test?".test":".live"),pic=pics.keys?.[k]||pics[row.id],src=pics.sources?.[k];
+          const origin={analysis:"gAnalysis",preview:"gPreview",snapshot:"gShot"}[src];
+          if(pic)b.replaceChildren(image(pic,title(row)),elem("span","play","▶ "+T(origin||"show")));
           else b.textContent=T("show");
         }
       });
@@ -281,7 +295,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
       num.value=row.review?.num||row.manual_edit?.num||row.prediction||"";num.maxLength=24;num.placeholder="ABC123";
       num.oninput=()=>{num.value=num.value.toUpperCase()};
       for(const [k,label] of Object.entries(directions5()))dir.add(new Option(label,k));
-      dir.value=row.review?.direction||row.dir;apply.type="checkbox";
+      dir.value=row.direction86||row.review?.direction||row.dir;apply.type="checkbox";
       const toggle=()=>{apply.disabled=dir.value==="unknown";if(apply.disabled)apply.checked=false};
       dir.onchange=toggle;toggle();
       for(const [name,node] of [[T("rightPlate"),num],[T("direction"),dir]]){
@@ -302,7 +316,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
         finally{for(const b of tools.children)b.disabled=false}
       };
       tools.append(button(T("confirm"),()=>submit("manual"),"save"),button(T("skip"),()=>submit("skip")),button(T("notCrossing"),()=>submit("reject")));
-      body.append(details,clip,elem("p","quiet",T("initial")+" "+(row.first.prediction||T("unknown"))+" · "+T("checkRef")),form,box,msg,tools);
+      body.append(details,clip,elem("p","quiet",T("gVerify")),elem("p","quiet",T("initial")+" "+(row.first.prediction||T("unknown"))+" · "+T("checkRef")),form,box,msg,tools);
       if(row.review)body.append(elem("small","",T("reviewed")+" "+row.review.actor+" · "+M.date(row.review.at)));
       dlg.append(hdr,body);this.shadowRoot.append(dlg);dlg.showModal();
     }
@@ -353,6 +367,18 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
       else side.add(new Option(T("pick"),''));
       for(const k of (r?['shop','yard','gone']:['shop','yard']))side.add(new Option(places[k],k));
       const warning=elem('p','quiet',r?T("localEdit"):T("withVisit"));
+      const extra86={},direction86=elem('select'),note86=elem('textarea');
+      if(state.ver86){
+        const d=elem('label','',T('direction')),n=elem('label','',T('gEdit'));
+        for(const [k,label] of Object.entries(directions5()))direction86.add(new Option(label,k));
+        direction86.value=state.direction86;direction86.setAttribute('aria-label',T('direction'));
+        note86.value=state.note86;note86.maxLength=99;note86.rows=3;note86.setAttribute('aria-label',T('gEdit'));
+        note86.style.cssText='font:inherit;font-size:15px;color:var(--primary-text-color);background:var(--secondary-background-color);border:1px solid var(--divider-color);padding:9px;border-radius:7px;resize:vertical';
+        n.style.gridColumn='1/-1';n.append(note86,elem('small','',T('gShort')));d.append(direction86);fields.append(d,n);
+        warning.textContent=T(state.own86?'gNoSync':state.linked86?'gSync':'gLocalEdit');
+      }
+
+
       const status=elem('div','notice');status.setAttribute('role','status');
       let confirmMove='';
       const submit=button(T("save"),async()=>{
@@ -361,7 +387,12 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
         if(!r&&!side.value){status.textContent=T("pick");return}
         submit.disabled=true;status.textContent=T("loading");
         try{
-          const reply=await get(this.h,this.cfg.revision,r?'correct':'enroll',{...args,previous:state.num,rev:state.rev,stamp:state.stamp,num:value,side:side.value,actor:this.h.user.name||'HA',confirm_move:confirmMove},45000);
+          if(state.ver86){
+            extra86.ver86=state.ver86;
+            if(state.direction86!==direction86.value)extra86.direction86=direction86.value;else delete extra86.direction86;
+            if(state.note86!==note86.value)extra86.note86=note86.value;else delete extra86.note86;
+          }
+          const reply=await get(this.h,this.cfg.revision,r?'correct':'enroll',{...args,...extra86,previous:state.num,rev:state.rev,stamp:state.stamp,num:value,side:side.value,actor:this.h.user.name||'HA',confirm_move:confirmMove},45000);
           if(!reply.saved){
             confirmMove=reply.confirm||'';submit.textContent=confirmMove?T("moveConfirm"):T("save");
             status.textContent=M.label(reply.error)||T("error");return;
@@ -390,6 +421,34 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
       const links=elem("div","tools"),id=encodeURIComponent(r.id);
       links.append(link(T("fullVideo")+" ↗",this.cfg.web+"/api/events/"+id+"/clip.mp4"),link(T("snapshot")+" ↗",this.cfg.web+"/api/events/"+id+"/snapshot.jpg"));
       left.append(viewer,links,elem("strong","",[r.num,M.label(r.status),M.label(r.dir),r.test?T("test"):""].filter(Boolean).join(" · ")),elem("div","notice",r.desc));
+      if(this.h.user?.is_admin&&!r.test){
+        const panel=elem('div','quality'),status=elem('div','notice',T('loading')),tools=elem('div','tools');
+        panel.append(elem('strong','','MechMind App'),status,tools);left.append(panel);
+        const load=async payload=>{
+          if(load.busy||!dlg.open)return;
+          load.busy=true;tools.replaceChildren();status.textContent=T('loading');
+          try{
+            const data=await this.h.callWS({type:'mechmind_live/rules',action:payload?'save':'read',example:{diagnostic:'send85',id:r.id,...payload}});
+            if(!data.state)throw Error();
+            status.textContent=(data.update?T("gUpdate")+" · ":"")+T('app'+data.state)+(data.code?' · HTTP '+data.code:'')+(['in','out'].includes(data.direction)&&data.state!=='eligible'?' · '+T(data.direction):'');
+            if(data.state==='eligible'&&r.num===data.plate){
+              const sel=elem('select');sel.setAttribute('aria-label',T('gDir'));
+              sel.add(new Option(T('gDir'),''));sel.add(new Option(T('in'),'in'));sel.add(new Option(T('out'),'out'));
+              const send=button(T('gSend'),()=>{
+                const direction=sel.value;if(!direction)return;
+                status.textContent=T('gConfirm')+' '+data.plate+' · '+T(direction)+' · '+M.date(r.ts);
+                tools.replaceChildren(button(T('gCancel'),()=>load()),button(T('gYes'),()=>load({approve:true,plate:data.plate,ver:data.ver,direction})));
+              });
+              send.disabled=true;sel.onchange=()=>{send.disabled=!sel.value};
+              tools.append(sel,send)
+            }
+            if(['queued','attempt'].includes(data.state))setTimeout(()=>load(),4500);
+          }catch{status.textContent=T("offline")}
+          finally{load.busy=false;tools.append(button(T('auRefresh'),()=>load()))}
+        };
+        queueMicrotask(()=>load());
+      }
+
       right.append(elem("strong","heading",T("aiPics")));
       const notice=elem("div","notice",T("loading")),gallery=elem("div","gallery");right.append(notice,gallery);
       two.append(left,right);dlg.append(hdr,two);
@@ -403,6 +462,58 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
         viewer.firstChild.className="big";
         viewer.append(button("← "+T("video"),()=>viewer.replaceChildren(player)),elem("small","",item.kind+" · +"+item.sec+" s"));
       };
+      const stats84=elem("div","notice"),replay84=elem("div","notice"),output84=elem("div","notice"),pics84=elem("div","gallery");
+      const source84=k=>({clip:T("evClip"),interval:T("evTime"),preview:T("evFrames"),archive:T("evArchive"),snapshot:T("snapshot"),unavailable:T("evNone")})[k]||"—";
+      const field84=(k,v)=>elem("div","",k+" · "+v);
+      const yes84=v=>v==null?"—":v?T("evYes"):T("evNo");
+      function metrics84(d){
+        stats84.replaceChildren(elem("strong","heading",T("evMedia")));
+        if(!d){stats84.append(elem("div","",T("evLegacy")));return}
+        stats84.append(field84(T("evSource"),source84(d.source)),
+          field84(T("evTravel"),(d.pct??"—")+" % / "+(d.limit??"—")+" %"),
+          field84("Frigate · position_changes",d.position_changes??"—"),
+          field84(T("evVideo"),yes84(d.video)),field84(T("snapshot"),yes84(d.snapshot)),
+          field84(T("evSent"),d.sent??0));
+        if(d.gate){const g=d.gate;stats84.append(field84(T("gGate"),T(g.direction)+" · "+T('g'+g.src)+" · x "+g.x+" % / y "+g.y+" %"));if(g.continued)stats84.append(elem("div","",T("gContinued")))}
+        if(d.error)stats84.append(field84(T("evProblem"),d.error==="no_media"?T("evNone"):d.error==="ai"?T("evModel"):T("aiOff")));
+        for(const [k,v] of Object.entries(d))if(k.endsWith("_error"))stats84.append(field84(k.replace("_error",""),v));
+        if(d.ocr?.length)stats84.append(field84("OCR",d.ocr.map(x=>x.plate==="unknown"?"—":x.plate).join(" · ")));
+      }
+      if(!r.test){
+        left.append(stats84);
+        const run84=async start=>{
+          if(run84.busy)return;run84.busy=true;trial84.disabled=true;
+          try{
+            for(let attempt=0;attempt<80&&dlg.open;attempt++){
+              const data=await this.h.callWS({type:"mechmind_live/rules",action:start&&attempt===0?"save":"read",example:{diagnostic:"preview84",id:r.id}});
+              if(!dlg.open||data.status==="idle")return;
+              if(data.status==="running"){output84.textContent=T("evRunning");await new Promise(fn=>setTimeout(fn,2000));continue}
+              if(data.status!=="ready"){output84.textContent=T("evFailure")+" · "+(data.reason||data.status||"—");return}
+              const v=data.vehicle;
+              output84.replaceChildren(elem("strong","",data.model+" · "+data.count+" · "+source84(data.source)),
+                elem("div","",[v.fabrikat,v.modell,v.farg,v.typ].map(M.label).join(" · ")),
+                field84(T("evMotion"),M.label(data.motion)),elem("div","",v.beskrivning),
+                field84("OCR",data.readings.map(x=>x.plate==="unknown"?"—":x.plate).join(" · ")));
+              const frames=await get(this.h,this.cfg.revision,"replay84",args,30000);
+              if(!dlg.open)return;
+              pics84.replaceChildren();
+              for(const [i,item] of (frames.frames||[]).entries()){
+                const p=button("",()=>show(item),"pic");
+                p.append(image(item.data,T("evFrames")),elem("small","",(i+1)+" · "+(data.readings[i]?.plate||"—")));
+                pics84.append(p)
+              }
+              return
+            }
+            output84.textContent=waitMessage()
+          }catch{if(!output84.childElementCount)output84.textContent=waitMessage()}
+          finally{run84.busy=false;trial84.disabled=false}
+        };
+        const trial84=button(T("evTrial"),()=>run84(true));
+        replay84.append(elem("strong","heading",T("evReplay")),elem("div","notice",T("evHelp")),trial84,output84,pics84);
+        right.append(replay84);
+        run84(false)
+      }
+
       get(this.h,this.cfg.revision,"video",args,65000).then(res=>{
         if(!dlg.open)return;
         if(!res.video)throw Error();
@@ -414,6 +525,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
       }).catch(()=>{player.textContent=T("videoError")});
       get(this.h,this.cfg.revision,"frames",args,85000).then(res=>{
         if(!dlg.open)return;
+        if(!r.test)metrics84(res.media);
         if(!res.frames?.length){notice.textContent=T("noImages");return}
         notice.textContent=res.original?T("originalImages"):T("recreated");
         for(const item of res.frames){
@@ -449,7 +561,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
         const r=await this.h.callWS({type:"mechmind_live/workshop",action:"read"});
         if(this.generation!==n)return;
         this.fields=r.fields;
-        this.render(!this.fields.name);
+        this.render(this.hasAttribute("embedded")||!this.fields.name);
       }catch(e){this.shadowRoot.textContent=T("admin")}
     }
     render(edit){
@@ -469,7 +581,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
       `);
       this.shadowRoot.replaceChildren(css,main);
       const menu=elem("ha-menu-button");menu.hass=this.h;
-      title.append(elem("small","muted","MECHMIND LIVE  /  0.8.0"),elem("h2","",edit?T("configure"):f.name));
+      title.append(elem("small","muted","MECHMIND LIVE  /  0.9.0"),elem("h2","",edit?T("configure"):f.name));
       nav.append(menu,title);
       if(!edit || f.name)nav.append(button(edit?T("log"):T("settings"),()=>this.render(!edit)));
       main.append(nav);
@@ -483,7 +595,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
       };
       const add=(box,key,label,hint="",min,max,initial="")=>{
         const lab=elem("label","",label),input=elem("input");
-        input.name=key;input.placeholder=hint;input.required=!["focus","witnesses"].includes(key);input.autocomplete="off";
+        input.name=key;input.placeholder=hint;input.required=!["focus","witnesses","network"].includes(key);input.autocomplete="off";
         if(min!==undefined){input.type="number";input.min=min;input.max=max}
         input.value=f[key]??initial;controls[key]=input;
         lab.append(input);box.append(lab);return input;
@@ -498,9 +610,27 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
       motion.name="motion_in";
       for(const [text,value] of [[T("onlyZones"),""],[T("left"),"left_to_right"],[T("right"),"right_to_left"]])motion.add(new Option(text,value));
       motion.value=f.motion_in||"";lab.append(motion);g.append(lab);
-      g=group(T("connections"),T("urlHelp"));
+      const pick=(key,caption,entries)=>{
+        const sel=elem("select"),label=elem("label","",T(caption));sel.name=key;
+        for(const [v,k] of entries)sel.add(new Option(T(k),v));
+        sel.value=f[key]||entries[0][0];label.append(sel);g.append(label);return sel;
+      };
+      const flag=(key,caption,initial=false)=>{
+        const lab=elem("label","check",T(caption)),check=elem("input");
+        check.type="checkbox";check.checked=f[key]??initial;lab.prepend(check);g.append(lab);return check;
+      };
+      pick("mode","passageMode",[["zones","onlyZones"],["gate","gateMode"]]);
+      g=group(T("connections"),T("independent90"));
       add(g,"api","Frigate API","http://host:port");add(g,"web","Frigate URL","https://host:port");add(g,"network","Frigate · Docker network");
       add(g,"broker","MQTT host","host");add(g,"port","MQTT port","",1,65535,"1883");add(g,"prefix","Frigate MQTT","Frigate");
+      const tls=flag("tls","mqttTls"),sync=flag("sync_app","appOpt");
+      const mqtt=elem("a","","Home Assistant · MQTT ↗");mqtt.href="/config/integrations/integration/mqtt";mqtt.target="_blank";mqtt.rel="noopener";g.append(mqtt);
+      g=group(T("store90"),T("storeHelp90"));
+      const thumbs=flag("thumbnails","mini90",true);
+      const storage=pick("storage","dest90",[["local","disk90"],["nas","nas90"]]);
+      const mount=add(g,"mount",T("mount90"),"/mnt/…"),folder=add(g,"archive_name",T("folder90"));
+      storage.onchange=()=>{for(const el of [mount,folder])el.parentNode.hidden=el.disabled=storage.value!=="nas"};
+      storage.onchange();
       g=group(T("historyLog"),T("stay"));
       add(g,"hours",T("remind"),"",1,8760);add(g,"days",T("retention"),"",1,365);
       const toggle=elem("label","check",T("aiEnable")), ai=elem("input");
@@ -513,10 +643,28 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
       const save=elem("button","primary",T("generate")),info=elem("p"),result=elem("section");
       save.type="submit";result.hidden=true;info.setAttribute("role","status");
       form.oninput=()=>{result.hidden=true;info.textContent=""};
-      form.append(save,info);main.append(form,result);
+      const probe=button(T("probe90"),async ()=>{
+        probe.disabled=true;info.textContent=T("loading");
+        const read=diagnostic=>this.h.callWS({type:"mechmind_live/rules",action:"read",example:{diagnostic}});
+        try{
+          const app=await read("app9");
+          if(!app.storage)throw Error();
+          const prefix="MQTT ✓ · "+T("store90")+" "+T('disk_'+app.storage.status);
+          info.textContent=prefix+" · "+T("loading");
+          for(let i=0;i<10;i++){
+            const {services:x}=await read("local8");
+            if(!x)throw Error();
+            if(!x.busy){info.textContent=prefix+" · Frigate "+(x.frigate?"✓":"×")+" · Ollama "+(!x.model?"—":x.vision?"✓":"×");return}
+            await new Promise(resolve=>setTimeout(resolve,2000));
+          }
+          info.textContent=prefix+" · "+T("pending90")
+        }catch(e){info.textContent=T("offline")}finally{probe.disabled=false}
+      });
+      probe.type="button";
+      form.append(save,probe,info);main.append(form,result);
       form.onsubmit=async ev=>{
         ev.preventDefault();save.disabled=true;info.textContent=T("loading");
-        const fields=Object.fromEntries(new FormData(form));fields.ai=ai.checked;
+        const fields=Object.fromEntries(new FormData(form));fields.ai=ai.checked;fields.storage=storage.value;fields.tls=tls.checked;fields.sync_app=sync.checked;fields.thumbnails=thumbs.checked;
         try{
           const r=await this.h.callWS({type:"mechmind_live/workshop",action:"save",fields});
           this.fields=r.fields;info.textContent=T("saved");info.className="";
@@ -525,7 +673,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
             a.href=URL.createObjectURL(new Blob([r.stack],{type:"text/yaml"}));a.download="compose.yaml";
             result.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
           },"primary");
-          result.replaceChildren(elem("h3","",T("deploy")),elem("p","",T("private")),
+          result.replaceChildren(elem("h3","",T("deploy")),elem("p","",T("private")+" "+T("redeploy90")),
             elem("p","",T("deployStep")+" · Docker Compose · MM_MQTT_USER + MM_MQTT_PASSWORD"),
             download,button(T("log"),()=>this.render(false)));
           result.hidden=false;result.scrollIntoView({block:"nearest"});

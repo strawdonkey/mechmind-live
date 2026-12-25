@@ -53,6 +53,12 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
             <label class="row"><span>${M.html("duplicate")}<small>${M.html("same")}</small></span><input id="duplicate" type="number" min="1" max="300" required></label>
             <label class="row"><span>${M.html("reviewAll")}<small>${M.html("noMove")}</small></span><input id="manual" type="checkbox"></label>
           </section>
+          <section id="movePanel" hidden><h2><ha-icon icon="mdi:car-arrow-right"></ha-icon>${M.html("moveTitle")}</h2>
+            <label class="row"><span>${M.html("moveMin")}<small>5–35 %</small></span><input id="motion_pct" type="number" min="5" max="35" step="1" required></label>
+            <p>${M.html("moveHelp")}</p>
+            <p style="margin-top:12px">${M.html("moveSince")}</p>
+            <p id="moveStats" style="font-weight:550;margin-top:3px" role="status"></p>
+          </section>
           <section><h2><ha-icon icon="mdi:clock-outline"></ha-icon>${M.html("position")}</h2>
             <label class="row"><span>${M.html("remind")}<small>${M.html("stay")}</small></span><input id="hours" type="number" min="1" max="8760" required></label>
           </section>
@@ -88,7 +94,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
     }
     draft(){
       const v=id=>this.el(id);
-      return {description_language:this.saved?.rules.description_language||"en",fr:v("fr").checked,it:v("it").checked,de:v("de").checked,
+      return {...(this.saved?.rules.motion_pct!=null?{motion_pct:+v("motion_pct").value}:{}),description_language:this.saved?.rules.description_language||"en",fr:v("fr").checked,it:v("it").checked,de:v("de").checked,
         masks:v("masks").value.split("\n").map(x=>x.trim().toUpperCase()).filter(Boolean),digits:v("digits").checked,letter:v("letter").checked,minimum:+v("minimum").value,
         reads:+v("reads").value,duplicate:+v("duplicate").value,manual:v("manual").checked,hours:+v("hours").value};
     }
@@ -110,7 +116,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
         if(msg.rules.masks.length>12||msg.rules.masks.some(x=>!(/^[A9 -]{1,24}$/.test(x)&&/^(?=.*A)(?=.*9)[A9]{3,10}$/.test(x.replace(/[ -]/g,""))))){
           this.el("masks").focus();return this.notice(T("invalidMask"),true);
         }
-        for(const id of ["minimum","duplicate","hours",...(action==="preview"?["number","score"]:[])])
+        for(const id of ["minimum","duplicate","hours",...(msg.rules.motion_pct!=null?["motion_pct"]:[]),...(action==="preview"?["number","score"]:[])])
           if(!this.el(id).reportValidity())return;
         if(action==="preview")msg.example={number:this.el("number").value,score:+this.el("score").value,reads:+this.el("count").value};
         else msg.rev=this.saved.rev;
@@ -130,6 +136,9 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
           if(!res.rules||typeof res.rev!=="number")throw new Error(T("offline"));
           if(!Array.isArray(res.rules.masks))throw new Error(T("staleProfile"));
           this.saved=res;
+          this.el("movePanel").hidden=res.rules.motion_pct==null;
+          const stats=res.movement||{};
+          this.el("moveStats").textContent=T("movePass")+" "+(stats.passed??"–")+" · "+T("moveBlock")+" "+(stats.filtered??"–")+" ("+T("moveFew")+" "+(stats.insufficient??"–")+")";
           for(const [k,v] of Object.entries(res.rules)){
             const node=this.el(k);
             if(k==="masks"){node.value=v.join("\n");continue}
@@ -256,7 +265,7 @@ class LanguageSettings extends HTMLElement {
       button,select{padding:10px 14px;min-height:44px;border-radius:9px;font:inherit;max-width:100%;border:1px solid var(--divider-color,#9995)}
       select{flex:1;min-width:145px;background:var(--card-background-color,#fff);color:inherit}button{background:#007965;color:white;cursor:pointer;font-weight:500}button:disabled{opacity:.55;cursor:default}
       @media(max-width:550px){main{padding:16px}section{padding:16px}button{width:100%}}
-    </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.8.0</small><h1>${M.html("language")}</h1>
+    </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.9.0</small><h1>${M.html("language")}</h1>
     <section><h2><label for="ui">${M.html("ui")}</label></h2><p>${M.html("reloadHint")}</p>
     <div class="line"><select id="ui"></select><button id="apply">${M.html("apply")}</button></div>
     <dl><div><dt>${M.html("fallback")}</dt><dd>English</dd></div><div><dt>${M.html("timezone")}</dt><dd id="tz"></dd></div>
@@ -299,6 +308,177 @@ class LanguageSettings extends HTMLElement {
 }
 customElements.define("mechmind-settings8",LanguageSettings);
 
+class FilterAudit extends HTMLElement {
+  constructor(){
+    super();this.r=this.attachShadow({mode:'open'});this.page=0;this.filter='all';
+    this.r.innerHTML=`<style>
+      :host{display:block;color:var(--primary-text-color);font:15px/1.45 Roboto,Arial,sans-serif}
+      main{max-width:1080px;margin:auto;padding:20px 16px 70px}
+      h1,h2,p{margin:0}h1{font-size:23px}h2{font-size:17px}
+      p,small{color:var(--secondary-text-color)}p{max-width:80ch;margin:5px 0}
+      small{display:block;font-size:13px;overflow-wrap:anywhere}
+      header,footer,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+      header,footer{justify-content:space-between}footer{margin-top:16px}
+      article,.bar{background:var(--card-background-color);border:1px solid var(--divider-color,#8884);border-radius:13px;padding:16px;margin-top:12px}
+      article{display:grid;grid-template-columns:1fr 1.25fr;gap:10px 24px}
+      .bar{display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between;align-items:center}
+      button,select,a{font:500 14px Roboto,Arial,sans-serif;color:var(--primary-text-color);background:var(--card-background-color);border:1px solid var(--divider-color,#9996);padding:10px 13px;border-radius:9px;min-height:40px;cursor:pointer;box-sizing:border-box}
+      a{text-decoration:none;display:inline-flex;align-items:center;color:var(--primary-color)}
+      button[aria-pressed=true],b{color:var(--primary-text-color);background:#10b99922;border-color:#10b999;border-radius:9px}
+      b{padding:4px 8px}button:disabled{opacity:.5}footer{justify-content:center}
+      .flag{background:#ff9f261c;border-color:#eb8718}
+      [role=status]{padding-top:10px} [aria-busy=true]{opacity:.66;pointer-events:none}
+      @media(max-width:720px){article{grid-template-columns:1fr}.row{gap:5px}main{padding:12px}}
+    </style><main><header><h1></h1><div class="row"></div></header><p></p><div class="bar"></div><div role="status"></div><div id="rows"></div><footer></footer></main>`;
+    this.q=s=>this.r.querySelector(s);
+    this.q("h1").textContent=T('auTitle');this.q('p').textContent=T('auHint');
+    this.btn=(s,f)=>{const b=make('button',s);b.onclick=f;return b};
+    this.q('header .row').append(this.btn(T('auCompare'),()=>this.load({compare:true})),this.btn(T('auRefresh'),()=>this.load()));
+  }
+  set hass(v){this.h=v}
+  async load(extra={}){
+    if(this.busy||!this.h?.user?.is_admin)return;
+    const say=t=>this.q('[role=status]').textContent=t;
+    this.busy=true;this.q("main").setAttribute("aria-busy","true");say(T('loading'));
+    try{
+      const [data,config]=await Promise.all([
+        this.h.callWS({type:'mechmind_live/rules',action:extra.mark?'save':'read',example:{diagnostic:'filter9',page:this.page,filter:this.filter,...extra}}),
+        this.h.callWS({type:'mechmind_live/workshop',action:'read'}).catch(()=>({}))
+      ]);
+      if(data.error||!(data.rows||data.unmatched))throw Error();
+      const host=config.fields?.web||'';
+      const bar=this.q('.bar'),rows=this.q('#rows'),foot=this.q('footer');
+      rows.replaceChildren();foot.replaceChildren();bar.replaceChildren();
+      if(data.unmatched){
+        bar.append(make('strong',T('auCompare')),this.btn(T('auTitle'),()=>this.load()));
+        say(T('auCompareHint'));
+      }else{
+        this.page=data.page;
+        const pick=make('select');pick.setAttribute('aria-label',T('auTitle'));
+        for(const k of ['all','open','miss','ok','unsure']){
+          const n=k==='all'?Object.values(data.counts).reduce((a,b)=>a+b,0):data.counts[k]||0;
+          const opt=make('option',T('au'+k)+' · '+n);opt.value=k;pick.append(opt)
+        }
+        pick.value=this.filter;
+        pick.onchange=()=>{this.filter=pick.value;this.page=0;this.load()};
+        bar.append(pick,make('span',data.camera),make('strong',T('aumiss')+' · '+(data.counts.miss||0)));
+        say(extra.mark?T('auSaved'):'');
+        if(data.total>5){
+          const prev=this.btn('←',()=>{this.page--;this.load()}),next=this.btn('→',()=>{this.page++;this.load()});
+          prev.disabled=this.page===0;next.disabled=(this.page+1)*5>=data.total;
+          foot.append(prev,make('span',(this.page+1)+' / '+Math.ceil(data.total/5)),next);
+        }
+      }
+      for(const row of data.rows||data.unmatched){
+        const card=make('article'),left=make('div'),right=make('div'),tools=make('div','','row');
+        const date=new Date(row.start*1000).toLocaleString(M.lang,{timeZone:M.tz});
+        left.append(make('h2',date+' · '+Math.max(0,row.end-row.start).toFixed(1)+' s'),make('small',row.id));
+        if(host&&/^[0-9.]+-[a-zA-Z0-9]+$/.test(row.id)){
+          for(const [key,file] of [['snapshot','snapshot.jpg'],['fullVideo','clip.mp4']]){
+            if(file==='snapshot.jpg'&&row.snap===false||file==='clip.mp4'&&row.clip===false)continue;
+            const a=make('a',T(key)+' ↗');a.href=host+'/api/events/'+row.id+'/'+file;a.target='_blank';a.rel='noopener noreferrer';tools.append(a)
+          }
+        }
+        if(!tools.childElementCount)tools.append(make('small',T('auNoMedia')));
+        tools.style.marginTop='9px';left.append(tools);
+        if(data.unmatched)right.append(make('strong',T('auUnknown')),make('small',data.camera));
+        else{
+          if(row.mark==='miss')card.className='flag';
+          right.append(make('h2',T('au'+row.why)),make('p',(row.n<2?'—':row.pct+' %')+' / '+row.limit+' % · '+row.n+' '+T('auPoints')+' · '+(row.zones.join(' → ')||'—')));
+          const r=make('div','','row');
+          for(const k of ['ok','miss','unsure']){
+            const b=this.btn(T('au'+k),()=>this.load({mark:row.mark===k?'open':k,id:row.id,rev:row.rev}));
+            b.setAttribute('aria-pressed',String(row.mark===k));r.append(b);
+          }
+          right.append(r);
+        }
+        card.append(left,right);rows.append(card)
+      }
+      if(!rows.childElementCount)rows.append(make('p',T('auEmpty')));
+    }catch(e){say(T('auError'))}finally{this.q("main").setAttribute("aria-busy","false");this.busy=false}
+  }
+}
+customElements.define("mechmind-filter-audit",FilterAudit);
+
+  class GatePanel extends HTMLElement{
+    constructor(){super();this.root=this.attachShadow({mode:'open'})}
+    set hass(h){this.h=h}
+    async load(save=false){
+      if(this.busy)return;
+      this.busy=true;
+      if(!this.ready)this.root.textContent=T("loading");
+      else {this.save.disabled=true;this.status.textContent=T('loading')}
+      try{
+        const data=await this.h.callWS({type:"mechmind_live/rules",action:save?"save":"read",example:{diagnostic:"gate85",...(save?this.value():{})}});
+        if(!Array.isArray(data.own))throw Error(data.error||'offline');
+        this.render(data);
+        if(save)this.status.textContent=T('gSaved')
+      }catch(e){
+        const msg=e.message==='invalid'?T('gInvalid'):e.message==='stale'?T('gStale'):T('offline');
+        if(this.ready)this.status.textContent=msg;
+        else this.root.textContent=msg
+      }finally{this.busy=false;if(this.save)this.save.disabled=false}
+    }
+    render(d){
+      const host=this.root;
+      const style=make('style');
+      style.textContent=':host{display:block;max-width:980px;margin:24px auto;padding:0 16px;line-height:1.55} *{box-sizing:border-box} main{display:grid;grid-template-columns:1fr 1.15fr;gap:16px}section,footer{background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:14px;padding:20px}h2{font-size:19px;margin:0}p,label{font-size:14px;color:var(--secondary-text-color)}label{display:block}input,textarea,button{padding:10px;font:inherit;color:inherit;background:var(--secondary-background-color);border:1px solid var(--divider-color);border-radius:8px}input,textarea{width:100%;margin-top:5px}textarea{font:600 16px/1.65 monospace;letter-spacing:1.2px;resize:vertical;text-transform:uppercase}button{cursor:pointer}button:last-child{background:#087966;color:white;padding-inline:24px}button:disabled{opacity:.6}footer{margin:16px 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}strong{flex:1}article{display:grid;grid-template-columns:1fr 1fr;gap:10px}figure{position:relative;overflow:hidden;height:170px;border-radius:10px;text-align:center;background:#506178;color:white;margin:14px 0;font-weight:600}b{position:absolute;inset:auto 0 8px}i{position:absolute;border-block:2px solid #61ffe6;background:#35f1ce3b} @media(max-width:720px){main{grid-template-columns:1fr}}';
+      const main=make('main'),own=make('section'),g=make('section'),foot=make('footer');
+      if(d.mode!=='gate'){g.hidden=true;main.style.gridTemplateColumns='1fr'}
+      const plates=[...d.own],box=make('div'),input=make('input'),add=make('button',T('gAdd')),list=make('div'),count=make('p'),alert=make('div');
+      style.textContent+='.newPlate,.vehicle86{display:flex;align-items:center;gap:8px}.newPlate input{margin:0;min-width:0;text-transform:uppercase}.newPlate button{white-space:nowrap;padding-inline:16px}.fleet{max-height:300px;overflow:auto;margin-top:12px}.vehicle86{padding:9px 2px;border-top:1px solid var(--divider-color)}.vehicle86 span{border:1px solid var(--divider-color);font:bold 16px monospace;letter-spacing:1px;padding:5px 10px;border-left:5px solid #377adb;border-radius:4px}.vehicle86 button:last-child{margin-left:auto;background:transparent;color:var(--primary-text-color);font-size:13px;border:1px solid var(--divider-color);padding:5px 10px}.problem{color:var(--error-color);font-size:13px}';
+      input.placeholder='ABC123';input.maxLength=24;input.autocomplete='off';input.setAttribute('aria-label',T('gPlateHint'));
+      alert.setAttribute('role','alert');alert.className='problem';box.className='newPlate';list.className='fleet';
+      box.append(input,add);
+      own.append(make('h2',T('gOwn')),make('p',T('gHelp')),box,alert,list,count);
+      const showList=()=>{
+        list.replaceChildren();
+        if(!plates.length)list.append(make('p',T('gEmpty')));
+        for(const n of plates){
+          const item=make('div','','vehicle86'),del=make('button',T('gRemove'));
+          del.setAttribute('aria-label',T('gRemove')+' '+n);
+          del.onclick=()=>{if(this.busy)return;plates.splice(plates.indexOf(n),1);showList();draw();this.status.textContent=T('gPending')};
+          item.append(make('span',n),del);list.append(item)
+        }
+      };
+      add.onclick=()=>{
+        if(this.busy)return;
+        const n=input.value.toUpperCase().replace(/[- ]/g,'');
+        if(!/^[A-ZÄÖÜ0-9]{3,10}$/.test(n)||!/[0-9]/.test(n)||!/[A-ZÄÖÜ]/.test(n)||plates.length>=60){alert.textContent=T('gInvalid');return}
+        if(plates.includes(n)){alert.textContent=T('gDup');return}
+        plates.unshift(n);input.value='';alert.textContent='';showList();draw();this.status.textContent=T('gPending');input.focus()
+      };
+      input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();add.click()}};
+      input.oninput=()=>{alert.textContent='';input.value=input.value.toUpperCase()};
+      showList();
+
+      const chart=make('figure'),zone=make('i'),fields=make('article'),items={};
+      chart.append(make('div',T('yard')),zone,make('b',T('shop')+'    ↳'));
+      g.append(make('h2',T('gGate')),make('p',T('gInfo')),chart,fields,make('p',T('gMore')));
+      for(const [k,min,max] of [['y',15,80],['margin',2,10],['left',0,90],['right',10,100]]){
+        const label=make('label',T('g'+k)+' (%)'),i=items[k]=make('input');
+        i.type='number';i.value=d[k];i.min=min;i.max=max;i.required=true;label.append(i);fields.append(label);
+      }
+      this.value=()=>({rev:d.rev,own:plates,...Object.fromEntries(Object.entries(items).map(([k,v])=>[k,v.valueAsNumber]))});
+      const reset=make('button',T('gUndo'));
+      this.status=make('strong');this.status.setAttribute('role','status');
+      this.save=make('button',T('gSave'));
+      reset.onclick=()=>{if(!this.busy)this.load()};
+      this.save.onclick=()=>{if(input.value.trim()){alert.textContent=T('gNoNum');return}if(Object.values(items).every(i=>i.reportValidity()))this.load(true)};
+      foot.append(this.status,reset,this.save);
+      main.append(own,g);host.replaceChildren(style,main,foot);
+      const draw=()=>{
+        let {own,y,left,right,margin}=this.value();
+        count.textContent=own.length+' / 60 · '+T('gLocal');
+        chart.style.background='linear-gradient(#455368 '+y+'%,#174b50 '+y+'%)';
+        Object.assign(zone.style,{left:left+'%',width:(right-left)+'%',top:(y-margin)+'%',height:margin*2+'%'});
+      };
+      main.oninput=()=>{draw();this.status.textContent=T('gDirty')};
+      draw();this.ready=true;
+    }
+  }
+  customElements.define('mechmind-gate85',GatePanel);
+
   class Admin extends HTMLElement{
     constructor(){
       super();
@@ -310,27 +490,30 @@ customElements.define("mechmind-settings8",LanguageSettings);
       button{cursor:pointer;min-height:51px;flex:0 1 190px;background:transparent;color:var(--secondary-text-color);font:500 15px Roboto,Arial,sans-serif;border:0;border-bottom:3px solid transparent;display:flex;align-items:center;justify-content:center;gap:9px}
       button[aria-selected=true]{color:var(--primary-text-color);border-color:#119d87;background:#119d8712}
       [role=tabpanel]{flex:1;overflow:auto;min-height:0} [hidden]{display:none!important}
-      @media(max-width:490px){button{font-size:14px;gap:3px;font-size:12px;padding:2px;overflow-wrap:anywhere}ha-icon{display:none}}
+      @media(max-width:1080px){nav{overflow-x:auto;justify-content:flex-start}button{flex:1 0 auto;gap:3px;font-size:12px;padding:2px 9px}ha-icon{display:none}}
       </style>
       <header><ha-menu-button></ha-menu-button>MechMind · Admin</header>
       <nav role="tablist" aria-label="Administration">
         <button role="tab" data-key="flow"><ha-icon icon="mdi:map-marker-path"></ha-icon>${M.html("flows")}</button>
         <button role="tab" data-key="sim"><ha-icon icon="mdi:play-circle-outline"></ha-icon>${M.html("sim")}</button>
         <button role="tab" data-key="rules"><ha-icon icon="mdi:tune-variant"></ha-icon>${M.html("rules")}</button>
+        <button role="tab" data-key="gate"><ha-icon icon="mdi:garage"></ha-icon>${M.html("gTab")}</button>
+        <button role="tab" data-key="audit"><ha-icon icon="mdi:filter-check-outline"></ha-icon>${M.html("auTitle")}</button>
+        <button role="tab" data-key="connections"><ha-icon icon="mdi:lan-connect"></ha-icon>${M.html("connections")}</button>
         <button role="tab" data-key="settings"><ha-icon icon="mdi:cog-outline"></ha-icon>${M.html("settings")}</button>
       </nav>`;
       this.menu=this.r.querySelector("ha-menu-button");this.tabs=[...this.r.querySelectorAll("button")];
       this.views={};
       this.tabs.forEach((b,i)=>{
         b.onclick=()=>this.show(b.dataset.key);
-        b.onkeydown=e=>{if(["ArrowLeft","ArrowRight"].includes(e.key)){const t=this.tabs[(i+(e.key==="ArrowLeft"?3:1))%4];t.focus();t.click();e.preventDefault()}};
+        b.onkeydown=e=>{if(["ArrowLeft","ArrowRight"].includes(e.key)){const t=this.tabs[(i+(e.key==="ArrowLeft"?this.tabs.length-1:1))%this.tabs.length];t.focus();t.click();e.preventDefault()}};
       });
     }
     set narrow(v){this.menu.narrow=v}
     set hass(h){
       this.h=h;this.menu.hass=h;
       if(!h?.user?.is_admin)return;
-      if(!this.current)this.show(location.hash==="#settings"?"settings":this.localName==="mechmind-admin-rules"?"rules":"flow");
+      if(!this.current)this.show(location.hash==="#egna-fordon"?"gate":location.hash==="#connections"?"connections":location.hash==="#audit"?"audit":location.hash==="#settings"?"settings":this.localName==="mechmind-admin-rules"?"rules":"flow");
       for(const view of Object.values(this.views))if(view.firstElementChild)view.firstElementChild.hass=h;
     }
     async show(key){
@@ -342,8 +525,9 @@ customElements.define("mechmind-settings8",LanguageSettings);
       if(!view){
         view=this.views[key]=make("div");view.setAttribute("role","tabpanel");this.r.append(view);
         try{
-          if(key==="flow"&&!customElements.get("mechmind-flow-editor8"))await import("/mechmind_live_assets/editor.js?v=080");
-          const node=make({flow:"mechmind-flow-editor8",sim:"mechmind-sim-panel",rules:"mechmind-rules",settings:"mechmind-settings8"}[key]);
+          if(key==="flow"&&!customElements.get("mechmind-flow-editor8"))await import("/mechmind_live_assets/editor.js?v=090");
+          if(key==="connections"&&!customElements.get("mechmind-workshop"))await import("/mechmind_live_assets/workshop.js?v=090");
+          const node=make({gate:"mechmind-gate85",audit:"mechmind-filter-audit",flow:"mechmind-flow-editor8",sim:"mechmind-sim-panel",rules:"mechmind-rules",connections:"mechmind-workshop",settings:"mechmind-settings8"}[key]);
           node.setAttribute("embedded","");view.append(node);node.hass=this.h;
           if(key==="settings"){
             node.modified=()=>{const f=this.views.flow?.firstElementChild, r=this.views.rules?.firstElementChild;
@@ -353,6 +537,8 @@ customElements.define("mechmind-settings8",LanguageSettings);
         }catch(e){view.textContent=T("offline");return}
       }
       if(key==="settings")view.firstElementChild?.sync();
+      if(key==="gate"&&!view.firstElementChild?.ready)view.firstElementChild?.load();
+      if(key==="audit")view.firstElementChild?.load();
       if(key==="sim")view.firstElementChild?.act("read");
     }
   }

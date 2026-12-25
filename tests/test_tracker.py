@@ -30,8 +30,8 @@ class TestTracking(unittest.TestCase):
     def test_late_lpr(self):
         self.zone(1, "B")
         self.assertIsNone(self.zone(2, "A"))
-        result = self.lpr("Dwa-12a")
-        self.assertEqual((result["plate"], result["direction"]), ("DWA12A", "out"))
+        result = self.lpr("Tst-12x")
+        self.assertEqual((result["plate"], result["direction"]), ("TST12X", "out"))
 
     def test_lpr_inline(self):
         self.zone(1, "A")

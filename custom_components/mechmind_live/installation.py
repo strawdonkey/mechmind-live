@@ -2,6 +2,7 @@
 from base64 import b64encode
 from ipaddress import ip_address
 import json
+import zlib
 from uuid import uuid4
 from pathlib import Path
 import re
@@ -56,7 +57,12 @@ def profile(fields, time_zone):
         prefix=field("prefix", "MQTT-prefix", r"[\w-]{1,64}(/[\w-]{1,64}){0,3}"),
         broker=field("broker", "MQTT-värd", r"[a-zA-Z0-9_.-]{1,150}"),
         port=count("port", "MQTT-port", 1, 65535),
-        network=field("network", "Docker-nät", r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,79}"),
+        network=field("network", "Docker-nät", r"(?:[a-zA-Z0-9][a-zA-Z0-9_.-]{0,79})?"),
+        storage=fields.get("storage","local"),
+        thumbnails=fields.get("thumbnails",True) is True,
+        mode=fields.get("mode","zones"),
+        tls=fields.get("tls") is True,
+        sync_app=fields.get("sync_app") is True,
         api=origin("api", "Frigates interna API"),
         web=origin("web", "Frigates webbgränssnitt"),
         hours=count("hours", "påminnelse i timmar", 1, 8760),
@@ -66,6 +72,11 @@ def profile(fields, time_zone):
         time_zone=time_zone,
         revision=uuid4().hex,
     )
+    if data["mode"] not in ("zones","gate") or data["storage"] not in ("local","nas"):
+        raise ValueError("Kontrollera läge och lagring.")
+    if data["storage"]=="nas":
+        data["mount"]=field("mount", "monteringspunkt", r"/(?:mnt|media|srv)(?:/[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,79}){1,8}")
+        data["archive_name"]=field("archive_name", "arkivnamn", r"[a-zA-Z0-9_-]{1,48}")
     if not local(data["broker"]):
         raise ValueError("Ange en lokal MQTT-värd.")
     if data["inside"] == data["outside"]:
@@ -97,7 +108,11 @@ def compose(data):
     """Only embed the shipped program. Form values cannot inject YAML or code."""
     source = Path(__file__).with_name("worker.txt").read_text(encoding="utf-8")
     config = b64encode(json.dumps(data, ensure_ascii=True).encode()).decode("ascii")
-    return """services:
+    # Avoid the kernel size limit on a single argv entry.
+    packed = b64encode(zlib.compress(source.encode(), 9)).decode()
+    program = ("import base64,zlib\nexec(compile(zlib.decompress(base64.b64decode("
+               + repr(packed) + ")), 'worker.txt', 'exec'))")
+    stack = """services:
   storage:
     image: ghcr.io/blakeblackshear/frigate:stable
     network_mode: none
@@ -153,4 +168,19 @@ networks:
     name: %s
 volumes:
   logdata: {}
-""" % (config, indent(source.rstrip().replace("$", "$$"), "        "), json.dumps(data["network"]))
+""" % (config, indent(program, "        "), json.dumps(data["network"]))
+
+    if not data["network"]:
+        stack = stack.replace("    networks: [camera]\n","")
+        stack = stack[:stack.index("\nnetworks:")] + "\nvolumes:\n  logdata: {}\n"
+    if data.get("storage")=="nas":
+        stack = stack.replace('    volumes: ["logdata:/store"]\n    tmpfs:', """
+    volumes:
+      - logdata:/store
+      - type: bind
+        source: %s
+        target: /archive
+        bind:
+          create_host_path: false
+    tmpfs:""" % json.dumps(data["mount"]))
+    return stack

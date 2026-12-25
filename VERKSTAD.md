@@ -1,6 +1,44 @@
-# MechMind Live 0.8.0 · Verkstad
+# MechMind Live 0.9.0 · Verkstad
 
 **Pilot för en passage per MQTT-broker.** Den nya adminpanelen **MechMind · Verkstad** har en lokal företagsprofil och en fordonslogg. Flödesredigeraren och simulatorn fungerar separat. Deras kartor ändrar ännu inte workerns två zoner.
+
+## Lokala anslutningar och lagring
+
+Öppna **MechMind · Admin → Lokala anslutningar**. Samma profil finns under **MechMind · Verkstad**. En ny installation saknar företagsprofil och egna fordon. Ange era värden lokalt. Publicera aldrig den genererade installationsfilen, HA:s lagring eller ett utdrag ur fordonsloggen.
+
+| Fält | Vad ni anger |
+| --- | --- |
+| Frigate API | En lokal basadress som workern når, med protokoll och eventuell port. Använd ett skyddat nät för internt API. Workern saknar stöd för inloggning i Frigates webbgränssnitt. |
+| Frigate URL | Den adress användarens webbläsare når för videor och bilder. |
+| Docker-nät | Namn på befintligt gemensamt nät om ni använder Docker-namn. Lämna tomt när workern använder adresser på LAN. |
+| MQTT | Värd, port, eventuell TLS med betrodd CA och Frigates prefix. Länken till HA:s MQTT-integration öppnar inställningarna för HA:s egen anslutning. Alla tre tjänster ska nå samma broker. |
+| Ollama | Valfri separat lokal adress, modell med tagg, bildtid och extra analysinstruktion. |
+| Lagring | Lokal volym som standard. För nätverkslagring anger ni monterad katalog på workerns Docker-värd och ett unikt arkivnamn. |
+
+Använd privata IPv4-adresser eller lokala namn. Samma värd kan ha flera portar. Docker-containerns loopback är inte värddatorn. En verkstad per broker och en primär passage per worker stöds. Övriga kameror kan bidra med skyltavläsningar.
+
+**Spara och skapa installationsfil** ger en ny profilrevision i HA. Uppdatera samma Docker-stack med filen och behåll volymen. Panelens redigering kräver matchande revision. **Testa driftsatt profil** kontrollerar kontakt med workern över MQTT, arkivstatus, en liten kamerabild från Frigate och vid aktiverad AI en syntetisk färgbild till Ollama. Testet gäller installerade värden. Ändringar i osparade fält testas inte.
+
+### Passage och logg
+
+- Välj **Endast zoner** för ordnad passage över två Frigate-zoner. Med portlinje används i stället bildens lodräta rörelse över en horisontell gräns. Justera linje, bredd och marginal under **Egna fordon & port**. Nedåt är in. Kontrollera bortfiltrerade rörelser innan extern synk aktiveras.
+- Registrera verkstadens egna nummer innan ni aktiverar appkopplingen. Dessa kan döljas i loggen och undantas från nya överföringar. Kontrollera felavläsningar. Tidigare leveranser raderas inte när ett nummer läggs till.
+- Loggen visar separat status för händelse, video och miniatyr. HTTP 404 betyder att den efterfrågade resursen inte hittades. Orsaken kan inte fastställas enbart från statuskoden. Om bild finns kan en miniatyr på högst 64 KiB sparas utan extra AI-anrop. En miniatyr garanterar inte att video finns.
+
+### Nätverksarkiv, exempelvis TrueNAS
+
+1. Skapa en separat nätverksdelning för verkstaden. Montera den med SMB eller NFS på Docker-värden under `/mnt`, `/media` eller `/srv`. Använd en dedikerad katalog, inga symlänkar. Ge workerns UID och GID 65534 rätt att läsa, skapa, byta namn på och ta bort filer där. NAS-kontot hanteras på värden.
+2. Kontrollera att delningen verkligen är monterad och skapa en tom fil `.mechmind-live` direkt i den monterade katalogen på NAS:en. Skapa aldrig markören i katalogen på den underliggande lokala disken. Säkerställ montering innan Docker startar. Saknas katalogen kan Docker inte starta workern.
+3. Välj nätverkslagring, värdens monteringspunkt och ett eget arkivnamn. Spara, uppdatera stacken och testa. Kontrollera med en passage att `<arkiv>/by-plate/<nummer>/<händelse-id>.json` samt om möjligt motsvarande `.jpg` finns. Okända nummer får mappen `_unknown`. Kontrollera att en rättning flyttar filerna. Testposter exporteras inte.
+4. Arkivet speglar loggen, högst 5 000 poster och vald loggtid. Det är ingen permanent backup. Rättningar och gallring förs över vid nästa lyckade körning, normalt inom 30 sekunder. Även egna fordon ingår i verkstadens arkiv. Vid ett avbrott kan miniatyrer ligga kvar lokalt upp till loggens gränser. Bekräftade kopior tas bort ur den lokala miniatyrtabellen. En hängande nätverksmontering kan fördröja bildvisningen.
+5. Driftregister, redigeringar och eventuell AI-bildserie ligger i den lokala Docker-volymen. HA söker via workerns lokala register. Frigate ansvarar för originalvideor och sin egen gallring. Arkivet har ingen direkt NAS-sökning. Vid byte av NAS eller arkivnamn behöver ni kopiera befintligt arkiv och hantera gallring på den gamla platsen separat. Radera aldrig volymen vid uppgradering.
+
+### Valfri MechMind App
+
+Avstängd från början. Kräver ett eget avtalat API, en lokal HA-åtgärd `rest_command.mechmind_camera_event` och [automationsmallen](examples/app_relay.yaml). Lägg URL och auktorisering i HA:s egna hemligheter. Använd HTTPS och skicka `{{ event_payload | to_json }}` som JSON i POST-anropet. Importera mallen och ange det exakta kamera-ID:t. Begränsa skrivning till `app/request` till workern och `app/receipt` till HA. Använd endast en automation per broker.
+
+Endast det svenska skyltformatet ingår i överföringsmallen. Entydiga nummer kan skickas som observation utan bekräftad riktning. Mottagaren får händelse-ID, typ, kamera, nummer, tid och beskrivning. Kontrollera med ett testfordon att mottagaren uppdaterar samma ID vid rättning av nummer, riktning eller text och vid försenad AI-analys. En lokal MQTT-kvittens säger inget om huruvida appen har sparat posten. Aktivera endast om ni vill dela dessa fält. Bilder och videor ingår inte i mallen.
+
 
 ## Språk
 
@@ -15,17 +53,17 @@ Vid uppgradering ska samma datavolym användas. Äldre svenska loggrader övers�
 1. Ta en säkerhetskopia vid uppgradering. Kopiera mappen `custom_components/mechmind_live` från den här versionen till `config/custom_components/mechmind_live` i Home Assistant. Starta om HA. En befintlig integration laddas automatiskt. Vid nyinstallation ansluter du MQTT, lägger till MechMind Live och väljer exempelvis **Flödessimulator** för att ladda panelerna. Simulatorn har sin egen testdata.
 2. Förbered en kamera i Frigate med objekttypen `car`, MQTT och två skilda zoner vid samma port. Aktivera LPR för automatisk skyltavläsning. Med klipp och ögonblicksbilder aktiverade kan ni även granska media. Kontrollera att serverns klocka stämmer.
 3. Öppna **MechMind · Verkstad** som HA-administratör. Ange anläggningens namn, kamerans ID, zon-ID:n och upplösningen för detektering. En följd från yttre till inre zon anger verkstad. Omvänd ordning anger gård. Gårdsutfart markeras manuellt.
-4. Ange MQTT-värd, port och samma prefix som Frigate. Ange befintligt Docker-nät, intern basadress för Frigates API och webbadress som kan öppnas av användaren. Använd inga lösenord eller sökvägar i adresserna. Workern lägger själv till `/api`. Använd Frigates interna API endast på ett skyddat nät utan extern publicering. HTTPS kräver ett certifikat betrott av respektive klient.
+4. Ange MQTT-värd, port och samma prefix som Frigate. Ange vid behov befintligt Docker-nät, intern basadress för Frigates API och webbadress som kan öppnas av användaren. Använd inga lösenord eller sökvägar i adresserna. Workern lägger själv till `/api`. Använd Frigates interna API endast på ett skyddat nät utan extern publicering. HTTPS kräver ett certifikat betrott av respektive klient.
 5. Välj kontrolltid i timmar och loggtid i dygn. Börja gärna utan AI. Vid AI anger ni lokal Ollama-basadress, installerad bildmodell inklusive tagg, bildtid i dygn och eventuellt vad som särskilt ska beskrivas. Använd lokal modell, stäng av molnåtkomst i Ollama och begränsa utgående trafik i nätet. Adresskontrollen kan inte verifiera DNS eller modellens faktiska driftplats.
 6. Välj **Spara och skapa installationsfil** och hämta `compose.yaml`. Den innehåller den lokala profilen i läsbar form via Base64. Dela endast den rena koden från GitHub mellan företag. Profilen sparas i HA:s lokala lagring och kan ingå i säkerhetskopior.
-7. Skapa en Docker Compose-stack hos kunden på Frigates Docker-värd, exempelvis i Portainer. Lägg till `MM_MQTT_USER` och `MM_MQTT_PASSWORD` i stackens miljövariabler. Använd ett eget begränsat konto. Lösenorden är åtkomliga för Docker-administratörer. Deploya stacken. Installationen använder Frigates containeravbildning som Python-miljö. Kontrollera bildversionen före drift. Workern tar egna resurser och exponerar inga portar.
+7. Skapa en Docker Compose-stack hos kunden på vald Docker-värd, exempelvis i Portainer. Lägg till `MM_MQTT_USER` och `MM_MQTT_PASSWORD` i stackens miljövariabler. Använd ett eget begränsat konto. Lösenorden är åtkomliga för Docker-administratörer. Deploya stacken. Installationen använder Frigates containeravbildning som Python-miljö. Kontrollera bildversionen före drift. Workern tar egna resurser och exponerar inga portar.
 8. Välj **Öppna fordonsloggen**. Kontrollera status och prova **Testa senaste bilklippet** om ett avslutat klipp finns. Testposter har egen markering och påverkar inte verkliga placeringar. Verifiera därefter en verklig in- och utpassage. Statusen anger MQTT-kontakt och en matchande profilversion. När en ändrad profil sparas skapas ett nytt versions-ID. En avvikelse blockerar panelens fordonsredigering tills rätt stack är i drift. Den garanterar inte att kameran eller Ollama svarar.
 
 Vid ändring sparar du profilen på nytt och uppdaterar **samma stack** med den nya filen. Behåll volymen `logdata`. Formuläret distribuerar inte ändringar automatiskt. Vid avinstallation hanteras stack, volym och HA-profil separat. Säkerhetskopiera volymen innan byte eller avveckling. Starta aldrig två workrar med samma ämnen.
 
 ## Regler för passager
 
-Öppna **MechMind · Admin → Regler** i sidomenyn som administratör. Uppdatera både HA-komponenten och workern till 0.8.0 och behåll datavolymen. Låt bara Home Assistants betrodda konto publicera på `mechmind/live/workshop/v1/rules/request` via brokerbehörigheter. Ge bara workern skrivrätt på svarskanalen. HA kontrollerar adminbehörighet även på serversidan. Den kontrollen gäller inte direkt åtkomst till MQTT. Använd separata konton. Svar och kommandon har retain avstängt.
+Öppna **MechMind · Admin → Regler** i sidomenyn som administratör. Uppdatera både HA-komponenten och workern till 0.9.0 och behåll datavolymen. Låt bara Home Assistants betrodda konto publicera på `mechmind/live/workshop/v1/rules/request` via brokerbehörigheter. Ge bara workern skrivrätt på svarskanalen. HA kontrollerar adminbehörighet även på serversidan. Den kontrollen gäller inte direkt åtkomst till MQTT. Använd separata konton. Svar och kommandon har retain avstängt.
 
 1. Välj önskade skyltformat. Vid uppgradering behålls gamla val. Franska, italienska och tyska förval samt egna mallar är inaktiva tills ni väljer dem. Ange upp till 12 egna mallar med en per rad. Använd A för A–Z och 9 för en siffra 0–9. Varje mall ska bestå av 3–10 tecken och innehålla båda typerna. Exempelvis matchar AA-9999 regnumret AB-1234. Mellanslag och bindestreck tas bort. Ta bort en rad för att sluta använda mallen.
    - Frankrike (SIV) och Italien matchar samma normaliserade form AA999AA.
@@ -52,7 +90,7 @@ Uppgradering från äldre versioner kräver både ny panel och ny worker. Spara 
 
 **Grundvärden.** Standardgräns 85 procent är en justerbar LPR-poäng, ingen garanti. AI-läget kräver samstämmighet med minst två tydliga AI-läsningar eller en konfigurerad stödkamera. Endast en primär tvåzonspassage styr riktning. Andra LPR-kameror kan ge stöd vid samma skylt med tillräcklig poäng från 15 sekunder före till 20 sekunder efter spårets slut. Välj enbart relevanta kameror vid samma passage. Rörelse i bilden används som konfliktkontroll om riktning är konfigurerad. Skilda läsningar, samma plats igen, möjlig dubblett inom 12 sekunder och oklar zonföljd kräver kontroll. Ett oidentifierat besök flyttar aldrig en känd bil. En annullerad passage kan behöva följas av manuell återställning av tidigare plats.
 
-**Lokal leverans.** SQLite lagrar väntande analysjobb, resultatversioner och senaste okvitterade version per ID under loggtiden. HA-panelen hämtar och kvitterar lokalt via media/request med sync5. Äldre kvittenser raderar inte nyare versioner. Antalet väntande kan öka medan panelen är stängd. Kvittens gäller webbläsarens mottagande, inte någon extern tjänst. Historik och lokala köer följer loggtiden. MQTT-avbrott före mottaget slutmeddelande kan fortfarande ge luckor. Flödesredigerarens och äldre HA-automatiseringars händelser är separata och ska inte användas som verifierade beslut. Ingen anslutning till MechMind App ingår.
+**Lokal leverans.** SQLite lagrar väntande analysjobb, resultatversioner och senaste okvitterade version per ID under loggtiden. HA-panelen hämtar och kvitterar lokalt via media/request med sync5. Äldre kvittenser raderar inte nyare versioner. Antalet väntande kan öka medan panelen är stängd. Kvittens gäller webbläsarens mottagande, inte någon extern tjänst. Historik och lokala köer följer loggtiden. MQTT-avbrott före mottaget slutmeddelande kan fortfarande ge luckor. Flödesredigerarens och äldre HA-automatiseringars händelser är separata och ska inte användas som verifierade beslut. Appkopplingen är separat och valfri.
 
 ## Använd loggen
 
@@ -74,7 +112,7 @@ Frigate skickar `<prefix>/events` och `<prefix>/tracked_object_update` till work
 | places.db / corrections och audit | Rättning, revision, ursprung och ändringshistorik. Aktiv rättning överlever loggrensning så länge den behövs för platsen. |
 | frames | Valfria lokala bildserier. Videoklipp ligger i Frigate. |
 
-Använd ett isolerat lokalt nät. Pilotens MQTT-anslutning använder TCP utan TLS. Begränsa brokerkonton och åtkomst för HA-användare som kan publicera MQTT. Panelens administratörskrav skyddar endast gränssnittet. Behöriga MQTT-klienter kan läsa bilder och genomföra rättelser. Granska även HA-spårning, säkerhetskopior och brokerloggning.
+Använd ett isolerat lokalt nät. Välj MQTT med TLS om er broker har ett betrott certifikat. Begränsa brokerkonton och åtkomst för HA-användare som kan publicera MQTT. Panelens administratörskrav skyddar endast gränssnittet. Behöriga MQTT-klienter kan läsa bilder och genomföra rättelser. Granska även HA-spårning, säkerhetskopior och brokerloggning.
 
 Alla ämnen nedan ligger under `mechmind/live/workshop/v1/`. Workern läser också Frigates två ämnen och `homeassistant/status`.
 
