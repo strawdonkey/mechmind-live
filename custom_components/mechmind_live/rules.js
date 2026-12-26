@@ -268,7 +268,7 @@ class LanguageSettings extends HTMLElement {
       button,select{padding:10px 14px;min-height:44px;border-radius:9px;font:inherit;max-width:100%;border:1px solid var(--divider-color,#9995)}
       select{flex:1;min-width:145px;background:var(--card-background-color,#fff);color:inherit}button{background:#007965;color:white;cursor:pointer;font-weight:500}button:disabled{opacity:.55;cursor:default}
       @media(max-width:550px){main{padding:16px}section{padding:16px}button{width:100%}}
-    </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.21.0</small><h1>${M.html("language")}</h1>
+    </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.22.0</small><h1>${M.html("language")}</h1>
     <section><h2><label for="ui">${M.html("ui")}</label></h2><p>${M.html("reloadHint")}</p>
     <div class="line"><select id="ui"></select><button id="apply">${M.html("apply")}</button></div>
     <dl><div><dt>${M.html("fallback")}</dt><dd>English</dd></div><div><dt>${M.html("timezone")}</dt><dd id="tz"></dd></div>
@@ -490,6 +490,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
           input(line,'id',T('cameraName'),c);
           const side=make('select'),lab=make('label',T('role10'));
           for(const [key,caption] of [['yard','outside'],['shop','inside'],['lift','lift'],['sideLR','b21lr'],['sideRL','b21rl']])side.add(new Option(T(caption),key));
+          if(!i&&d.mode==='gate'&&d.ai22)for(const [key,caption] of [['visualLR','z22l'],['visualRL','z22r']])side.add(new Option(T(caption),key));
           side.value=c.side;side.onchange=()=>{c.side=side.value};lab.append(side);line.append(lab);
           input(line,'label',T('name10'),c);
           line.append(button(T('gRemove'),()=>{p.cameras.splice(p.cameras.indexOf(c),1);list()}))
@@ -502,6 +503,10 @@ customElements.define("mechmind-filter-audit",FilterAudit);
       for(const [k,min,max] of [['y',15,80],['margin',2,10],['left',0,90],['right',10,100]])fields19[k]=input(gg,k,T('g'+k)+' (%)',p,min,max);
       const policy=section(T('rules'),T('lateHint10')),rg=grid(policy);
       input(rg,'window',T('window10'),p,3,90);input(rg,'minimum',T('min10')+' ('+d.limit+' %)',p,0,50);
+      if(!i&&d.mode==='gate'&&d.ai22){
+        p.seconds22??=5;input(rg,'seconds22',T('z22w'),p,1,10);
+        cameras.append(make('p',T('z22h')))
+      }
       const sensor=input(rg,'sensor',T('signal10'));sensor.placeholder='binary_sensor.…';
       const checks=grid(policy);
       const refs={};
@@ -566,7 +571,14 @@ customElements.define("mechmind-filter-audit",FilterAudit);
             r.rows.forEach((value,k)=>{
               const line=make('article');line.append(make('span',T('case10_'+k)),make('b',T('res10_'+value)));results.append(line)
             });
-            results.prepend(make('small',T('simNote10')+' · '+T(r.direction)+' · '+r.rows.length))
+            if(r.visual22){
+              results.append(make('h3',T('z22sim')+' · ±5 s'));
+              const captions=['+2 s · '+T('white')+' / '+T('z22type'),T('color')+' · '+T('red'),T('z22type')+' · SUV','+10 s',T('z22double'),T('res10_opposite')];
+              r.visual22.forEach((value,k)=>{
+                const line=make('article');line.append(make('span',captions[k]),make('b',T('res10_'+value)));results.append(line)
+              })
+            }
+            results.prepend(make('small',T('simNote10')+' · '+T(r.direction)+' · '+(r.rows.length+(r.visual22?.length||0))))
           }catch(e){this.error(e)}finally{run.disabled=false}
         });
         sim.append(make('h3',T('sim')),make('p',T('simHint10')),run,results);main.append(sim);
@@ -862,7 +874,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
         button:disabled{opacity:.55;cursor:default}input[type=checkbox]{width:18px;min-height:18px;vertical-align:middle}
         footer{align-items:center}output{font-weight:500}form[aria-busy=true]{pointer-events:none;opacity:.7}
         @media(max-width:600px){main{padding:15px 10px 50px}label{flex-basis:100%}section{padding:12px}}
-      </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.21.0</small><header><h1></h1></header><div id="body"></div><output role="status"></output></main>`;
+      </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.22.0</small><header><h1></h1></header><div id="body"></div><output role="status"></output></main>`;
       this.body=this.r.querySelector('#body');this.note=this.r.querySelector('output');
       this.r.querySelector('h1').textContent=T('p15title');
       this.r.querySelector('header').append(this.button(T('reload'),()=>this.load()));
@@ -1255,7 +1267,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
       const work=card(right,l('Fordonslogg och lokal media','Vehicle log and local media'),'AI WORKER');
       const status=e('output',T('loading'));work.append(status);
       this.worker('read').then(w=>{
-        if(w.version!=='0.21.0')throw Error();
+        if(w.version!=='0.22.0')throw Error();
         const q=w.fields,inputs={},form=e('form');status.before(form);status.textContent='';
         form.onsubmit=ev=>ev.preventDefault();form.oninput=()=>{this.wDirty=this.dirty=true;status.textContent=T('gDirty')};
         inputs.enabled=field(form,l('Aktivera extra automatisk gallring','Enable additional automatic deletion'),q.enabled);
@@ -1281,7 +1293,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
           const r=await this.worker('save',{fields,rev:w.rev,confirm:true});if(!validation(r,status))return;
           w.rev=r.rev;this.wDirty=false;this.dirty=!!this.hDirty;status.textContent=T('saved');
         },'primary');
-      }).catch(()=>status.textContent=T('offline')+' · AI Worker 0.21.0');
+      }).catch(()=>status.textContent=T('offline')+' · AI Worker 0.22.0');
       const rights=card(right,l('Utdrag och radering','Export and deletion'),'MECHMIND LIVE');
       note(rights,l('Avser lokal rörelsehistorik eller fordonslogg. Register, aktuell placering, externa system och säkerhetskopior hanteras separat.','Local movement history or vehicle log only. Registers, current location, external systems and backups are separate.'));
       const sel=e('select');sel.setAttribute('aria-label',T('p15phone'));sel.add(new Option(T('p15phone'),''));
@@ -1384,7 +1396,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
       this.day=make('input');this.day.type='date';this.go=make('button',T('p19go'));
       this.note=make('span');this.note.setAttribute('role','status');
       this.rows=make('div');head.append(this.day,this.go,this.note);
-      main.append(make('h2',T('p19tab')+' · 0.21.0'),make('p',T('p19intro')),head,this.rows);root.append(style,main);
+      main.append(make('h2',T('p19tab')+' · 0.22.0'),make('p',T('p19intro')),head,this.rows);root.append(style,main);
       this.go.onclick=()=>this.run('preview');this.day.onchange=()=>this.run('read');
     }
     set hass(h){
@@ -1493,8 +1505,8 @@ customElements.define("mechmind-filter-audit",FilterAudit);
         view=this.views[group]=make("div");view.setAttribute("role","tabpanel");this.r.append(view);
         if(group==='register')view.className='columns16';
         try{
-          if(group==="flow"&&!customElements.get("mechmind-flow-editor8"))await import("/mechmind_live_assets/editor.js?v=0210");
-          if(group==="settings"&&!customElements.get("mechmind-workshop"))await import("/mechmind_live_assets/workshop.js?v=0210");
+          if(group==="flow"&&!customElements.get("mechmind-flow-editor8"))await import("/mechmind_live_assets/editor.js?v=0220");
+          if(group==="settings"&&!customElements.get("mechmind-workshop"))await import("/mechmind_live_assets/workshop.js?v=0220");
           for(const part of ({flow:['flow','sim'],register:['register','gate'],settings:['settings','connections']}[group]||[group])){
             const node=make({replay:"mechmind-replay19",privacy:"mechmind-privacy18",contacts:"mechmind-contacts17",presence:"mechmind-presence15",portals:"mechmind-portals10",register:"mechmind-register13",gate:"mechmind-gate85",audit:"mechmind-filter-audit",flow:"mechmind-flow-editor8",sim:"mechmind-sim-panel",rules:"mechmind-rules",connections:"mechmind-workshop",settings:"mechmind-settings8"}[part]);
             node.dataset.part=part;node.setAttribute("embedded","");view.append(node);node.hass=this.h;
