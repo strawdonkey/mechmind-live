@@ -265,7 +265,7 @@ class LanguageSettings extends HTMLElement {
       button,select{padding:10px 14px;min-height:44px;border-radius:9px;font:inherit;max-width:100%;border:1px solid var(--divider-color,#9995)}
       select{flex:1;min-width:145px;background:var(--card-background-color,#fff);color:inherit}button{background:#007965;color:white;cursor:pointer;font-weight:500}button:disabled{opacity:.55;cursor:default}
       @media(max-width:550px){main{padding:16px}section{padding:16px}button{width:100%}}
-    </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.12.2</small><h1>${M.html("language")}</h1>
+    </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.13.0</small><h1>${M.html("language")}</h1>
     <section><h2><label for="ui">${M.html("ui")}</label></h2><p>${M.html("reloadHint")}</p>
     <div class="line"><select id="ui"></select><button id="apply">${M.html("apply")}</button></div>
     <dl><div><dt>${M.html("fallback")}</dt><dd>English</dd></div><div><dt>${M.html("timezone")}</dt><dd id="tz"></dd></div>
@@ -541,84 +541,153 @@ customElements.define("mechmind-filter-audit",FilterAudit);
   customElements.define('mechmind-portals10',Portal10);
 
 
-  class GatePanel extends HTMLElement{
-    constructor(){super();this.root=this.attachShadow({mode:'open'})}
-    set hass(h){this.h=h}
-    async load(save=false){
-      if(this.busy)return;
-      this.busy=true;
-      if(!this.ready)this.root.textContent=T("loading");
-      else {this.save.disabled=true;this.status.textContent=T('loading')}
-      try{
-        const data=await this.h.callWS({type:"mechmind_live/rules",action:save?"save":"read",example:{diagnostic:"gate85",...(save?this.value():{})}});
-        if(!Array.isArray(data.own))throw Error(data.error||'offline');
-        this.render(data);
-        if(save)this.status.textContent=T('gSaved')
-      }catch(e){
-        const msg=e.message==='invalid'?T('gInvalid'):e.message==='stale'?T('gStale'):T('offline');
-        if(this.ready)this.status.textContent=msg;
-        else this.root.textContent=msg
-      }finally{this.busy=false;if(this.save)this.save.disabled=false}
+  // Each save addresses one plate. Keep staff and delivery information in the local admin view.
+  class VehicleRegister13 extends HTMLElement {
+    constructor(){
+      super();this.root=this.attachShadow({mode:'open'});this.history13=[];this.seq=0;
     }
-    render(d){
-      const host=this.root;
-      const style=make('style');
-      style.textContent=':host{display:block;max-width:980px;margin:24px auto;padding:0 16px;line-height:1.55} *{box-sizing:border-box} main{display:grid;grid-template-columns:1fr 1.15fr;gap:16px}section,footer{background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:14px;padding:20px}h2{font-size:19px;margin:0}p,label{font-size:14px;color:var(--secondary-text-color)}label{display:block}input,textarea,button{padding:10px;font:inherit;color:inherit;background:var(--secondary-background-color);border:1px solid var(--divider-color);border-radius:8px}input,textarea{width:100%;margin-top:5px}textarea{font:600 16px/1.65 monospace;letter-spacing:1.2px;resize:vertical;text-transform:uppercase}button{cursor:pointer}button:last-child{background:#087966;color:white;padding-inline:24px}button:disabled{opacity:.6}footer{margin:16px 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}strong{flex:1}article{display:grid;grid-template-columns:1fr 1fr;gap:10px}figure{position:relative;overflow:hidden;height:170px;border-radius:10px;text-align:center;background:#506178;color:white;margin:14px 0;font-weight:600}b{position:absolute;inset:auto 0 8px}i{position:absolute;border-block:2px solid #61ffe6;background:#35f1ce3b} @media(max-width:720px){main{grid-template-columns:1fr}}';
-      const main=make('main'),own=make('section'),g=make('section'),foot=make('footer');
-      if(d.mode!=='gate'){g.hidden=true;main.style.gridTemplateColumns='1fr'}
-      const plates=[...d.own],box=make('div'),input=make('input'),add=make('button',T('gAdd')),list=make('div'),count=make('p'),alert=make('div');
-      style.textContent+='.newPlate,.vehicle86{display:flex;align-items:center;gap:8px}.newPlate input{margin:0;min-width:0;text-transform:uppercase}.newPlate button{white-space:nowrap;padding-inline:16px}.fleet{max-height:300px;overflow:auto;margin-top:12px}.vehicle86{padding:9px 2px;border-top:1px solid var(--divider-color)}.vehicle86 span{border:1px solid var(--divider-color);font:bold 16px monospace;letter-spacing:1px;padding:5px 10px;border-left:5px solid #377adb;border-radius:4px}.vehicle86 button:last-child{margin-left:auto;background:transparent;color:var(--primary-text-color);font-size:13px;border:1px solid var(--divider-color);padding:5px 10px}.problem{color:var(--error-color);font-size:13px}';
-      input.placeholder='ABC123';input.maxLength=24;input.autocomplete='off';input.setAttribute('aria-label',T('gPlateHint'));
-      alert.setAttribute('role','alert');alert.className='problem';box.className='newPlate';list.className='fleet';
-      box.append(input,add);
-      own.append(make('h2',T('gOwn')),make('p',T('gHelp')),box,alert,list,count);
-      const showList=()=>{
-        list.replaceChildren();
-        if(!plates.length)list.append(make('p',T('gEmpty')));
-        for(const n of plates){
-          const item=make('div','','vehicle86'),del=make('button',T('gRemove'));
-          del.setAttribute('aria-label',T('gRemove')+' '+n);
-          del.onclick=()=>{if(this.busy)return;plates.splice(plates.indexOf(n),1);showList();draw();this.status.textContent=T('gPending')};
-          item.append(make('span',n),del);list.append(item)
-        }
-      };
-      add.onclick=()=>{
-        if(this.busy)return;
-        const n=input.value.toUpperCase().replace(/[- ]/g,'');
-        if(!/^[A-ZÄÖÜ0-9]{3,10}$/.test(n)||!/[0-9]/.test(n)||!/[A-ZÄÖÜ]/.test(n)||plates.length>=60){alert.textContent=T('gInvalid');return}
-        if(plates.includes(n)){alert.textContent=T('gDup');return}
-        plates.unshift(n);input.value='';alert.textContent='';showList();draw();this.status.textContent=T('gPending');input.focus()
-      };
-      input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();add.click()}};
-      input.oninput=()=>{alert.textContent='';input.value=input.value.toUpperCase()};
-      showList();
-
-      const chart=make('figure'),zone=make('i'),fields=make('article'),items={};
-      chart.append(make('div',T('yard')),zone,make('b',T('shop')+'    ↳'));
-      g.append(make('h2',T('gGate')),make('p',T('gInfo')),chart,fields,make('p',T('gMore')));
-      for(const [k,min,max] of [['y',15,80],['margin',2,10],['left',0,90],['right',10,100]]){
-        const label=make('label',T('g'+k)+' (%)'),i=items[k]=make('input');
-        i.type='number';i.value=d[k];i.min=min;i.max=max;i.required=true;label.append(i);fields.append(label);
+    set hass(h){this.h=h}
+    get fleet(){return this.localName==='mechmind-gate85'}
+    call(save,example){
+      return this.h.callWS({type:'mechmind_live/rules',action:save?'save':'read',
+        example:{diagnostic:'registry13',scope:this.fleet?'fleet':'profiles',...example}});
+    }
+    start(){
+      const root=this.root,el=make;
+      const style=el('style',`
+      :host{display:block;color:var(--primary-text-color);font:14px/1.5 Roboto,Arial,sans-serif;--line:var(--divider-color,#82939744);--card:var(--card-background-color,#fff);--dim:var(--secondary-text-color);--accent:#087c6a}
+      *{box-sizing:border-box}main{max-width:1180px;margin:auto;padding:28px 20px 70px}
+      header,.bar,footer,.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+      header,footer{justify-content:space-between}h2,h3,p{margin:0}h2{font-size:24px}h3{font-size:19px}
+      p,small,th{color:var(--dim)}p{max-width:82ch;margin:5px 0 15px}small{font-size:13px}
+      button,select,input{font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;min-height:42px;padding:8px 13px;background:var(--card)}
+      input,select{width:100%;min-width:0}button{cursor:pointer;font-weight:500;white-space:nowrap}button:hover{border-color:var(--accent)}
+      button:disabled{opacity:.5;cursor:default}.primary{background:var(--accent);border-color:transparent;color:white}
+      .bar{margin:18px 0}.bar input{flex:1;min-width:180px}.bar select{width:auto;max-width:100%}
+      .box,dialog{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:auto}
+      table{border-collapse:collapse;width:100%;text-align:left}th,td{padding:12px 15px;overflow-wrap:anywhere;border-bottom:1px solid var(--line)}
+      th{font-weight:500;background:var(--secondary-background-color);font-size:13px}tbody tr:last-child td{border-bottom:0}
+      td:first-child{font-weight:600;letter-spacing:.06em;white-space:nowrap}.actions{justify-content:flex-end;gap:6px;flex-wrap:nowrap}
+      .actions button{font-size:13px;padding:6px 10px;min-height:36px}.remove{color:var(--error-color,#b23d37)}
+      .chip{font-weight:500;font-size:12px;letter-spacing:normal;padding:4px 8px;border-radius:6px;background:#159b8820;display:inline-block}
+      .empty{text-align:center;padding:32px 12px;color:var(--dim)}footer{margin-top:14px}
+      dialog{color:inherit;width:min(510px,94vw);padding:22px;max-height:90vh}dialog::backdrop{background:#07152680}
+      label{display:block;font-weight:500;margin:13px 0}label input,label select{display:block;margin-top:5px;font-weight:400}
+      input[readonly]{opacity:.75;background:var(--secondary-background-color)}form footer{justify-content:flex-end}
+      [role=status]{color:var(--dim)}[role=alert]{color:var(--error-color,#b23d37)}:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}
+      @media(max-width:750px){main{padding:16px 12px}h2{font-size:21px}thead{display:none}table,tbody,tr,td{display:block}
+      tr{padding:12px;border-bottom:1px solid var(--line)}tr:last-child{border:0}td{padding:4px;border:0;display:flex;gap:12px;justify-content:space-between;text-align:right}
+      td:not(:last-child)::before{content:attr(data-label);color:var(--dim);font-weight:400;letter-spacing:0;text-align:left}
+      .actions button{flex:1;min-height:42px}.actions{margin-top:6px}.bar input{flex-basis:100%}}
+      `);
+      const main=el('main'),head=el('header'),bar=el('div','','bar');
+      this.categories=['unset','mechanic','delivery','company','other'];
+      this.btn=(text,action,cls='')=>{let b=el('button',text,cls);b.type='button';b.onclick=action;return b};
+      this.add=this.btn('+ '+T('r13add'),()=>this.form(null), 'primary');
+      head.append(el('h2',T(this.fleet?'gOwn':'r13title')),this.add);
+      const q=this.q=el('input');q.type='search';q.maxLength=80;q.placeholder=T(this.fleet?'r13findOwn':'r13find');q.setAttribute('aria-label',q.placeholder);
+      const search=()=>{this.history13=[];this.load(0)};
+      q.oninput=()=>{clearTimeout(this.timer);this.timer=setTimeout(search,350)};
+      q.onkeydown=e=>{if(e.key==='Enter'){clearTimeout(this.timer);search()}};
+      bar.append(q);
+      if(this.fleet){
+        const cat=this.cat=el('select');cat.setAttribute('aria-label',T('r13category'));cat.add(new Option(T('r13category')+' · '+T('all'),''));
+        for(const k of this.categories)cat.add(new Option(T('r13'+k),k));
+        cat.onchange=search;bar.append(cat);
       }
-      this.value=()=>({rev:d.rev,own:plates,...Object.fromEntries(Object.entries(items).map(([k,v])=>[k,v.valueAsNumber]))});
-      const reset=make('button',T('gUndo'));
-      this.status=make('strong');this.status.setAttribute('role','status');
-      this.save=make('button',T('gSave'));
-      reset.onclick=()=>{if(!this.busy)this.load()};
-      this.save.onclick=()=>{if(input.value.trim()){alert.textContent=T('gNoNum');return}if(Object.values(items).every(i=>i.reportValidity()))this.load(true)};
-      foot.append(this.status,reset,this.save);
-      main.style.gridTemplateColumns="1fr";main.append(own);host.replaceChildren(style,main,foot);
-      const draw=()=>{
-        let {own,y,left,right,margin}=this.value();
-        count.textContent=own.length+' / 60 · '+T('gLocal');
-        chart.style.background='linear-gradient(#455368 '+y+'%,#174b50 '+y+'%)';
-        Object.assign(zone.style,{left:left+'%',width:(right-left)+'%',top:(y-margin)+'%',height:margin*2+'%'});
+      bar.append(this.btn(T('reload'),search));
+      this.status=el('div');this.status.setAttribute('role','status');
+      this.content=el('div');this.dialog=el('dialog');
+      main.append(head,el('p',T(this.fleet?'r13fleetHelp':'r13help')),bar,this.status,this.content,this.dialog);
+      root.replaceChildren(style,main);
+    }
+    async load(offset=0,notice=''){
+      if(!this.q)this.start();
+      if(this.dialog.open)return;
+      if(!offset)this.history13=[];
+      const seq=++this.seq;this.add.disabled=true;this.status.textContent=T('loading');this.content.replaceChildren();
+      try{
+        const data=await this.call(false,{offset,q:this.q.value.trim(),category:this.cat?.value||''});
+        if(seq!==this.seq)return;
+        if(!Array.isArray(data.rows))throw Error();
+        if(offset&&!data.rows.length)return this.load(0);
+        this.gateRev=data.gateRev;this.status.textContent=notice;this.add.disabled=false;this.draw(data);
+      }catch{if(seq===this.seq)this.status.textContent=T('offline')}
+    }
+    draw(d){
+      const el=make,box=el('div','','box'),table=el('table'),thead=el('thead'),titles=el('tr'),tbody=el('tbody');
+      const cols=this.fleet?['plate','r13category','r13owner','r13driver']:['plate','make','model','color'];
+      for(const k of cols)titles.append(el('th',T(k)));titles.append(el('th'));thead.append(titles);table.append(thead,tbody);
+      for(const row of d.rows){
+        const tr=el('tr'),f=row.fields||{};
+        const cells=this.fleet?[row.plate,T('r13'+row.category),row.owner,row.driver]:[row.plate,f.make,f.model,f.color?T(f.color):''];
+        cells.forEach((v,i)=>{
+          const td=el('td');td.dataset.label=T(cols[i]);td.append(el('span',v||'—',this.fleet&&i===1?'chip':''));
+          if(row.own&&i===0)td.append(' ',el('span',T('v12own'),'chip'));
+          tr.append(td);
+        });
+        const tools=el('td'),buttons=el('div','','actions');
+        for(const erase of [false,true]){
+          const label=T(erase?'remove':'edit'),b=this.btn(label,()=>this.form(row,erase),erase?'remove':'');
+          b.setAttribute('aria-label',label+' '+row.plate);buttons.append(b);
+        }
+        tools.append(buttons);tr.append(tools);tbody.append(tr);
+      }
+      box.append(d.rows.length?table:el('div',T('r13empty'),'empty'));
+      const foot=el('footer'),buttons=el('div','','actions'),end=d.offset+d.rows.length;
+      foot.append(el('small',(end?(d.offset+1)+'–'+end:'0')+' / '+d.total+' · '+T('gLocal')));
+      if(d.offset)buttons.append(this.btn(T('previous'),()=>this.load(this.history13.pop()||0)));
+      if(end<d.total)buttons.append(this.btn(T('next'),()=>{this.history13.push(d.offset);this.load(end)}));
+      foot.append(buttons);this.content.replaceChildren(box,foot);
+    }
+    form(row,erase=false){
+      const el=make,dlg=this.dialog,f=el('form'),fields={},blank=!row;
+      const title=el('h3',T(erase?'remove':row?'edit':'r13add')+' · '+(row?.plate||T(this.fleet?'gOwn':'r13title')));
+      title.id='heading';dlg.setAttribute('aria-labelledby','heading');f.append(title);
+      const field=(k,name,value,options,max=80)=>{
+        const label=el('label',T(name)),input=el(options?'select':'input');fields[k]=input;
+        input.setAttribute('aria-label',T(name));
+        if(options)for(const [v,t] of options)input.add(new Option(t,v));
+        else{input.maxLength=max;input.autocomplete='off'}
+        input.value=value||'';label.append(input);f.append(label);return input;
       };
-      main.oninput=()=>{draw();this.status.textContent=T('gDirty')};
-      draw();this.ready=true;
+      if(erase)f.append(el('p',T(this.fleet?'r13removeOwn':'r13remove')));
+      else{
+        const plate=field('plate','plate',row?.plate,null,24);plate.required=true;plate.readOnly=!!row&&this.fleet;
+        plate.oninput=()=>{plate.value=plate.value.toUpperCase()};
+        if(this.fleet){
+          field('category','r13category',row?.category||'unset',this.categories.map(k=>[k,T('r13'+k)]));
+          field('owner','r13owner',row?.owner);field('driver','r13driver',row?.driver);
+        }else{
+          field('make','make',row?.fields.make,null,48);field('model','model',row?.fields.model,null,48);
+          field('color','color',row?.fields.color,[['',T('v122auto')],...'grey silver red blue white black yellow green brown orange beige purple pink gold'.split(' ').map(k=>[k,T(k)])]);
+        }
+        f.append(el('p',T(this.fleet?'r13fleetHelp':'r13help')));
+      }
+      const foot=el('footer'),msg=el('div'),cancel=this.btn(T('cancel'),()=>dlg.close()),save=el('button',T(erase?'remove':'save'),erase?'remove':'primary');
+      msg.setAttribute('role','alert');save.type='submit';foot.append(cancel,save);f.append(msg,foot);
+      dlg.oncancel=e=>{if(save.disabled)e.preventDefault()};
+      f.onsubmit=async e=>{
+        e.preventDefault();if(save.disabled)return;
+        const values=Object.fromEntries(Object.entries(fields).map(([k,input])=>[k,input.value.trim()]));
+        const plate=values.plate||row?.plate;delete values.plate;
+        if(!erase&&!fields.plate.value.trim()){msg.textContent=T('invalidNum');return}
+        const request={plate,previous:row?.plate||'',operation:erase?'delete':blank?'create':'edit',confirm:erase,
+          rev:row?.rev??(this.fleet?this.gateRev:''),...(this.fleet?values:{fields:values,actor:(this.h.user.name||'HA').slice(0,48)})};
+        save.disabled=cancel.disabled=true;msg.textContent=T('loading');
+        try{
+          const reply=await this.call(true,request);
+          if(!reply.saved){msg.textContent=T(reply.error||'invalid');return}
+          dlg.close();this.q.value='';if(this.cat)this.cat.value='';
+          await this.load(0,T('gSaved')+' · '+plate.toUpperCase());
+        }catch{msg.textContent=T('offline')}
+        finally{save.disabled=cancel.disabled=false}
+      };
+      dlg.replaceChildren(f);dlg.showModal();if(erase)cancel.focus();
     }
   }
-  customElements.define('mechmind-gate85',GatePanel);
+  customElements.define('mechmind-gate85',class extends VehicleRegister13{});
+  customElements.define('mechmind-register13',VehicleRegister13);
 
   class Admin extends HTMLElement{
     constructor(){
@@ -627,7 +696,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
       this.r.innerHTML=`<style>
       :host{height:100%;display:flex;flex-direction:column;background:var(--primary-background-color);color:var(--primary-text-color)}
       header,nav{display:flex;overflow-x:auto;align-items:center;gap:12px}header{min-height:56px;padding:0 12px;background:var(--app-header-background-color,var(--primary-color));color:var(--app-header-text-color,#fff);font:18px Roboto,Arial,sans-serif}
-      nav{background:var(--card-background-color);border-bottom:1px solid var(--divider-color,#8090aa55);justify-content:center;gap:0;flex-shrink:0}
+      nav{background:var(--card-background-color);border-bottom:1px solid var(--divider-color,#8090aa55);justify-content:safe center;gap:0;flex-shrink:0}
       button{cursor:pointer;min-height:51px;flex:0 1 190px;background:transparent;color:var(--secondary-text-color);font:500 15px Roboto,Arial,sans-serif;border:0;border-bottom:3px solid transparent;display:flex;align-items:center;justify-content:center;gap:9px}
       button[aria-selected=true]{color:var(--primary-text-color);border-color:#119d87;background:#119d8712}
       [role=tabpanel]{flex:1;overflow:auto;min-height:0} [hidden]{display:none!important}
@@ -639,6 +708,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
         <button role="tab" data-key="sim"><ha-icon icon="mdi:play-circle-outline"></ha-icon>${M.html("sim")}</button>
         <button role="tab" data-key="rules"><ha-icon icon="mdi:tune-variant"></ha-icon>${M.html("rules")}</button>
         <button role="tab" data-key="portals"><ha-icon icon="mdi:cctv"></ha-icon>${M.html("ports10")}</button>
+        <button role="tab" data-key="register"><ha-icon icon="mdi:car-multiple"></ha-icon>${M.html("r13title")}</button>
         <button role="tab" data-key="gate"><ha-icon icon="mdi:garage"></ha-icon>${M.html("gOwn")}</button>
         <button role="tab" data-key="audit"><ha-icon icon="mdi:filter-check-outline"></ha-icon>${M.html("auTitle")}</button>
         <button role="tab" data-key="connections"><ha-icon icon="mdi:lan-connect"></ha-icon>${M.html("connections")}</button>
@@ -655,7 +725,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
     set hass(h){
       this.h=h;this.menu.hass=h;
       if(!h?.user?.is_admin)return;
-      if(!this.current)this.show(location.hash==="#portar"?"portals":location.hash==="#egna-fordon"?"gate":location.hash==="#connections"?"connections":location.hash==="#audit"?"audit":location.hash==="#settings"?"settings":this.localName==="mechmind-admin-rules"?"rules":"flow");
+      if(!this.current)this.show(location.hash==="#fordonsregister"?"register":location.hash==="#portar"?"portals":location.hash==="#egna-fordon"?"gate":location.hash==="#connections"?"connections":location.hash==="#audit"?"audit":location.hash==="#settings"?"settings":this.localName==="mechmind-admin-rules"?"rules":"flow");
       for(const view of Object.values(this.views))if(view.firstElementChild)view.firstElementChild.hass=h;
     }
     async show(key){
@@ -667,9 +737,9 @@ customElements.define("mechmind-filter-audit",FilterAudit);
       if(!view){
         view=this.views[key]=make("div");view.setAttribute("role","tabpanel");this.r.append(view);
         try{
-          if(key==="flow"&&!customElements.get("mechmind-flow-editor8"))await import("/mechmind_live_assets/editor.js?v=0122");
-          if(key==="connections"&&!customElements.get("mechmind-workshop"))await import("/mechmind_live_assets/workshop.js?v=0122");
-          const node=make({portals:"mechmind-portals10",gate:"mechmind-gate85",audit:"mechmind-filter-audit",flow:"mechmind-flow-editor8",sim:"mechmind-sim-panel",rules:"mechmind-rules",connections:"mechmind-workshop",settings:"mechmind-settings8"}[key]);
+          if(key==="flow"&&!customElements.get("mechmind-flow-editor8"))await import("/mechmind_live_assets/editor.js?v=0130");
+          if(key==="connections"&&!customElements.get("mechmind-workshop"))await import("/mechmind_live_assets/workshop.js?v=0130");
+          const node=make({portals:"mechmind-portals10",register:"mechmind-register13",gate:"mechmind-gate85",audit:"mechmind-filter-audit",flow:"mechmind-flow-editor8",sim:"mechmind-sim-panel",rules:"mechmind-rules",connections:"mechmind-workshop",settings:"mechmind-settings8"}[key]);
           node.setAttribute("embedded","");view.append(node);node.hass=this.h;
           if(key==="settings"){
             node.modified=()=>{const f=this.views.flow?.firstElementChild, r=this.views.rules?.firstElementChild;
@@ -680,7 +750,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
       }
       if(key==="settings")view.firstElementChild?.sync();
       if(key==="portals"&&!view.firstElementChild?.shown)view.firstElementChild?.load();
-      if(key==="gate"&&!view.firstElementChild?.ready)view.firstElementChild?.load();
+      if(key==="gate"||key==="register")view.firstElementChild?.load();
       if(key==="audit")view.firstElementChild?.load();
       if(key==="sim"){
         view.firstElementChild?.act("read");
