@@ -265,7 +265,7 @@ class LanguageSettings extends HTMLElement {
       button,select{padding:10px 14px;min-height:44px;border-radius:9px;font:inherit;max-width:100%;border:1px solid var(--divider-color,#9995)}
       select{flex:1;min-width:145px;background:var(--card-background-color,#fff);color:inherit}button{background:#007965;color:white;cursor:pointer;font-weight:500}button:disabled{opacity:.55;cursor:default}
       @media(max-width:550px){main{padding:16px}section{padding:16px}button{width:100%}}
-    </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.14.0</small><h1>${M.html("language")}</h1>
+    </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.15.0</small><h1>${M.html("language")}</h1>
     <section><h2><label for="ui">${M.html("ui")}</label></h2><p>${M.html("reloadHint")}</p>
     <div class="line"><select id="ui"></select><button id="apply">${M.html("apply")}</button></div>
     <dl><div><dt>${M.html("fallback")}</dt><dd>English</dd></div><div><dt>${M.html("timezone")}</dt><dd id="tz"></dd></div>
@@ -689,6 +689,137 @@ customElements.define("mechmind-filter-audit",FilterAudit);
   customElements.define('mechmind-gate85',class extends VehicleRegister13{});
   customElements.define('mechmind-register13',VehicleRegister13);
 
+  // Live state comes only from the selected HA entities. Simulation never writes events.
+  class Presence15 extends HTMLElement {
+    constructor(){
+      super();this.r=this.attachShadow({mode:'open'});
+      this.r.innerHTML=`<style>
+        :host{display:block;color:var(--primary-text-color);font:15px/1.45 Roboto,Arial,sans-serif}
+        *{box-sizing:border-box}main{max-width:1060px;margin:auto;padding:24px 20px 70px}
+        h1{font-size:27px;margin:3px 0 8px}h2{font-size:18px;margin:0 0 12px}
+        small,p,label{color:var(--secondary-text-color);font-size:13px}p{margin:5px 0 12px}
+        section,article{background:var(--card-background-color);border:1px solid var(--divider-color,#8090aa55);border-radius:14px;padding:18px;margin:14px 0}
+        .row,header,footer{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:12px 0}header{justify-content:space-between}
+        article{border-inline-start:4px solid #939da9;overflow-wrap:anywhere}article.on{border-inline-start-color:#119d87}
+        strong{display:block;font-size:17px}label{flex:1 1 190px;min-width:0}
+        input,select,button{padding:9px 12px;min-height:42px;border-radius:8px;font:inherit;color:var(--primary-text-color);background:var(--card-background-color);border:1px solid var(--divider-color,#8090aa66)}
+        input,select{width:100%;margin-top:4px;font-size:15px}
+        button{cursor:pointer;font-weight:500}button.primary{color:white;background:#067462;border-color:#067462}
+        button:disabled{opacity:.55;cursor:default}input[type=checkbox]{width:18px;min-height:18px;vertical-align:middle}
+        footer{align-items:center}output{font-weight:500}form[aria-busy=true]{pointer-events:none;opacity:.7}
+        @media(max-width:600px){main{padding:15px 10px 50px}label{flex-basis:100%}section{padding:12px}}
+      </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.15.0</small><header><h1></h1></header><div id="body"></div><output role="status"></output></main>`;
+      this.body=this.r.querySelector('#body');this.note=this.r.querySelector('output');
+      this.r.querySelector('h1').textContent=T('p15title');
+      this.r.querySelector('header').append(this.button(T('reload'),()=>this.load()));
+    }
+    button(label,fn){const b=make('button',label);b.type='button';b.onclick=fn;return b}
+    set hass(h){this.h=h;if(this.live)this.status()}
+    call(action,more={}){return this.h.callWS({type:'mechmind_live/presence',action,...more})}
+    async load(){
+      if(this.busy)return;
+      this.busy=true;this.note.textContent=T('loading');
+      try{this.data=await this.call('read');this.render();this.note.textContent=''}
+      catch{this.note.textContent=T('offline')}
+      finally{this.busy=false}
+    }
+    status(){
+      const items=this.data.phones.map(p=>{
+        const s=this.data.choices.includes(p.entity)?this.h.states[p.entity]:null;
+        const online=s?.state==='home', mac=online?String(s.attributes.ap_mac||'').toLowerCase().replaceAll('-',':'):'';
+        const area=mac&&this.data.aps.find(a=>a.mac===mac)?.area;
+        return [p.name,p.plate,online?'connected':s?.state==='not_home'?'away':'missing',mac,area,online?s.attributes.essid:''];
+      });
+      const sig=JSON.stringify(items);if(sig===this.last)return;this.last=sig;
+      this.live.replaceChildren();
+      if(!items.length)this.live.append(make('p',T('p15none')));
+      for(const [name,plate,state,mac,area,ssid] of items){
+        const box=make('article','',state==='connected'?'on':'');
+        box.append(make('strong',[name,plate,T('p15'+state)].filter(Boolean).join(' · ')));
+        if(state==='connected'){
+          box.append(make('div',area?T('p15likely')+' · '+area:T('p15unknown')));
+          box.append(make('small',[ssid,mac?'AP '+mac:''].filter(Boolean).join(' · ')));
+          if(!area&&mac)box.append(this.button(T('p15map'),()=>{
+            const old=this.aps.find(a=>a.mac.value.toLowerCase()===mac);
+            (old||this.addAP({mac})).area.focus();
+          }));
+        }
+        this.live.append(box);
+      }
+    }
+    async fleet(list){
+      try{
+        for(let offset=0;offset<60;){
+          const res=await this.h.callWS({type:'mechmind_live/rules',action:'read',example:{diagnostic:'registry13',scope:'fleet',offset}});
+          if(!list.isConnected||!res.rows?.length)break;
+          for(const row of res.rows)list.append(new Option(row.plate,row.plate));
+          offset+=res.rows.length;if(offset>=res.total)break;
+        }
+      }catch{/* Free entry remains available if the worker is down. */}
+    }
+    render(){
+      const d=this.data,b=this.body;b.replaceChildren();this.last=null;
+      this.live=make('div');b.append(make('p',T('p15help')),this.live);this.status();
+      const f=make('form'),list=make('datalist');list.id='v15';f.append(list);b.append(f);this.fleet(list);
+      const section=k=>{const box=make('section');box.append(make('h2',T(k)));f.append(box);return box};
+      const field=(row,k,v='',type='text')=>{
+        const lab=make('label',T(k)),e=make(type==='select'?'select':'input');lab.append(e);row.append(lab);
+        if(type!=='select'){e.type=type;e.value=v;e.maxLength=60}e.required=true;return e
+      };
+      const addRow=(parent,arr)=>{
+        const box=make('div','','row'),obj={};parent.append(box);arr.push(obj);
+        const del=this.button(T('remove'),()=>{arr.splice(arr.indexOf(obj),1);box.remove()});
+        return {box,obj,del}
+      };
+      const phones=section('p15phones'),rows=make('div');phones.append(rows);this.phones=[];
+      const phone=p=>{
+        const {box,obj,del}=addRow(rows,this.phones);
+        obj.name=field(box,'p15name',p.name);
+        obj.entity=field(box,'p15phone','','select');obj.entity.append(new Option('—',''));
+        for(const id of d.choices)obj.entity.append(new Option(this.h.states[id]?.attributes.friendly_name||id,id));
+        if(p.entity&&!d.choices.includes(p.entity))obj.entity.append(new Option(p.entity+' · '+T('offline'),p.entity));
+        obj.entity.value=p.entity||'';
+        obj.plate=field(box,'p15plate',p.plate);obj.plate.required=false;obj.plate.maxLength=16;obj.plate.setAttribute('list',list.id);
+        box.append(del);return obj
+      };
+      d.phones.forEach(phone);phones.append(this.button(T('add'),()=>phone({}).name.focus()));
+      if(!d.choices.length)phones.append(make('p',T('p15enable')));
+      const aps=section('p15aps'),arows=make('div');aps.append(arows);this.aps=[];
+      this.addAP=a=>{
+        const {box,obj,del}=addRow(arows,this.aps);
+        obj.mac=field(box,'p15mac',a.mac);obj.mac.placeholder='xx:xx:xx:xx:xx:xx';
+        obj.area=field(box,'area',a.area);box.append(del);return obj
+      };
+      d.aps.forEach(this.addAP);aps.append(this.button(T('add'),()=>this.addAP({}).mac.focus()));
+      const footer=make('footer'),win=field(footer,'p15window',d.window,'number');win.min=1;win.max=30;
+      const save=make('button',T('save'),'primary');save.type='submit';footer.append(save,this.note);f.append(footer);
+      f.oninput=()=>{this.note.textContent=T('gDirty')};
+      f.onsubmit=async ev=>{
+        ev.preventDefault();if(this.busy)return;
+        const fields={window:+win.value,phones:this.phones.map(p=>({entity:p.entity.value,name:p.name.value,plate:p.plate.value.replace(/[ -]/g,'').toUpperCase()})),aps:this.aps.map(a=>({mac:a.mac.value,area:a.area.value}))};
+        this.busy=true;save.disabled=true;f.setAttribute('aria-busy','true');
+        try{this.data=await this.call('save',{rev:d.rev,fields});this.render();this.note.textContent=T('gSaved')}
+        catch(err){this.note.textContent=T(err.code==='stale'?'stale':err.code==='invalid'?'p15invalid':'offline')}
+        finally{this.busy=false;save.disabled=false;f.removeAttribute('aria-busy')}
+      };
+      const sim=make('section'),r=make('div','','row'),result=make('output');result.setAttribute('role','status');
+      sim.append(make('h2',T('sim')),make('p',T('p15test')+' · '+d.window+' min'),r);b.append(sim);
+      const duration=field(r,'p15elapsed',2,'number');duration.min=1;duration.max=60;
+      const assigned=field(r,'p15assigned','','checkbox');assigned.required=false;assigned.checked=true;
+      const actions=make('div','','row');sim.append(actions,result);
+      for(const kind of ['arrive','leave','drive'])actions.append(this.button(T('p15'+kind),async()=>{
+        if(!duration.reportValidity())return;
+        const seq=this.seq=(this.seq||0)+1;
+        try{
+          const reply=await this.call('simulate',{kind,minutes:+duration.value,assigned:assigned.checked});
+          if(seq!==this.seq)return;
+          result.replaceChildren(make('strong',T('sim')+' · '+T('p15'+reply.result)),make('small',reply.trace.map(k=>T('p15'+k)).join(' → ')));
+        }catch{result.textContent=T('offline')}
+      }));
+    }
+  }
+  customElements.define('mechmind-presence15',Presence15);
+
   class Admin extends HTMLElement{
     constructor(){
       super();
@@ -710,6 +841,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
         <button role="tab" data-key="portals"><ha-icon icon="mdi:cctv"></ha-icon>${M.html("ports10")}</button>
         <button role="tab" data-key="register"><ha-icon icon="mdi:car-multiple"></ha-icon>${M.html("r13title")}</button>
         <button role="tab" data-key="gate"><ha-icon icon="mdi:garage"></ha-icon>${M.html("gOwn")}</button>
+        <button role="tab" data-key="presence"><ha-icon icon="mdi:wifi"></ha-icon>${M.html("p15title")}</button>
         <button role="tab" data-key="audit"><ha-icon icon="mdi:filter-check-outline"></ha-icon>${M.html("auTitle")}</button>
         <button role="tab" data-key="connections"><ha-icon icon="mdi:lan-connect"></ha-icon>${M.html("connections")}</button>
         <button role="tab" data-key="settings"><ha-icon icon="mdi:cog-outline"></ha-icon>${M.html("settings")}</button>
@@ -725,7 +857,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
     set hass(h){
       this.h=h;this.menu.hass=h;
       if(!h?.user?.is_admin)return;
-      if(!this.current)this.show(location.hash==="#fordonsregister"?"register":location.hash==="#portar"?"portals":location.hash==="#egna-fordon"?"gate":location.hash==="#connections"?"connections":location.hash==="#audit"?"audit":location.hash==="#settings"?"settings":this.localName==="mechmind-admin-rules"?"rules":"flow");
+      if(!this.current)this.show(location.hash==="#presence"?"presence":location.hash==="#fordonsregister"?"register":location.hash==="#portar"?"portals":location.hash==="#egna-fordon"?"gate":location.hash==="#connections"?"connections":location.hash==="#audit"?"audit":location.hash==="#settings"?"settings":this.localName==="mechmind-admin-rules"?"rules":"flow");
       for(const view of Object.values(this.views))if(view.firstElementChild)view.firstElementChild.hass=h;
     }
     async show(key){
@@ -737,9 +869,9 @@ customElements.define("mechmind-filter-audit",FilterAudit);
       if(!view){
         view=this.views[key]=make("div");view.setAttribute("role","tabpanel");this.r.append(view);
         try{
-          if(key==="flow"&&!customElements.get("mechmind-flow-editor8"))await import("/mechmind_live_assets/editor.js?v=0140");
-          if(key==="connections"&&!customElements.get("mechmind-workshop"))await import("/mechmind_live_assets/workshop.js?v=0140");
-          const node=make({portals:"mechmind-portals10",register:"mechmind-register13",gate:"mechmind-gate85",audit:"mechmind-filter-audit",flow:"mechmind-flow-editor8",sim:"mechmind-sim-panel",rules:"mechmind-rules",connections:"mechmind-workshop",settings:"mechmind-settings8"}[key]);
+          if(key==="flow"&&!customElements.get("mechmind-flow-editor8"))await import("/mechmind_live_assets/editor.js?v=0150");
+          if(key==="connections"&&!customElements.get("mechmind-workshop"))await import("/mechmind_live_assets/workshop.js?v=0150");
+          const node=make({presence:"mechmind-presence15",portals:"mechmind-portals10",register:"mechmind-register13",gate:"mechmind-gate85",audit:"mechmind-filter-audit",flow:"mechmind-flow-editor8",sim:"mechmind-sim-panel",rules:"mechmind-rules",connections:"mechmind-workshop",settings:"mechmind-settings8"}[key]);
           node.setAttribute("embedded","");view.append(node);node.hass=this.h;
           if(key==="settings"){
             node.modified=()=>{const f=this.views.flow?.firstElementChild, r=this.views.rules?.firstElementChild;
@@ -751,6 +883,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
       if(key==="settings")view.firstElementChild?.sync();
       if(key==="portals"&&!view.firstElementChild?.shown)view.firstElementChild?.load();
       if(key==="gate"||key==="register")view.firstElementChild?.load();
+      if(key==="presence"&&!view.firstElementChild?.data)view.firstElementChild?.load();
       if(key==="audit")view.firstElementChild?.load();
       if(key==="sim"){
         view.firstElementChild?.act("read");
