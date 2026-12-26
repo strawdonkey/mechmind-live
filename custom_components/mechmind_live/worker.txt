@@ -115,6 +115,7 @@ def ingest_lpr(obj):
                 return
             for c in port['cameras']:
                 if cam==c['id']:
+                    if c['side'] in FLOW23:return
                     observe_side10(dict(id=uid,frame_time=t,recognized_license_plate=p,
                         recognized_license_plate_score=obj.get('score')),'lpr',rev,port,c)
                     return
@@ -287,7 +288,8 @@ def validate10(p,first=False):
     for k in ('late','strict','pair','reverse'):q[k]=flag(k)
     if type(p['cameras'])!=list or len(p['cameras'])>19:raise ValueError()
     for c in p['cameras']:
-        if not re.fullmatch(camera,c['id']) or c['side'] not in ('yard','shop','lift','sideLR','sideRL')+VISION22:raise ValueError()
+        if not re.fullmatch(camera,c['id']) or c['side'] not in ('yard','shop','lift','sideLR','sideRL')+VISION22+FLOW23:raise ValueError()
+        if c['side'] in FLOW23 and (not first or SETTINGS.get('mode','gate')!='gate'):raise ValueError()
         if c['side'] in VISION22 and (not first or not OL or SETTINGS.get('mode','gate')!='gate'):raise ValueError()
         if not re.fullmatch(r'[\w .-]{0,28}',c['label']) or (c['side']=='lift' and not c['label'].strip()):raise ValueError()
         q['cameras'].append(dict(id=c['id'],side=c['side'],label=c['label']))
@@ -314,7 +316,7 @@ def admin10(v,a,save):
             rev+=1
             v.db.execute("INSERT OR REPLACE INTO portals10 VALUES(1,?,?)",(rev,json.dumps(ports)))
         if i==len(ports):i=0
-        return dict(version='0.22.0',rev=rev,index=i,count=len(ports),port=ports[i],saved=save,ai22=bool(OL),
+        return dict(version='0.23.0',rev=rev,index=i,count=len(ports),port=ports[i],saved=save,ai22=bool(OL),
                     mode=SETTINGS.get('mode','gate'),limit=active_policy()['motion_pct'])
 
 def hit19(st,num,t,score):
@@ -504,9 +506,9 @@ def route20(s):
     if (s.get('duplicate') or s['policy'].get('manual') or s.get('unreadable')
         or s.get('identity')!='trusted' or not s.get('lpr')
         or not re.fullmatch('[A-Z]{3}[0-9]{2}[A-Z0-9]',s['lpr'])):return ''
-    if s['levels19']['direction']=='ok' and g.get('grade') in ('cross','pair','visual'):
+    if s['levels19']['direction']=='ok' and g.get('grade') in ('cross','pair','visual','flow'):
         return {'in':'entered','out':'exited'}.get(s['dir'],'')
-    if g['indoor20'] and g.get('grade') in ('cross','late','pair','visual'):return 'detected'
+    if g['indoor20'] and g.get('grade') in ('cross','late','pair','visual','flow'):return 'detected'
     return ''
 
 
@@ -711,7 +713,7 @@ def photo19(v,arg):
     for size in (800,640,480,320):
         h,w=im.shape[:2]
         ok,b=cv2.imencode('.jpg',cv2.resize(im,(size,max(1,int(size*h/w)))),[cv2.IMWRITE_JPEG_QUALITY,70])
-        if ok and len(b)<58000:return dict(version='0.22.0',photo=base64.b64encode(b).decode())
+        if ok and len(b)<58000:return dict(version='0.23.0',photo=base64.b64encode(b).decode())
     return dict(error='size')
 
 def check19(s,p,policy):
@@ -815,7 +817,7 @@ def diagnostic19(v,a,action):
                             latest19.update(busy=False,expires=time.monotonic()+600)
             threading.Thread(target=runner,daemon=True,name='preview19').start()
         if latest19.get('day')!=day:return dict(error='busy') if latest19.get('busy') else dict(rows=[],count=0,busy=False)
-        return dict(version='0.22.0',geometry=latest19['geometry'],draft=latest19['draft'],rows=list(latest19['rows']),count=latest19['count'],busy=latest19['busy'])
+        return dict(version='0.23.0',geometry=latest19['geometry'],draft=latest19['draft'],rows=list(latest19['rows']),count=latest19['count'],busy=latest19['busy'])
 
 
 def motion10(st,p,limit):
@@ -903,6 +905,11 @@ def prior10(v,num,t):
 def enrich10(s):
     g=s.get('portal10')
     if not g:return
+    if g.get('grade')=='flow' and (not s.get('lpr') or set(s['plates'])!={g.get('primary23')}
+            or set(s['ocr'])-{s['lpr']}):
+        g.update(grade='late',motion23='different')
+        for k in ('views23','primary23'):g.pop(k,None)
+        s['dir']='unknown'
     if g.get('grade')=='visual' and (not s.get('lpr') or set(s['plates'])!={g.get('primary22')}
             or tuple(g.get('traits22',[]))!=traits22(s.get('vehicle') or {}) or set(s['ocr'])-{s['lpr']}):
         g.update(grade='late',visual22='different')
@@ -952,6 +959,58 @@ def traits22(v):
 def near22(a,b,window):
     return a['rev']==b['rev'] and a['root']==b['root'] and abs(a['at']-b['at'])<=window
 
+# Direction only. The camera reports tracked positions, never image bytes.
+FLOW23=('flowLR','flowRL')
+
+def match23(main,mains,sides,window):
+    """Match the same crossing, in both directions. Never break ties by time."""
+    pool=[r for r in sides if r.get('flow23') and near22(main,r,window)]
+    if not pool:return 'time',[]
+    if any(r['direction']!=main['direction'] for r in pool):return 'opposite',[]
+    if len({r['cam'] for r in pool})!=len(pool):return 'ambiguous',[]
+    for r in pool:
+        if r.get('used') or r['uid']==main['uid']:return 'ambiguous',[]
+        if [m['uid'] for m in mains if near22(m,r,window)]!=[main['uid']]:
+            return 'ambiguous',[]
+    return 'flow',pool
+
+def remember23(v,p,rev,c,item,pts):
+    if not p['pair'] or p['primary']!=CAM or not item.get('end_time'):return
+    uid=item['id']
+    if not re.fullmatch(ID_PATTERN,uid):return
+    move=crossing_side21(pts,'side'+c['side'][-2:],p['window'])
+    if not move or not item['start_time']-2<=move[1]<=item['end_time']+2:return
+    with v.lock:
+        if uid in side22:return
+        side22[uid]=dict(uid=uid,cam=c['id'],root=CAM,rev=rev,at=move[1],direction=move[0],
+            flow23=True,clip=item.get('has_clip') is not False,checked=True,created=time.time())
+        if len(side22)>128:side22.popitem(last=False)
+
+def apply23(v,s,m,mains,sides,window):
+    g=s['portal10']
+    reason,pool=match23(m,mains,sides,window)
+    g['motion23']=reason
+    if pool:
+        g['views23']=[dict(id=r['uid'],camera=r['cam'],dt=round(r['at']-m['at'],2),
+                           direction=r['direction'],clip=r['clip']) for r in pool]
+        # Keep the primary plate and timestamp. Only the direction of a
+        # provisional crossing may be promoted. Never add a plate witness.
+        if g['grade']=='late':
+            g.update(grade='flow',primary23=s['lpr'])
+            s['dir']=g['direction']
+            s.update(verdict(s))
+            v.project(s)
+    v.save(s)
+    for r in pool:r['used']=s['id']
+    changed12.set()
+
+def demo23():
+    a=dict(uid='main',rev=1,root='demo',at=100,direction='in')
+    b=dict(a,uid='side',at=102,cam='door',flow23=True)
+    return [match23(a,x,y,5)[0] for x,y in [
+        ([a],[b]),([a],[dict(b,at=108)]),([a,dict(a,uid='next',at=103)],[b]),
+        ([a],[dict(b,direction='out')])]]
+
 def choose22(main,mains,sides,window):
     """Reciprocal uniqueness. Never use closest time to break ties."""
     def compatible(a,b):
@@ -972,7 +1031,7 @@ def choose22(main,mains,sides,window):
 def side_image22(r):
     # Only a cropped snapshot of this completed car event. Do not fetch
     # a live frame, call OCR or persist images or model text.
-    if not OL or not re.fullmatch(ID_PATTERN,r['uid']):return
+    if r.get('flow23') or not OL or not re.fullmatch(ID_PATTERN,r['uid']):return
     e=call(FR+'/events/'+r['uid'])
     if (e.get('camera')!=r['cam'] or e.get('id')!=r['uid'] or e.get('label')!='car'
         or e.get('false_positive') or not e.get('end_time') or
@@ -1016,13 +1075,13 @@ def eligible22(s):
         and not s.get('review') and not s.get('manual_edit') and 'direction86' not in s
         and not s['policy'].get('manual') and s.get('status') in ('wait','auto') and not s.get('unreadable')
         and s.get('identity')=='trusted' and s.get('lpr') and set(s['plates'])=={s['lpr']}
-        and not set(s.get('ocr',[]))-{s['lpr']} and not g.get('visual22'))
+        and not set(s.get('ocr',[]))-{s['lpr']} and not g.get('visual22') and not g.get('motion23'))
 
 def collect22(v,now):
     rev,ports=portals10(v)
     p=ports[0]
     window=min(p['window'],p.get('seconds22',5))
-    allowed={c['id'] for c in p['cameras'] if c['side'] in VISION22}
+    allowed={c['id'] for c in p['cameras'] if c['side'] in VISION22+FLOW23}
     for key,r in list(side22.items()):
         if r['rev']!=rev or r['cam'] not in allowed or now-r['at']>180:side22.pop(key,None)
     if not side22 or not p['pair'] or v.p.policies.current['manual']:return [],[],window
@@ -1041,7 +1100,8 @@ def tick22(v,now):
     with v.lock:
         rows,sides,window=collect22(v,now)
         if not rows:return
-        pending=[r for r in sides if not r['checked'] and any(eligible22(s)
+        pending=[r for r in sides if not r.get('flow23') and not r['checked'] and any(eligible22(s)
+                 and not any(q.get('flow23') and near22(q,s['portal10'],window) for q in sides)
                  and near22(s['portal10'],r,window) for s in rows)]
     if pending:
         r=pending[0]
@@ -1062,12 +1122,17 @@ def tick22(v,now):
         for s,m in zip(rows,mains):
             if not eligible22(s):continue
             close=[r for r in sides if near22(r,m,window)]
+            signals=[r for r in close if r.get('flow23')]
+            if signals:close=signals
             if not close or now<m['at']+window+12 or any(not r['checked'] or now-r['created']<3 for r in close):continue
             if any(abs(t-r['at'])<=window for r in close for t in pending_times):continue
             if any(u.get('root10')==(CAM,m['rev']) and u.get('last',0)>=m['at']-window
                    and now-u.get('last',0)<12 for u in list(tracks.values())):continue
             g=s['portal10']
-            reason,winner=choose22(m,mains,sides,window)
+            if signals:
+                apply23(v,s,m,mains,signals,window)
+                continue
+            reason,winner=choose22(m,mains,close,window)
             g['visual22']=reason
             if winner:
                 g.update(support=winner['cam'],support_id=winner['uid'],
@@ -1101,7 +1166,8 @@ def observe_side10(item,kind,rev,p,c):
     key=(rev,c['id'],uid)
     st=side_tracks10.setdefault(key,dict(path={},scores={}))
     if len(side_tracks10)>256:side_tracks10.popitem(last=False)
-    cache_plate(st,item.get('recognized_license_plate'),item.get('recognized_license_plate_score'))
+    if c['side'] not in FLOW23:
+        cache_plate(st,item.get('recognized_license_plate'),item.get('recognized_license_plate_score'))
     for data in (item.get('path_data') or [])[-56:]:
         if not isinstance(data,list) or len(data)!=2:continue
         xy,when=data
@@ -1110,6 +1176,11 @@ def observe_side10(item,kind,rev,p,c):
             st['path'][when]=tuple(xy)
     if len(st['path'])>96:st['path']=dict(sorted(st['path'].items())[-56:])
     pts=sorted(st['path'].items())
+    if c['side'] in FLOW23:
+        if kind=='end':
+            side_tracks10.pop(key,None)
+            remember23(verify,p,rev,c,item,pts)
+        return
     if c['side'] in VISION22:
         if kind=='end':
             side_tracks10.pop(key,None)
@@ -1151,7 +1222,7 @@ def simulate10(p):
     points=sorted(set(points),reverse=sign<0)
     other='yard' if sign==1 else 'shop'
     evidence=dict(cam='sim2',root=p['primary'],rev=1,side=other,at=98,plate='TST001',uid='synthetic')
-    return dict(simulated=True,visual22=demo22(),version='0.22.0',direction='in' if sign==1 else 'out',
+    return dict(simulated=True,motion23=demo23(),visual22=demo22(),version='0.23.0',direction='in' if sign==1 else 'out',
         rows=[run(track([max(0,base-22),base-8,base+8,min(99,base+22)])),
               run(track(points)),run(track(points),records=[evidence]),
               run(track(points),records=[dict(evidence,plate='TST002')]),
@@ -2019,7 +2090,7 @@ def privacy18(v,idx,a,action):
     with idx.lock,v.lock:
         rev,p=retention18(v)
         cap=LOG_DAYS*24
-        out=dict(rev=rev,fields=p,max=cap,version='0.22.0')
+        out=dict(rev=rev,fields=p,max=cap,version='0.23.0')
         if action=='read':return out
         if a.get('rev')!=rev:return dict(error='v122stale')
         q=a.get("fields")
@@ -3366,7 +3437,7 @@ def edit_request(req):
         return reply
 
 SETTINGS=cfg
-# 0.22.0. All state is local. Source observations and human references are separate.
+# 0.23.0. All state is local. Source observations and human references are separate.
 from datetime import timedelta
 
 MIN_SCORE=float(SETTINGS.get("min_score",85))/100
@@ -3440,7 +3511,7 @@ class Policies:
                         self.rev+=1
                         self.current=draft
                 elif op!='read':raise ValueError("Okänd åtgärd.")
-                return dict(rev=self.rev,rules=self.current,movement=dict(motion_counts),ai=bool(OL),version='0.22.0')
+                return dict(rev=self.rev,rules=self.current,movement=dict(motion_counts),ai=bool(OL),version='0.23.0')
             except ValueError as exc:return dict(error=str(exc))
 
 def active_policy():
@@ -3629,7 +3700,9 @@ def extras86():
             if s.get('portal10'):
                 g=s['portal10']
                 patch.update(door10=g['port'],grade10=s['status'] if s['status'] in ('manual','reject','conflict','skip') else g['grade'],support10=g.get('support',''),opened10=g.get('opened',False),prev10=g.get('previous'))
-                if g['grade']=='visual':patch['dir']=s['dir']
+                if g['grade'] in ('visual','flow'):patch['dir']=s['dir']
+                if g.get('motion23'):patch['motion23']=g['motion23']
+                if g.get('views23'):patch['views23']=g['views23']
             if 'direction86' in s:patch['dir']=s['direction86']
             if 'note86' in s:patch['desc']=s['note86']
             if (s.get('review') or {}).get('direction'):patch.setdefault('dir',s['review']['direction'])
@@ -4117,7 +4190,7 @@ class Verifier:
         offset=max(0,min(int(req.get('offset',0)),max(0,(len(subset)-1)//6*6)))
         for s in subset[offset:offset+6]:
             s['time']=datetime.fromtimestamp(s['ts'],SITE_TZ).strftime('%H:%M:%S')
-        return dict(version='0.22.0',day=day,stats=stats,backlog=backlog,pending=queued,
+        return dict(version='0.23.0',day=day,stats=stats,backlog=backlog,pending=queued,
                     available=sorted({datetime.fromtimestamp(t,SITE_TZ).date().isoformat() for t in dates},reverse=True),
                     witnesses=len(WITNESSES),minimum=self.p.policies.current['minimum']/100,policy_rev=self.p.policies.rev,offset=offset,count=len(subset),rows=subset[offset:offset+6])
 
@@ -4290,7 +4363,7 @@ def run(test=False):
     threading.Thread(target=recheck11,daemon=True).start()
     threading.Thread(target=media_loop11,args=(c,),daemon=True).start()
     threading.Thread(target=thumbs86,args=(c,),daemon=True).start()
-    if OL:threading.Thread(target=loop22,daemon=True,name='side-view').start()
+    threading.Thread(target=loop22,daemon=True,name='side-view').start()
     threading.Thread(target=retry_ai,daemon=True).start()
     threading.Thread(target=heartbeat,daemon=True).start()
     print('MechMind Live AI ansluten. Lyssnar på',PREFIX+'/events för',CAM,flush=True)

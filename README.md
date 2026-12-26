@@ -2,17 +2,27 @@
 
 A local Home Assistant integration for workshops. It pairs a Frigate license plate reading with two zone observations from the same camera and track. One crossing produces one local Home Assistant event.
 
-**Experimental pilot · 0.22.0 · Apache 2.0**
+**Experimental pilot · 0.23.0 · Apache 2.0**
 The tracking logic has offline tests. The simulator and dashboard have been exercised in Home Assistant. Live verification with real camera traffic is pending. No MechMind account is required.
 
 [Kom igång på svenska](STARTA.md) · [Frigate MQTT](https://docs.frigate.video/integrations/mqtt/) · [License](LICENSE)
 
-## Side camera without plate reading in 0.22.0
+## Direction and clip only in 0.23.0
+
+Upgrade HA and the worker together. The new roles are opt-in. The upgrade does not activate any camera or change Frigate. Existing AI and plate-based roles keep their settings.
+
+1. In gate mode, open **Ports & cameras** on the first port. Enable camera pairing. Add the Frigate side camera ID and select **Direction and clip only**. The arrow shows the direction of entry. Use synchronized clocks. Frigate needs to track cars and publish completed MQTT events with a path crossing the vertical centre of the side view. Place the threshold at the centre, with room for at least three samples including one near the centre.
+2. Start with the default ±5 second window (1–10 seconds, capped by the port pairing window). The worker compares crossing timestamps. A unique compatible primary event with a trusted plate and indoor evidence can receive one matching track per side camera. Ambiguous tracks and opposite directions cannot confirm a passage. Allow late detection with strict mode off if you want a provisional direction to be confirmed. Manual decisions take precedence.
+3. The worker uses no side image, plate, colour or body type in this role. It ignores any plate from this side track. Frigate still performs object tracking. Ollama can remain enabled for the primary camera. The separate AI role below compares visual attributes. When matching direction signals are available, the worker prioritizes those over the visual role.
+4. Review the primary log entry for the direction, time difference and side clip. The main event keeps its ID, timestamp and plate. No extra visit is created. The link opens the original Frigate event clip for manual inspection. This requires recording on the side camera, sufficient retention and access to Frigate. There is no video copy or automatic damage assessment.
+5. The simulator includes four synthetic direction cases with a fixed ±5 second example and six separate AI examples with synthetic attributes. No simulator case calls Ollama. Check real passages after installation. Candidates are held in memory for up to three minutes and very late reports or restarts can prevent a match. Timing alone cannot establish identity.
+
+## Optional AI side camera in 0.22.0
 
 Upgrade HA and the worker together. The new roles are opt-in. Existing plate-based camera roles work as before. No new database or Frigate configuration is applied by the upgrade.
 
 1. Use gate mode on the primary port, enable local Ollama image analysis, allow late detection and camera pairing, and leave strict mode off. Synchronize camera clocks. The primary camera needs Frigate LPR. The side view needs tracked car events, track points and available [event snapshots](https://docs.frigate.video/configuration/snapshots/). Test daylight and night images.
-2. In **Ports & cameras**, add the Frigate camera ID to the first port. Choose **Side view without plate** with the arrow corresponding to entry. Centre the threshold in the image. A horizontal track must cross the vertical centre with valid samples on both sides. A stationary car does not qualify.
+2. In **Ports & cameras**, add the Frigate camera ID to the first port. Choose **AI · colour and type** with the arrow corresponding to entry. Centre the threshold in the image. A horizontal track must cross the vertical centre with valid samples on both sides. A stationary car does not qualify.
 3. Set the visual time window (default ±5 seconds, range 1–10 seconds, capped by the port pairing window). Compare crossing times, not message arrival times. Use the simulator to test six synthetic matches. It does not call the model or modify logs.
 4. Check the first real events in the review panel. The main event provides the plate, ID and timestamp. The side view supplies only a direction and a vehicle description. The local worker requests a cropped snapshot for eligible candidates, asks for colour and body type only and does not archive a second copy of the snapshot. Frigate manages its original media separately. Side candidates are kept in a bounded in-memory buffer for up to three minutes of event time. Late messages can miss the match.
 
@@ -24,7 +34,7 @@ Upgrade the Home Assistant integration and the worker together. Preserve the exi
 
 * **Late arrival.** In gate mode, enable late detection and disable strict mode to review an indoor track starting near the opening and moving further inside. A lateral move alone, an outdoor track, isolated jitter or a start deep in the room does not qualify. A clear 1 → 3 → 4 crossing still takes precedence.
 * **Lookback.** When local analysis and recordings are available on the primary camera, the worker requests a short timeline clip starting about eight seconds before first detection. Up to nine overview frames are used for one separate assessment. The model must associate the same vehicle across the threshold. These frames are excluded from plate recognition. A model suggestion alone remains provisional. A likely entry can appear as In locally while an eligible uncertain passage is sent as an observation (seen). Missing media or ambiguity cannot verify an entry. Confirmed internal movement stays local.
-* **Optional directional camera.** Under Ports & cameras, add a Frigate camera to the same port, centre its view on the doorway and select the side-view arrow that corresponds to entry. Enable camera pairing. Synchronize clocks and configure Frigate tracking and LPR on both cameras. The side view must cross the image centre, with at least three samples and a clear trajectory. Its plate must match the primary reading within the smaller of the configured pairing window and ten seconds, in either reporting order. An opposite direction cannot confirm the passage. A side observation never creates its own visit. For a side view without LPR, use the visual role introduced in 0.22.0.
+* **Optional directional camera.** Under Ports & cameras, add a Frigate camera to the same port, centre its view on the doorway and select the side-view arrow that corresponds to entry. Enable camera pairing. Synchronize clocks and configure Frigate tracking and LPR on both cameras. The side view must cross the image centre, with at least three samples and a clear trajectory. Its plate must match the primary reading within the smaller of the configured pairing window and ten seconds, in either reporting order. An opposite direction cannot confirm the passage. A side observation never creates its own visit. For a side view without LPR, choose **Direction and clip only** or the optional AI role above.
 * **Replay.** The stored path is shown separately from the lookback result. A test does not write history, update placements or deliver observations. Side observations are matched live, not reconstructed from arbitrary nearby events. Test with two vehicles passing close together before relying on automation.
 
 ## Four-zone gate checks in 0.20.0

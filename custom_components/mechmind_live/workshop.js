@@ -207,6 +207,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
         info.append(elem("small","",[row.ts?M.date(row.ts):row.time,M.label(row.dir),row.test?T("test"):""].filter(Boolean).join(" · ")),elem("div","heading",title(row)));
         if(row.num)info.append(elem("span","plate",row.num));
         info.append(elem("span","badge",M.label(row.status)),elem("div","desc",row.desc));
+        if(row.motion23 && row.motion23!==row.grade10)info.append(elem("small","",T('f23')+' · '+T('res10_'+row.motion23)));
         if(row.door10)info.append(elem("small","",[row.door10,T('res10_'+row.grade10),row.support10,row.opened10?T('opened10'):'',row.prev10?T(row.prev10):''].filter(Boolean).join(" · ")));
         if(row.own){
           info.append(elem("span","badge",T("gBadge")));
@@ -450,11 +451,13 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
         for(const [k,v] of Object.entries(row.levels19))details.append(elem("div","",T(tags[k])+" · "+T(labels[v])));
         const gate21=row.portal10||{};
         if(gate21.look21)details.append(elem('small','',T('b21')+' · '+T('b21'+gate21.look21)));
+        if(gate21.motion23)details.append(elem('small','',T('f23')+' · '+T('res10_'+gate21.motion23)));
+        for(const view of gate21.views23||[])details.append(elem('small','',[view.camera,T(view.direction),'Δ '+view.dt+' s'].join(' · ')));
         if(gate21.visual22)details.append(elem('small','',[T('z22sim'),T('res10_'+gate21.visual22),gate21.support,gate21.delta22!=null?'Δ '+gate21.delta22+' s':'',...(gate21.traits22||[]).map(M.label)].filter(Boolean).join(' · ')));
         if(gate21.side21)details.append(elem('small','',T('b21'+gate21.side21)+(gate21.delta21!=null?' · Δ '+gate21.delta21+' s':'')));
         if(row.portal10?.path19)details.append(elem("small","",T("p19path")+" · "+[...(row.portal10.zones20||row.portal10.path19)].join(" → ")))
       }
-      const clip=button(T("clip"),()=>this.open({id:row.id,test:false,time:row.time,make:v.make||v.fabrikat||T("unknown"),model:v.model||v.modell||T("unknown"),color:v.color||v.farg||"",num:row.prediction,dir:directions5()[row.direction86||row.review?.direction||row.dir],status:states5()[row.status],desc:v.description||v.beskrivning||""}));
+      const clip=button(T("clip"),()=>this.open({id:row.id,views23:row.portal10?.views23,test:false,time:row.time,make:v.make||v.fabrikat||T("unknown"),model:v.model||v.modell||T("unknown"),color:v.color||v.farg||"",num:row.prediction,dir:directions5()[row.direction86||row.review?.direction||row.dir],status:states5()[row.status],desc:v.description||v.beskrivning||""}));
       const form=elem("div","fields"),num=elem("input"),dir=elem("select"),apply=elem("input");
       num.value=row.review?.num||row.manual_edit?.num||row.prediction||"";num.maxLength=24;num.placeholder="ABC123";
       num.oninput=()=>{num.value=num.value.toUpperCase()};
@@ -618,6 +621,15 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
       const viewer=elem("div"), player=elem("div","notice",T("loading"));
       viewer.append(player);
       const links=elem("div","tools"),id=encodeURIComponent(r.id);
+      const sideClips23=base=>{
+        if(r.test)return;
+        for(const view of r.views23||[]){
+          if(!/^[0-9]{9,12}(?:[.][0-9]+)?-[a-zA-Z0-9]{3,30}$/.test(view.id))continue;
+          const name=[T("f23clip"),view.camera,T(view.direction),'Δ '+view.dt+' s'].join(' · ');
+          links.append(view.clip?link(name+" ↗",base+encodeURIComponent(view.id)+"/clip.mp4"):elem('small','',name+' · '+T('f23miss')))
+        }
+      };
+      sideClips23(this.cfg.web+"/api/events/");
       links.append(link(T("fullVideo")+" ↗",this.cfg.web+"/api/events/"+id+"/clip.mp4"),link(T("snapshot")+" ↗",this.cfg.web+"/api/events/"+id+"/snapshot.jpg"));
       left.append(viewer,links,elem("strong","",[r.num,M.label(r.status),M.label(r.dir),r.test?T("test"):""].filter(Boolean).join(" · ")),elem("div","notice",r.desc));
       left.append(elem('div','notice',this.by11(r)));
@@ -795,7 +807,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
       `);
       this.shadowRoot.replaceChildren(css,main);
       const menu=elem("ha-menu-button");menu.hass=this.h;
-      title.append(elem("small","muted","MECHMIND LIVE  /  0.22.0"),elem("h2","",edit?T("configure"):f.name));
+      title.append(elem("small","muted","MECHMIND LIVE  /  0.23.0"),elem("h2","",edit?T("configure"):f.name));
       nav.append(menu,title);
       if(!edit || f.name)nav.append(button(edit?T("log"):T("settings"),()=>this.render(!edit)));
       main.append(nav);
