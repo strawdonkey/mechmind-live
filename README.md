@@ -2,10 +2,19 @@
 
 A local Home Assistant integration for workshops. It pairs a Frigate license plate reading with two zone observations from the same camera and track. One crossing produces one local Home Assistant event.
 
-**Experimental pilot · 0.18.0 · Apache 2.0**
+**Experimental pilot · 0.19.0 · Apache 2.0**
 The tracking logic has offline tests. The simulator and dashboard have been exercised in Home Assistant. Live verification with real camera traffic is pending. No MechMind account is required.
 
 [Kom igång på svenska](STARTA.md) · [Frigate MQTT](https://docs.frigate.video/integrations/mqtt/) · [License](LICENSE)
+
+## Passage checks in 0.19.0
+
+Upgrade both the HA integration and AI Worker. Restart HA and reload the dashboard. Back up your worker volume and HA configuration before upgrading. Keep site-specific settings and footage private.
+
+- **Rules** enables adaptive checks by default. A valid plate meeting the site minimum can also be supported by two distinct Frigate LPR updates at 98% or higher, at least 200 ms apart, or a score of at least 95% plus one matching AI reading from a tracked vehicle or plate crop. These are configurable decision thresholds, not measured accuracy. Cached attributes on repeated car updates do not count as new LPR events. The ordinary AI read count and secondary camera checks still apply. Disable adaptive checks for the previous evidence requirements.
+- **Ports** can load the last camera image on request. Choose a boundary and click the image to adjust it, then save. A is the exterior, B the doorway, and C/D the two halves of the interior. A crossing must also meet the configured width, margin, time and travel rules. A return across the line or contradictory tracks require review. Lateral motion inside alone is not a second entry. Late detections need independent support or review.
+- **Replay** checks the latest six records on the chosen local day. The worker uses Frigate track data and available video from the primary camera. If media or tracking is unavailable, the panel distinguishes saved evidence from fresh analysis. A reconstructed trajectory is less precise than live bounding boxes. Historical records do not gain additional independent LPR hits. Results are temporary, shared by local admins, and expire from the preview after ten minutes. Testing does not change placement, deliver to the app or replace manual decisions.
+- The review list shows corrected direction and labels the original prediction separately. New records show plate and direction evidence separately from suggested vehicle details and description. A clear plate alone cannot establish direction.
 
 ## Privacy & retention in 0.18.0
 

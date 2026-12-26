@@ -93,7 +93,7 @@ async def rules(hass, connection, msg):
 
     base = "mechmind/live/workshop/v1"
     diagnostic=msg.get("example",{}).get("diagnostic")
-    if diagnostic in ("people17","registry13","privacy18","subject18","movements16"):
+    if diagnostic in ("people17","registry13","privacy18","subject18","movements16","photo19","recheck19"):
         log18(hass,connection,diagnostic+"."+msg["action"])
     if diagnostic=="subject18" and hass.data[JOURNAL16].policy["ownerOnly"] and not connection.user.is_owner:
         connection.send_result(msg["id"],{"error":"owner18"})
@@ -136,7 +136,7 @@ async def rules(hass, connection, msg):
             result = await done
         connection.send_result(msg["id"], result)
     except Exception:
-        connection.send_error(msg["id"], "offline", "Svar saknas. Läs in igen och kontrollera MQTT och worker 0.18.0.")
+        connection.send_error(msg["id"], "offline", "Svar saknas. Läs in igen och kontrollera MQTT och worker 0.19.0.")
     finally:
         if unsubscribe is not None:
             unsubscribe()
@@ -183,7 +183,7 @@ def simulator(hass, connection, msg):
 PRESENCE_KEY = "mechmind_live.presence"
 
 
-# 0.18.0: HA-private radio transitions. No phone data goes to MQTT or the worker.
+# 0.19.0: HA-private radio transitions. No phone data goes to MQTT or the worker.
 JOURNAL16 = PRESENCE_KEY + ".journal"
 MAX_AGE16 = 72 * 3600
 
@@ -643,16 +643,16 @@ async def register(hass):
     await panel_custom.async_register_panel(
         hass, frontend_url_path="mechmind-live", webcomponent_name="mechmind-admin-8",
         sidebar_title="MechMind · Admin", sidebar_icon="mdi:tune-variant",
-        module_url="/mechmind_live_assets/bootstrap.js?v=0180", require_admin=True, embed_iframe=False,
+        module_url="/mechmind_live_assets/bootstrap.js?v=0190", require_admin=True, embed_iframe=False,
     )
     await panel_custom.async_register_panel(
         hass, frontend_url_path="mechmind-workshop", webcomponent_name="mechmind-workshop-8",
         sidebar_title="MechMind · Verkstad", sidebar_icon="mdi:garage-variant",
-        module_url="/mechmind_live_assets/bootstrap.js?v=0180", require_admin=True,
+        module_url="/mechmind_live_assets/bootstrap.js?v=0190", require_admin=True,
         embed_iframe=False,
     )
     await panel_custom.async_register_panel(
         hass, frontend_url_path="mechmind-regler", webcomponent_name="mechmind-rules-8",
-        module_url="/mechmind_live_assets/bootstrap.js?v=0180", require_admin=True,
+        module_url="/mechmind_live_assets/bootstrap.js?v=0190", require_admin=True,
         embed_iframe=False,
     )

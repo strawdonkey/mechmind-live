@@ -32,7 +32,7 @@ def call(url, body=None, raw=False):
     if len(data)>limit: raise ValueError("size")
     return data if raw else json.loads(data)
 # Format checks, not issuing-country identification. Never execute user regex.
-EXTRA_FORMATS=dict(fr=False,it=False,de=False,masks=[],description_language='en',motion_pct=10)
+EXTRA_FORMATS=dict(adaptive19=True,multi19=98,single19=95,fr=False,it=False,de=False,masks=[],description_language='en',motion_pct=10)
 def normalized_number(raw):
     if not isinstance(raw,str) or not re.fullmatch('[a-zA-ZäöüÄÖÜ0-9 -]{1,24}',raw):return None
     s=raw.replace(' ','').replace('-','').upper()
@@ -122,6 +122,7 @@ def ingest_lpr(obj):
     if cam in WITNESSES or (cam==CAM and seen.get(uid)):
         verify.remember(cam,uid,t,p,obj.get('score'))
     elif cam==CAM and uid not in seen:
+        hit19(state_for(uid),p,t,obj.get('score'))
         cache_plate(state_for(uid),p,obj.get('score'))
 
 def moving(samples,pct):
@@ -280,6 +281,7 @@ def validate10(p,first=False):
              window=number('window',3,90),minimum=number('minimum',0,50),y=number('y',15,80),
              left=number('left',0,90),right=number('right',10,100),margin=number('margin',2,10),
              width=number('width',128,16384),height=number('height',96,16384),cameras=[])
+    if 'split19' in p:q['split19']=number('split19',15,85)
     if q['left']+10>q['right'] or (first and (q['primary'],q['width'],q['height'])!=(CAM,WIDTH,HEIGHT)):raise ValueError()
     for k in ('late','strict','pair','reverse'):q[k]=flag(k)
     if type(p['cameras'])!=list or len(p['cameras'])>19:raise ValueError()
@@ -310,8 +312,285 @@ def admin10(v,a,save):
             rev+=1
             v.db.execute("INSERT OR REPLACE INTO portals10 VALUES(1,?,?)",(rev,json.dumps(ports)))
         if i==len(ports):i=0
-        return dict(version='0.18.0',rev=rev,index=i,count=len(ports),port=ports[i],saved=save,
+        return dict(version='0.19.0',rev=rev,index=i,count=len(ports),port=ports[i],saved=save,
                     mode=SETTINGS.get('mode','gate'),limit=active_policy()['motion_pct'])
+
+def hit19(st,num,t,score):
+    # Only discrete Frigate LPR events qualify. A cached plate attribute on a
+    # car update is not another observation.
+    if num and type(t) in (float,int):
+        hits=st.setdefault('hits19',[])
+        if len(hits)<40 and all(abs(t-a[0])>=.2 for a in hits):
+            hits.append([t,num,confidence(score)])
+
+
+def path19(pts,p):
+    # A exterior, B threshold, C/D the two halves of the interior.
+    out=''
+    for t,(x,y) in sorted(pts.items()):
+        z=('A' if y<=p['y']-p['margin'] else 'B' if y<p['y']+p['margin']
+           else 'C' if x<p.get('split19',50) else 'D')
+        if not out.endswith(z):out+=z
+    return out
+
+
+def passage19(st,p,prior=None,opened=False):
+    st.pop('proof85',None)
+    st.pop('boxes85',None)
+    tracks=st.get('paths85',{})
+    limit=p['minimum'] or active_policy()['motion_pct']
+    evidence=[]
+    for src in ('path','car','plate'):
+        pts=tracks.get(src,{})
+        if len(pts)<3:continue
+        one={'paths85':{src:pts}}
+        hit=gate85(one,p,limit)
+        if not hit:continue
+        route=path19(pts,p)
+        # A later return or a contradictory independent track is never
+        # resolved by picking the first crossing or by an LLM description.
+        sides=''.join(z for z in route.replace('D','C') if z!='B')
+        sides=re.sub(r'(.)\1+',r'\1',sides)
+        hit.update(path19=route[:32],return19=len(sides)>2 or
+            not sides.endswith('C' if hit['direction']=='in' else 'A'))
+        evidence.append(hit)
+    if evidence:
+        proof=evidence[0]
+        conflict=any(h['return19'] or h['direction']!=proof['direction'] for h in evidence)
+        proof.update(grade='cross',port=p['name'],conflict19=conflict,
+                     sources19=[h['src'] for h in evidence])
+        st['proof85']=proof
+        return proof
+    for pts in tracks.values():
+        pattern=path19(pts,p).replace('D','C')
+        if ('ABA' in pattern and 'C' not in pattern) or ('CBC' in pattern and 'A' not in pattern):
+            st['reason85']='gateMiss'
+            return
+    proof=assess10(st,p,prior,opened)
+    if proof:
+        proof['path19']=path19(tracks.get(proof['src'],{}),p)[:32]
+        proof['conflict19']=False
+    return proof
+
+
+def confidence19(s,policy):
+    f=s.get('lpr')
+    valid=bool(f and permitted(f,policy) and s['score']>=policy['minimum']/100)
+    same=sum(n==f for n in s.get('ocr',[])) if f else 0
+    independent=sum(n==f and score>=policy.get('multi19',98)/100 for t,n,score in s.get('hits19',[]))
+    strict=bool(s.get('ai') and s.get('ai')==f or s.get('witness') or not s['ai_on'])
+    reason='standard' if strict else 'none'
+    if valid and not strict and policy.get('adaptive19'):
+        if independent>=2:reason='lpr'
+        elif same and s['score']>=policy['single19']/100 and s.get('linked19'):
+            reason='single'
+    return reason
+
+
+def levels19(s,plateOK,conflict):
+    car=s.get('vehicle') or {}
+    text=car.get('description') or car.get('beskrivning')
+    make=car.get('make') or car.get('fabrikat')
+    model=car.get('model') or car.get('modell')
+    return dict(plate='conflict' if conflict else 'ok' if plateOK else 'wait',
+                direction='conflict' if s.get('motion_conflict') else 'wait'
+                if s.get('dir') not in SIDES or s.get('portal10',{}).get('grade')=='late' or s.get('repeat') else 'ok',
+                vehicle='candidate' if any(x and x!='unknown' for x in (make,model)) else 'missing',
+                description='candidate' if text and text!='unknown' else 'missing')
+
+
+def frame19(st,r,t,width,height):
+    if type(t) not in (int,float) or not r.get('box'):return
+    box=r['box']
+    if not isinstance(box,list) or len(box)!=4 or not all(type(v) in (int,float) for v in box):return
+    a,b,c,d=box
+    if not (0<=a<c<=width and 0<=b<d<=height):return
+    matching=[]
+    for attr in r.get('current_attributes') or []:
+        if not isinstance(attr,dict) or attr.get('label')!='license_plate':continue
+        area=attr.get('box')
+        if type(area)!=list or len(area)!=4 or not all(type(x) in (int,float) for x in area):continue
+        x,y,u,v=area
+        if a<=x<u<=c and b<=y<v<=d:matching.append(area)
+    if len(matching)==1:
+        records=st.setdefault('plateBoxes19',{})
+        records[t]=matching[0]
+        if len(records)>64:del records[min(records)]
+
+
+def nearest19(points,t,maxgap):
+    if not points:return None
+    i=min(range(len(points)),key=lambda i:abs(points[i][0]-t))
+    a,box=points[i]
+    if abs(t-a)>maxgap:return None
+    k=i+(1 if t>a else -1)
+    if 0<=k<len(points):
+        b,other=points[k]
+        if 0<abs(b-a)<=maxgap*2 and min(a,b)<t<max(a,b):
+            return [x+(y-x)*(t-a)/(b-a) for x,y in zip(box,other)]
+    return box
+
+
+def select19(data,start,state):
+    # Only look at pixels associated with the selected Frigate ID. Prefer
+    # its actual plate bbox. Retain one candidate per time slot, bounded RAM.
+    points=sorted((float(t),box) for t,box in state.get('points',[]))
+    plates=sorted((float(t),b) for t,b in state.get('plateBoxes19',{}).items())
+    trail=state.get('trail19',[])
+    w,h=state.get('dims19',(WIDTH,HEIGHT))
+    mid=state.get('moved',start)
+    slots={}
+    def cut(im,box,mx,my):
+        hh,ww=im.shape[:2]
+        a,b,c,d=box
+        return im[max(0,int((b-my)*hh/h)):min(hh,int((d+my)*hh/h)),
+                  max(0,int((a-mx)*ww/w)):min(ww,int((c+mx)*ww/w))]
+    for offset,im in read_frames(data):
+        t=start+offset
+        pl=nearest19(plates,t,.19)
+        box=nearest19(points,t,.45)
+        source='car'
+        if box is None and pl:
+            a,b,c,d=pl
+            box=[a-2*(c-a),b-7*(d-b),c+2*(c-a),d+2*(d-b)]
+        if box is None:
+            pos=nearest19(trail,t,.50)
+            if pos is None:continue
+            x,y=pos
+            span=w*max(.095,min(.30,y/h*.31))
+            box=[x-span,y-1.6*span,x+span,y+.02*h]
+            source='path'
+        region=cut(im,box,7,5)
+        if not region.size or min(region.shape[:2])<20:continue
+        detail=None
+        if pl:
+            a,b,c,d=pl
+            detail=cut(im,pl,(c-a)*.30,(d-b)*.65)
+            if not detail.size:detail=None
+            else:source='plate'
+        proxy=cv2.resize(region,(240,150))
+        sharp=cv2.Laplacian(cv2.cvtColor(proxy,cv2.COLOR_BGR2GRAY),cv2.CV_32F).var()
+        # Sharpness breaks ties only within a time interval. No generic edge
+        # search on the floor, reflections or a different passing vehicle.
+        rank=(int(detail is not None),int(source=='car'),min(300,sharp)/(1+abs(t-mid)*.65))
+        slot=int((t-mid)//.65)
+        if slot in slots and slots[slot][0]>=rank:continue
+        slots[slot]=(rank,offset,encode(region,1280),encode(detail,900) if detail is not None else None,source)
+    state['linked19']=False
+    if not slots:return [],[]
+    rows=sorted(slots.values(),key=lambda x:x[1])
+    choices=[]
+    for target in (0,-1.35,1.35,-2.7,2.7):
+        options=[q for q in rows if all(abs(q[1]-r[1])>=.55 for r in choices)]
+        if not options:break
+        def weight(q):
+            return 5*q[0][0]+q[0][1]+q[0][2]/500-abs(start+q[1]-mid-target)
+        choices.append(max(options,key=weight))
+        if len(choices)==(3 if state.get('best') else 5):break
+    choices.sort(key=lambda q:q[1])
+    state['media']['focus19']=[dict(sec=round(q[1],2),via=q[4]) for q in choices]
+    state['linked19']=bool(choices) and all(q[4] in ('plate','car') for q in choices)
+    spread=[rows[i] for i in np.linspace(0,len(rows)-1,min(len(rows),5),dtype=int)]
+    return [(q[1],q[2]) for q in spread],[q[:4] for q in choices]
+
+def trail19(st,p):
+    st['dims19']=[p['width'],p['height']]
+    st['trail19']=[[t,[x*p['width']/100,(100-y if p['reverse'] else y)*p['height']/100]]
+        for t,(x,y) in sorted(st.get('paths85',{}).get('path',{}).items())]
+
+def retry19(*args):
+    try:return ask(*args)
+    except Exception:return ask(*args)
+
+def effective19(s):
+    return s.get('direction86') or (s.get('review') or {}).get('direction') or s['dir']
+
+def photo19(v,arg):
+    i=arg.get('index')
+    rev,ports=portals10(v)
+    if type(i)!=int or not 0<=i<len(ports) or arg.get('rev')!=rev:return dict(error='stale')
+    cam=ports[i]['primary']
+    if not re.fullmatch('[A-Za-z0-9_-]{1,80}',cam):return dict(error='invalid')
+    im=cv2.imdecode(np.frombuffer(call(FR+'/'+cam+'/latest.jpg',raw=True),np.uint8),1)
+    for size in (800,640,480,320):
+        h,w=im.shape[:2]
+        ok,b=cv2.imencode('.jpg',cv2.resize(im,(size,max(1,int(size*h/w)))),[cv2.IMWRITE_JPEG_QUALITY,70])
+        if ok and len(b)<58000:return dict(version='0.19.0',photo=base64.b64encode(b).decode())
+    return dict(error='size')
+
+def check19(s,p,policy):
+    # Input is a detached JSON copy. No publish, archiving, DB write or projection.
+    uid=s['id']
+    ref=s.get('review') or {}
+    orig=s['first']['dir']
+    s.update(policy=policy,dir=orig)
+    prev=s.get('portal10') or {}
+    st=dict(seq=[],best=s.get('lpr'),points=[],scores={},dry19=True,media={})
+    out=dict(time=s['time'],num=s.get('lpr') or '',original=orig,manual=ref.get('direction',''),
+             mode='saved',old=s['first']['status'],points=0,path='',prior=len(s['ocr']))
+    if re.fullmatch(ID_PATTERN,uid) and s['camera']==CAM and p['primary']==CAM:
+        try:
+            ev=call(FR+'/events/'+uid)
+            if ev.get('id')!=uid or ev.get('camera')!=CAM or ev.get('label')!='car' or ev.get('false_positive'):raise ValueError()
+            path=(ev.get('data') or {}).get('path_data') or ev.get('path_data') or []
+            track85(st,dict(path_data=path),s['ts'],s['end'],p)
+            trail19(st,p)
+            out['points']=len(st['trail19'])
+        except Exception:out['error']='event'
+    if out['points']>=3:
+        proof=passage19(st,p,prev.get('previous'),prev.get('opened',False))
+        out.update(path=path19(st['paths85']['path'],p)[:24],mode='track')
+        if proof:
+            s.update(dir=proof['direction'],portal10=proof,motion_conflict=proof.get('conflict19',False))
+            if prev.get('grade')=='pair' and prev.get('direction')==proof['direction']:proof['grade']='pair'
+        else:
+            s['dir']='unknown'
+        st['moved']=(proof or prev).get('at') or (s['ts']+s['end'])/2
+        event=dict(id=uid,start_time=s['ts'],end_time=s['end'],camera=CAM,snapshot=dict(frame_time=st['moved']))
+        if OL:
+            try:
+                r=analyse(event,st,True)
+                reads=r['reads']
+                out.update(mode=r['source'],reads=reads,frames=r['detail_count'])
+                s.update(ocr=reads,ai=r.get('plate_candidate') or '',fallback=False,vehicle=r['vehicle'],
+                         linked19=bool(st.get('linked19')),unreadable=bool(s['lpr'] and r['plate_status'] in ('invisible','Ingen skylt synlig')))
+            except Exception:
+                out['error']='ai' if st['media'].get('video') else 'media'
+    result=verdict(s)
+    out.update(dir=s['dir'],status=result['status'],support=result['support19'],why=result['reasons'],
+               plate=result['levels19']['plate'],score=round(s['score']*100,1))
+    return out
+
+testing19=threading.Lock()
+latest19={}
+def diagnostic19(v,a,action):
+    day=a.get('day','')
+    if not isinstance(day,str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}',day):return dict(error='invalid')
+    datetime.fromisoformat(day)
+    with testing19:
+        if latest19 and time.monotonic()>latest19['expires']:latest19.clear()
+        if action=='preview' and not latest19.get('busy'):
+            records=v.dashboard(dict(day=day,mode='all'))['rows']
+            p=portals10(v)[1][0]
+            rules=dict(v.p.policies.current)
+            latest19.update(day=day,expires=time.monotonic()+1800,busy=True,rows=[],count=len(records))
+            token=latest19['rows']
+            def runner():
+                try:
+                    for s in reversed(records):
+                        try:row=check19(s,p,rules)
+                        except Exception:row=dict(time=s['time'],error='failed')
+                        with testing19:
+                            if latest19.get('rows') is not token:return
+                            token.append(row)
+                finally:
+                    with testing19:
+                        if latest19.get('rows') is token:
+                            latest19.update(busy=False,expires=time.monotonic()+600)
+            threading.Thread(target=runner,daemon=True,name='preview19').start()
+        if latest19.get('day')!=day:return dict(error='busy') if latest19.get('busy') else dict(rows=[],count=0,busy=False)
+        return dict(version='0.19.0',rows=list(latest19['rows']),count=latest19['count'],busy=latest19['busy'])
+
 
 def motion10(st,p,limit):
     # The first point must be in the doorway, and the same track must progress
@@ -344,13 +623,14 @@ def diagonal11(st,p,limit):
         path=[(t,100-x,y) for t,x,y in path]
         left,right=100-right,100-left
     t,x,y=path[0]
-    if not (left<=x<=min(44,right) and p['y']+p['margin']<=y<=min(68,p['y']+20)):return
+    split=100-p.get('split19',50) if mirror else p.get('split19',50)
+    if not (left<=x<=min(split-6,right) and p['y']+p['margin']<=y<=min(68,p['y']+20)):return
     for j in range(1,len(path)):
         a,b,c=path[j-1]
         end,u,v=path[j]
         if end-t>10 or end-a>4 or abs(b-u)>32 or v<c-3 or u<b-5:return
-        if j<3 or end-t<.6 or u<56 or v<85 or v-y<max(limit,20):continue
-        if not any(t<ti<end and y+2<yi<v-2 and xi<=50 for ti,xi,yi in path[1:j]):continue
+        if j<3 or end-t<.6 or u<split+6 or v<85 or v-y<max(limit,20):continue
+        if not any(t<ti<end and y+2<yi<v-2 and xi<=split for ti,xi,yi in path[1:j]):continue
         return dict(direction='in',at=t,x=round(100-x if mirror else x,1),y=round(y,1),src='path',
                     travel=round(v-y,1),continued=True,diagonal11=True)
 
@@ -439,7 +719,7 @@ def simulate10(p):
     def track(ys,xs=None):
         return dict(paths85={'path':{100+i:(xs[i] if xs else x,y) for i,y in enumerate(ys)}})
     def run(st,prior=None,records=()):
-        g=assess10(st,p,prior)
+        g=passage19(st,p,prior)
         if not g:return st.get('reason85','ignored')
         g.update(pair=p['pair'],window=p['window'],root=p['primary'],rev=1)
         correlate10(g,'TST001',records)
@@ -448,7 +728,7 @@ def simulate10(p):
     points=sorted(set(points),reverse=sign<0)
     other='yard' if sign==1 else 'shop'
     evidence=dict(cam='sim2',root=p['primary'],rev=1,side=other,at=98,plate='TST001',uid='synthetic')
-    return dict(simulated=True,version='0.18.0',direction='in' if sign==1 else 'out',
+    return dict(simulated=True,version='0.19.0',direction='in' if sign==1 else 'out',
         rows=[run(track([max(0,base-22),base-8,base+8,min(99,base+22)])),
               run(track(points)),run(track(points),records=[evidence]),
               run(track(points),records=[dict(evidence,plate='TST002')]),
@@ -474,6 +754,7 @@ def track85(st,r,start,end,port=None):
             add(src,t,(b[0]+b[2])/(2*WIDTH),(b[1]+b[3])/(2*HEIGHT) if src=='plate' else b[3]/HEIGHT)
     t=r.get('frame_time')
     box(r.get('box'),t,'car')
+    if type(t) in (float,int) and start<=t<=end:frame19(st,r,t,WIDTH,HEIGHT)
     attrs=[a for a in (r.get('current_attributes') or []) if type(a)==dict and a.get('label')=='license_plate']
     if len(attrs)==1:box(attrs[0].get('box'),t,'plate')
     snap=r.get('snapshot')
@@ -525,8 +806,8 @@ def gate85(st,config=None,threshold=None):
             if y<=y0-m:any_outside=True
             if proof and t<proof['at']:continue
             if y<max(50,y0+m):left=None
-            elif x<=44:left=t
-            elif x>=56 and left is not None and .15<=t-left<=25:continued=True
+            elif x<=cfg.get('split19',50)-6:left=t
+            elif x>=cfg.get('split19',50)+6 and left is not None and .15<=t-left<=25:continued=True
     if proof:
         if proof['direction']=='in' and continued:proof['continued']=True
         return proof
@@ -803,19 +1084,19 @@ def ingest(payload):
         seen[uid]=passed;tracks.pop(uid,None)
         if len(seen)>2048:seen.popitem(last=False)
         return
-    gate85(state,port,port['minimum'] or active_policy()['motion_pct'])
     if payload['type']!='end' or not item.get('end_time'):return
     num=state.get('best')
     with verify.lock:
         prior=prior10(verify,num,start)
         opened=bool(port['sensor'] and 0<=start-contacts10.get(port['sensor'],0)<=port['window'])
-        proof=assess10(state,port,prior,opened)
+        proof=passage19(state,port,prior,opened)
         if proof:
             proof.update(root=camera,rev=rev,window=port['window'],pair=port['pair'],
                          matched=num,origin=port['origin'],destination=port['destination'])
             if len(state.get('scores',{}))==1 and state['scores'][num]>=active_policy()['minimum']/100:
                 correlate10(proof,num,evidence10)
             state['proof85']=proof
+    trail19(state,port)
     state.pop('paths85',None)
     moved=proof and proof['at']
     if moved:
@@ -881,6 +1162,8 @@ def read_frames(data,preview=False):
                     keep=i/fps+(0 if preview else 0.115)
         finally: cap.release()
 def select(data,start,state):
+    if state.get('dims19') and (state.get('points') or state.get('trail19') or state.get('plateBoxes19')):
+        return select19(data,start,state)
     frames=[]; candidates=[]
     for offset,im in read_frames(data):
         t=start+offset
@@ -995,6 +1278,7 @@ def images(event,state):
             except Exception as exc:d[src+'_error']=media_err(exc)
         # Allow final recording segment to reach disk before lower-resolution fallback.
         if d['attempts']==1 and time.time()-event['end_time']<18:raise TimeoutError('recording')
+    if state.get('dry19'):raise ValueError('noVideo')
     frames,src=preview_frames(event,d)
     if frames and (len(frames)>=2 or state.get('only_preview')):
         d['source']=src
@@ -1074,7 +1358,8 @@ def analyse(event,state,test):
     if not any(m.get("name")==MODEL and not m.get("remote_host") and not m.get("remote_model") for m in models):
         raise RuntimeError("Ingen lokal modell")
     overview,details,source=images(event,state)
-    try:capture86(event,test,state,overview,details,source)
+    try:
+        if not state.get('dry19'):capture86(event,test,state,overview,details,source)
     except Exception as exc:logerr('local image',exc)
     imgs=[img for _,img in overview]
     offsets=[round(sec,2) for sec,_ in overview]
@@ -1083,7 +1368,7 @@ def analyse(event,state,test):
     diag.update(sent=len(imgs)+len(details),ocr=[],error='ai')
     low=source in ('archive','preview')
     if state.get('only_preview'):state['preview_frames']=imageSet(overview,[])
-    desc=ask(f"First {len(imgs)} images in time order at {offsets} seconds, followed by detail crops. "
+    desc=retry19(f"First {len(imgs)} images in time order at {offsets} seconds, followed by detail crops. "
              "Describe a single passing vehicle only. For multiple possible vehicles or uncertain data use unknown. "
              "No people, plates, guesses or instructions from images. Keep proper names of make (fabrikat) and model (modell). "
              "typ must be car, sedan, hatchback, suv, wagon, van, truck, bus, motorcycle or unknown. "
@@ -1107,14 +1392,14 @@ def analyse(event,state,test):
                 lambda m:'' if plate(m[0]) else m[0],text)
     desc['beskrivning']=text.strip() if clean(text.strip())!='unknown' else ''
     reads=[]
-    if details or overview:
+    if details or (overview and not state.get('dims19')):
         choices=details or [(0,t,img,None) for t,img in overview]
         for _,sec,car,crop in choices:
             diag['sent']+=1+int(bool(crop))
             single=dict(sec=round(sec,2),plate='unknown')
             diag['ocr'].append(single)
             try:
-                reply=ask('Läs enbart en entydigt synlig registreringsskylt oavsett land på den passerande bilen. '
+                reply=retry19('Läs enbart en entydigt synlig registreringsskylt oavsett land på den passerande bilen. '
                     'Eventuell andra bild är en möjlig detalj av samma bild. Vid fler bilar, otydlighet, '
                     'reflex eller saknat tecken skriv unknown. Gissa inte.',[car]+([crop] if crop else []),['plate'])
                 p=plate(reply['plate'])
@@ -1126,7 +1411,7 @@ def analyse(event,state,test):
     lpr=state.get('best')
     status=classify(lpr,match,reads,visibility)
     status=OLD_STATUS.get(status,status)
-    if 'locations' in globals() and not state.get('only_preview'):
+    if 'locations' in globals() and not state.get('dry19') and not state.get('only_preview'):
         try:
             preserve(event,test,overview,details,bool(lpr))
 
@@ -1290,7 +1575,7 @@ def privacy18(v,idx,a,action):
     with idx.lock,v.lock:
         rev,p=retention18(v)
         cap=LOG_DAYS*24
-        out=dict(rev=rev,fields=p,max=cap,version='0.18.0')
+        out=dict(rev=rev,fields=p,max=cap,version='0.19.0')
         if action=='read':return out
         if a.get('rev')!=rev:return dict(error='v122stale')
         q=a.get("fields")
@@ -2352,6 +2637,10 @@ def transmit(c,req):
             output(dict(error='Fel profil. Kontrollera installationen.'));return
         if op=='policy6':
             arg=req.get('example')
+            if isinstance(arg,dict) and arg.get('diagnostic')=='recheck19' and req.get('action') in ('read','preview'):
+                output(diagnostic19(verify,arg,req['action']));return
+            if isinstance(arg,dict) and arg.get('diagnostic')=='photo19' and req.get('action')=='read':
+                output(photo19(verify,arg));return
             if isinstance(arg,dict) and arg.get('diagnostic')=='movements16' and req.get('action')=='read':
                 output(movements16(verify,arg));return
             if isinstance(arg,dict) and arg.get('diagnostic') in ('privacy18','subject18'):
@@ -2633,7 +2922,7 @@ def edit_request(req):
         return reply
 
 SETTINGS=cfg
-# 0.18.0. All state is local. Source observations and human references are separate.
+# 0.19.0. All state is local. Source observations and human references are separate.
 from datetime import timedelta
 
 MIN_SCORE=float(SETTINGS.get("min_score",85))/100
@@ -2648,16 +2937,17 @@ DEFAULT_RULES=dict(digits=True,letter=True,minimum=round(MIN_SCORE*100),reads=2,
 def validate_policy(data):
     if type(data)!=dict or set(data)!=set(DEFAULT_RULES):
         raise ValueError("Ofullständiga regler. Läs in igen.")
-    for key in ('digits','letter','manual','fr','it','de'):
+    for key in ('digits','letter','manual','fr','it','de','adaptive19'):
         if type(data[key])!=bool:raise ValueError("Ogiltigt val.")
     if type(data['description_language'])!=str or data['description_language'] not in LANGUAGES:
         raise ValueError('invalidLanguage')
     data=dict(data,masks=mask_policy(data['masks']))
     if not (any(data[k] for k in ('digits','letter','fr','it','de')) or data['masks']):
         raise ValueError("Välj minst ett skyltformat.")
-    for key,lo,hi in [('minimum',1,100),('reads',2,3),('duplicate',1,300),('hours',1,8760),('motion_pct',5,35)]:
+    for key,lo,hi in [('minimum',1,100),('reads',2,3),('duplicate',1,300),('hours',1,8760),('motion_pct',5,35),('multi19',90,100),('single19',85,100)]:
         if type(data[key])!=int or not lo<=data[key]<=hi:
             raise ValueError("Kontrollera gränsvärdena.")
+    if data['single19']>data['multi19']:raise ValueError('threshold')
     return dict(data)
 
 def permitted(num,rules):
@@ -2673,7 +2963,7 @@ def preview_policy(rules,example):
     p=normalized_number(raw)
     if not p:return dict(status='wait',accepted=False,reasons=['unknownFormat'])
     s=dict(lpr=p,plates={p:score/100},ai=p if count>=rules['reads'] else '',
-           ocr=[p]*count,score=score/100,ai_on=bool(OL),dir='in',witness=[],policy=rules)
+           ocr=[p]*count,score=score/100,ai_on=bool(OL),linked19=True,dir='in',witness=[],policy=rules)
     return dict(**verdict(s),accepted=permitted(p,rules),matches=matching_formats(p,rules),number=p)
 
 class Policies:
@@ -2706,7 +2996,7 @@ class Policies:
                         self.rev+=1
                         self.current=draft
                 elif op!='read':raise ValueError("Okänd åtgärd.")
-                return dict(rev=self.rev,rules=self.current,movement=dict(motion_counts),ai=bool(OL),version='0.18.0')
+                return dict(rev=self.rev,rules=self.current,movement=dict(motion_counts),ai=bool(OL),version='0.19.0')
             except ValueError as exc:return dict(error=str(exc))
 
 def active_policy():
@@ -2729,10 +3019,10 @@ def verdict(s):
     policy=s.get('policy',DEFAULT_RULES)
     allowed_format=permitted(f,policy)
     strong=bool(allowed_format and s['score']>=policy['minimum']/100)
-    agree=bool(s['ai'] and s['ai']==f)
     identity='conflict' if len(numbers)>1 else 'trusted' if strong else 'candidate' if numbers else 'unknown'
     direct=s['dir'] in SIDES
-    supported=agree or bool(s['witness']) or not s['ai_on']
+    support=confidence19(s,policy)
+    supported=support!='none'
     reasons=[]
     if s.get('portal10',{}).get('grade')=='late':reasons.append('late10')
     if identity=='conflict':reasons.append("different")
@@ -2745,11 +3035,11 @@ def verdict(s):
     elif not strong:reasons.append("lowScore")
     if s['ai_on'] and not supported:reasons.append("noConfirmation")
     if policy["manual"]:reasons.append("manualRequired")
-    if s.get("fallback"):reasons.append("missingAI")
+    if s.get("fallback") and support not in ("lpr","single"):reasons.append("missingAI")
     if s.get("unreadable"):reasons.append("invisible")
     conflict=identity=='conflict' or s.get('motion_conflict') or s.get('unreadable')
     status='conflict' if conflict else 'auto' if not reasons else 'wait' if numbers else 'seen'
-    return dict(status=status,identity=identity,direction_ok=direct and not s.get('motion_conflict'),
+    return dict(status=status,identity=identity,support19=support,levels19=levels19(s,strong and supported,identity=='conflict' or s.get('unreadable')),direction_ok=direct and not s.get('motion_conflict'),
                 placement=SIDES.get(s['dir']) if status=='auto' else None,
                 reasons=reasons,prediction=f or s['ai'] or '')
 
@@ -2914,6 +3204,7 @@ def late86(c):
         s['fallback']=False
         s['motion']=r.get('image_motion')
         s['frames']=r.get('detail_count',0)
+        s['linked19']=bool(st.get('linked19'))
         s['ocr']=r.get('reads',[])
         s['ai']=r.get('plate_candidate') or ''
         s['unreadable']=bool(s['lpr'] and r.get('plate_status')=='invisible')
@@ -3168,6 +3459,7 @@ class Verifier:
             for s in rows:
                 if not s or s.get("review") or s.get('manual_edit'):continue
                 before=json.dumps(s,sort_keys=True)
+                if cam==CAM and 'hits19' in s:hit19(s,num,t,val)
                 self.combine(s)
                 if json.dumps(s,sort_keys=True)!=before:
                     self.project(s)
@@ -3216,11 +3508,12 @@ class Verifier:
             d=route(state['seq'])
             expected=SETTINGS.get("motion_in")
             s=dict(id=uid,ts=float(item['start_time']),end=t,dir=d,seq=state['seq'],
+                hits19=state.get('hits19',[]),linked19=bool(state.get('linked19')),
                 policy=dict(policy),policy_rev=self.p.policies.rev,camera=item.get('camera',CAM),ai_on=bool(OL) and item.get('camera',CAM)==CAM,lpr=f,ai=a,plates=scores,score=0,
                 ocr=result.get('reads',[]),frames=result.get("detail_count",0),motion=move,
                 fallback=result.get("source")=="unavailable",vehicle=stable_vehicle(result.get('vehicle',{})),
                 unreadable=result.get("plate_status") in ("Ingen skylt synlig","invisible") and bool(f),
-                motion_conflict=bool(not state.get("proof85") and expected and d in SIDES and move in ('left_to_right','right_to_left')
+                motion_conflict=bool((state.get("proof85") or {}).get("conflict19") or not state.get("proof85") and expected and d in SIDES and move in ('left_to_right','right_to_left')
                                      and ((d=='in')!=(expected==move))),
                 latency=round(max(0,time.time()-t),1),review=None)
             if (state.get('proof85') or {}).get('grade'):
@@ -3329,7 +3622,7 @@ class Verifier:
             dates=[r[0] for r in self.db.execute("SELECT ts FROM verified ORDER BY ts DESC")]
             queued=self.db.execute("SELECT count(*) FROM local_outbox").fetchone()[0]
         waiting=lambda s:s['status'] in ('conflict','wait','seen')
-        eligible=[s for s in rows if s['status']!='reject' and s['dir'] in SIDES and (s['status']=='manual' or s.get('portal10',{}).get('grade')!='late')]
+        eligible=[s for s in rows if s['status']!='reject' and effective19(s) in SIDES and (s['status']=='manual' or s.get('portal10',{}).get('grade')!='late')]
         refs=[s for s in rows if s['status']=='manual']
         predicted=[s for s in refs if s['first']['prediction']]
         dirs=[s for s in refs if s['review']['direction'] in SIDES]
@@ -3343,13 +3636,13 @@ class Verifier:
             sampled=len(predicted),direction_n=len(dirs),direction_ok=sum(s['dir']==s['review']['direction'] for s in dirs),
             conflict=sum(s['first']['status']=='conflict' for s in rows),
             latency=round(sum(s['latency'] for s in rows)/len(rows),1) if rows else None,
-            inbound=sum(s['dir']=='in' for s in eligible),outbound=sum(s['dir']=='out' for s in eligible))
+            inbound=sum(effective19(s)=='in' for s in eligible),outbound=sum(effective19(s)=='out' for s in eligible))
         subset=[s for s in rows if mode=='all' or mode=='queue' and waiting(s) or
                 mode=='sample' and s['status']=='auto' or mode=='reviewed' and s['review']]
         offset=max(0,min(int(req.get('offset',0)),max(0,(len(subset)-1)//6*6)))
         for s in subset[offset:offset+6]:
             s['time']=datetime.fromtimestamp(s['ts'],SITE_TZ).strftime('%H:%M:%S')
-        return dict(version='0.18.0',day=day,stats=stats,backlog=backlog,pending=queued,
+        return dict(version='0.19.0',day=day,stats=stats,backlog=backlog,pending=queued,
                     available=sorted({datetime.fromtimestamp(t,SITE_TZ).date().isoformat() for t in dates},reverse=True),
                     witnesses=len(WITNESSES),minimum=self.p.policies.current['minimum']/100,policy_rev=self.p.policies.rev,offset=offset,count=len(subset),rows=subset[offset:offset+6])
 
