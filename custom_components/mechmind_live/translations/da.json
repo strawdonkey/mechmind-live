@@ -1,0 +1,58 @@
+{
+  "config": {
+    "step": {
+      "single": {
+        "title": "MechMind Live · Tilføj passage",
+        "description": "Vælg et Frigate-kamera til to zoner. HA og andre integrationer kan gemme delte nummerplader.",
+        "data": {
+          "prefix": "MQTT-præfiks",
+          "camera": "Kameranavn i Frigate",
+          "outside": "Ydre zone",
+          "inside": "Indre zone",
+          "include_plate": "Medtag nummerplade i lokale HA-hændelser"
+        }
+      },
+      "user": {
+        "title": "MechMind Live",
+        "menu_options": {
+          "demo": "Simulator · 9 testkameraer",
+          "site": "Anlæg · flere kameraer via MQTT",
+          "single": "Ét kamera · to zoner"
+        }
+      },
+      "site": {
+        "title": "MQTT",
+        "description": "Åbn MechMind · Admin → Flow. MQTT starter, når kortet gemmes.",
+        "data": {
+          "name": "Anlægsnavn",
+          "prefix": "MQTT-præfiks",
+          "include_plate": "Medtag nummerplade i lokale HA-hændelser"
+        }
+      }
+    },
+    "error": {
+      "invalid_names": "Vælg forskellige zoner. Brug A–Z, tal, bindestreg eller understregning.",
+      "invalid_map": "Kontrollér kameraer, zoner, bekræftelser og tider."
+    },
+    "abort": {
+      "already_configured": "Allerede konfigureret."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Flowkort",
+        "description": "[Åbn kort](/mechmind-live). Import erstatter kortet og nulstiller placeringer.",
+        "data": {
+          "layout": "Kort"
+        }
+      }
+    },
+    "error": {
+      "invalid_map": "Kontrollér kameraer, zoner, bekræftelser og tider."
+    },
+    "abort": {
+      "single": "Tilføj kameraet igen for at ændre zoner."
+    }
+  }
+}

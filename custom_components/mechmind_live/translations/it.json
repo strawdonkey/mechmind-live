@@ -1,0 +1,58 @@
+{
+  "config": {
+    "step": {
+      "single": {
+        "title": "MechMind Live · Aggiungi transito",
+        "description": "Scegli una telecamera Frigate per due zone. HA e altre integrazioni possono salvare le targhe condivise.",
+        "data": {
+          "prefix": "Prefisso MQTT",
+          "camera": "Nome telecamera Frigate",
+          "outside": "Zona esterna",
+          "inside": "Zona interna",
+          "include_plate": "Includi la targa negli eventi HA locali"
+        }
+      },
+      "user": {
+        "title": "MechMind Live",
+        "menu_options": {
+          "demo": "Simulatore · 9 telecamere di prova",
+          "site": "Sede · più telecamere via MQTT",
+          "single": "Una telecamera · due zone"
+        }
+      },
+      "site": {
+        "title": "MQTT",
+        "description": "Apri MechMind · Admin → Flussi. MQTT si avvia salvando la mappa.",
+        "data": {
+          "name": "Nome sede",
+          "prefix": "Prefisso MQTT",
+          "include_plate": "Includi la targa negli eventi HA locali"
+        }
+      }
+    },
+    "error": {
+      "invalid_names": "Zone distinte. Usa A–Z, cifre, trattini o trattini bassi.",
+      "invalid_map": "Verifica telecamere, zone, conferme e tempi."
+    },
+    "abort": {
+      "already_configured": "Già configurato."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Mappa dei flussi",
+        "description": "[Apri mappa](/mechmind-live). L’importazione sostituisce la mappa e azzera le posizioni.",
+        "data": {
+          "layout": "Mappa"
+        }
+      }
+    },
+    "error": {
+      "invalid_map": "Verifica telecamere, zone, conferme e tempi."
+    },
+    "abort": {
+      "single": "Aggiungi di nuovo la telecamera per cambiare le zone."
+    }
+  }
+}

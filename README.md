@@ -2,14 +2,109 @@
 
 A local Home Assistant integration for workshops. It pairs a Frigate license plate reading with two zone observations from the same camera and track. One crossing produces one local Home Assistant event.
 
-**Experimental pilot · 0.3.0 · Apache 2.0**
+**Experimental pilot · 0.20.0 · Apache 2.0**
 The tracking logic has offline tests. The simulator and dashboard have been exercised in Home Assistant. Live verification with real camera traffic is pending. No MechMind account is required.
 
 [Kom igång på svenska](STARTA.md) · [Frigate MQTT](https://docs.frigate.video/integrations/mqtt/) · [License](LICENSE)
 
+## Four-zone gate checks in 0.20.0
+
+Upgrade HA and the AI Worker together. Keep the existing volumes and back up your installation first. No Frigate zone or database migration is needed. Use **gate** mode for the four-zone classifier.
+
+- **Ports & cameras** shows 1 and 2 outside, 3 and 4 inside. Set the horizontal threshold at the physical doorway. Adjust the opening edges, the tolerance band and the vertical divider on the still image. Reverse flips the indoor side. The yellow band casts no zone vote.
+- Crossing the opening from either outside zone to either inside zone indicates entry. The reverse indicates exit. Sideways motion alone on either side generates no passage. An interior-only diagonal beyond the band is ignored. Late tracks starting near the threshold can still produce a provisional observation.
+- With app sync enabled, a unique Swedish Frigate reading above the configured minimum can be relayed even when local verification is pending. A clear crossing uses `entered` or `exited`. Uncertain direction uses the existing observation event `detected` (seen). This requires two tracking points in 3 or 4 on one continuous track, separated by at least 150 ms and 3 percentage points on either axis. Outdoor motion, isolated points and purely lateral moves cannot generate an observation. A matching second camera can confirm a direction. An observation does not assign a location. Updates reuse the event ID and time.
+- Manual-only mode, unresolved plate conflicts, rejected records, own vehicles and duplicate filters still apply. In adaptive mode a single dissenting OCR result against one strong Frigate plate meeting the two-read score threshold is flagged separately. It supplies no confirmation. Multiple dissenting readings remain a conflict.
+- **Replay** displays the track, original and manual decisions, direction evidence, plate evidence, and proposed event before delivery checks. A green dot starts a track and a red dot ends it. The primary port can test unsaved geometry against up to six records for a selected day. Actual deliveries also depend on consent, connectivity, time, prior receipts and duplicate suppression. Replay sends nothing to the app and makes no permanent changes.
+
+## Passage checks in 0.19.0
+
+Upgrade both the HA integration and AI Worker. Restart HA and reload the dashboard. Back up your worker volume and HA configuration before upgrading. Keep site-specific settings and footage private.
+
+- **Rules** enables adaptive checks by default. A valid plate meeting the site minimum can also be supported by two distinct Frigate LPR updates at 98% or higher, at least 200 ms apart, or a score of at least 95% plus one matching AI reading from a tracked vehicle or plate crop. These are configurable decision thresholds, not measured accuracy. Cached attributes on repeated car updates do not count as new LPR events. The ordinary AI read count and secondary camera checks still apply. Disable adaptive checks for the previous evidence requirements.
+- **Ports** can load the last camera image on request. Choose a boundary and click the image to adjust it, then save. A is the exterior, B the doorway, and C/D the two halves of the interior. A crossing must also meet the configured width, margin, time and travel rules. A return across the line or contradictory tracks require review. Lateral motion inside alone is not a second entry. Late detections need independent support or review.
+- **Replay** checks the latest six records on the chosen local day. The worker uses Frigate track data and available video from the primary camera. If media or tracking is unavailable, the panel distinguishes saved evidence from fresh analysis. A reconstructed trajectory is less precise than live bounding boxes. Historical records do not gain additional independent LPR hits. Results are temporary, shared by local admins, and expire from the preview after ten minutes. Testing does not change placement, deliver to the app or replace manual decisions.
+- The review list shows corrected direction and labels the original prediction separately. New records show plate and direction evidence separately from suggested vehicle details and description. A clear plate alone cannot establish direction.
+
+## Privacy & retention in 0.18.0
+
+Upgrade the worker and HA integration together. Back up HA and worker storage before upgrading. Keep the existing volumes. Check the HA configuration, restart HA and reload the dashboard. Open **MechMind Admin → Privacy & retention**. The tab title is translated into all supported languages. The detailed controls use Swedish or English.
+
+- **Migration.** Existing Presence configurations with phones retain their previous permissions, 72 hours and 500 transitions. Recording still requires an individually enabled tracker. New installations start with live presence, area, logging, matching and audit disabled. Unknown phones are never enrolled automatically. A device in the directory does not enable logging.
+- **Home Assistant.** Set workdays, local time range (including overnight shifts), display and area, logging, matching, per-device logging switches, correlation window, retention and event cap. Optional admin audit covers the register, presence and privacy commands, grouped for one minute and capped at 1,000 entries. It excludes general camera views, other dashboards and direct broker access. HA admins can restrict these history exports and targeted erasure controls to the HA owner. Protect local MQTT requests and replies through broker permissions. Switching off a feature does not erase prior records. Changes that shorten HA history may trim immediately.
+- **Worker.** Extra pruning starts disabled. Run the preview and review counts before confirming. If enabled, cleanup checks every ten minutes. Zero hours applies after a five-minute processing grace period. Counts for media-only cleanup indicate eligible events, not files. Durations use passage start, subject to normal installation and storage limits. The four exclusive groups are unreadable plates, registered suppliers and couriers, other own vehicles and all remaining readable plates. The last group does not imply a customer relationship. Review filtered events separately. App permissions restrict the existing worker relay, never create a new connection and never lift own-vehicle exclusions. Disabling delivery is not a recall of data already transmitted or in flight.
+- **Local requests.** Export the selected tracker's movements or the selected plate's local event summaries as JSON. Erasure requires confirmation and leaves the directory, active location, other devices, independent systems and backups separate. Select a passage by plate for a time-limited exception to extra deletion. Exceptions cannot override normal storage limits. Preserve important evidence separately. The worker does not infer a ticket's lifecycle.
+- **Documentation.** Record purposes, basis, balancing, risks, notices, review rules, contacts and external retention targets locally. Export a working document for review. Configure actual video retention in Frigate, network history in UniFi and HA entity history in Recorder. Neither a policy document nor the settings alone establish legal compliance.
+
+## People and companies in 0.17.0
+
+Upgrade both the Home Assistant integration and its local worker, keeping the existing database volume and HA storage. Back up both before upgrading. No Frigate or cloud account changes are required.
+
+1. In **Vehicle register & own vehicles**, save the workshop name. It becomes a selectable company. The workshop name is edited here.
+2. In **People & companies**, create supplier and courier companies. Add people only if needed. Each record has one role. An employee or friend can be linked to one company. Use the role filter to list suppliers. Separate IDs distinguish identical names.
+3. In **Own vehicles**, select an owner (a person or company) and optionally one regular driver. Leave the driver blank for a shared vehicle. Use a separate category for loan vehicles. All vehicles in this list, including any supplier vehicles added here, are excluded from future app transfer. Adding only a company or a person creates no vehicle exclusion. Old free text is retained until explicitly replaced. A saved driver is a default contact, never evidence of who drove.
+4. Under a person's **Devices**, add a label and optionally select an enabled UniFi tracker. Multiple devices are supported (up to 32 per person). Each selected tracker may be linked once. This does not enable tracking or alter existing Presence settings. Removing a directory link does not disable a separate Presence rule. Remove links before deleting entries.
+5. The local worker holds the directory and fleet references. Admin requests and replies use the local MQTT broker without retention. Restrict broker access and protect backups. The device directory is separate in private HA storage. Device identifiers and movement histories are not part of the company directory or MechMind App export. Review local privacy requirements and deletion routines before enabling any monitoring.
+
+The pilot supports up to 500 excluded vehicles. The directory uses paged replies. List previews show the first ten linked plates. Use the vehicle view to search the complete fleet.
+
+## Local movement history and fleet categories in 0.16.0
+
+Upgrade the integration and its worker together. The public installation uses the workshop profile and its generated Compose configuration. Keep existing storage mounts. The vehicle matcher needs worker 0.16.0. No update to Frigate is required.
+
+- **Vehicle register & own vehicles** shows two independent registers on one page. Under own vehicles, save your company name to label the company fleet category. Loan vehicles have a separate category. Existing employee records keep their previous internal key. Marking a vehicle as own still excludes it from export regardless of category.
+- **Settings & connections** contains language, AI settings and connections. The simulator is below the flow editor.
+- **Presence & devices** has a per-phone recording checkbox, off until explicitly selected. Review any employee monitoring requirements before enabling it. Enable only the intended tracker. The first state, unavailable states and unchanged APs do not create a transition. A Wi-Fi association is not a GPS position.
+- A private Home Assistant store holds at most 500 connection changes, disconnections and access point changes for about 72 hours (cleanup every ten minutes and before display). Standard HA history, backups and UniFi retention are separate. Logging continues while the admin page is closed. Aliases, plate links and AP names use current settings. Removing a phone from logging hides its rows while normal expiration continues.
+- The admin page checks for updates every 30 seconds when visible. It compares each transition with the latest verified vehicle records within the saved time window before and after the network timestamp, including eligible manual corrections. It shows multiple candidates and the signed time difference. A plus sign means the car event followed the phone event. Duplicates, tests and unverified movements are excluded. The comparison runs when viewing the log and does not transmit phone identifiers to the worker or app. A match is neither proof of who drove nor an automatic test-drive record.
+
+## Presence and devices
+
+This optional admin tab reads the current state of selected UniFi trackers. UniFi credentials stay in Home Assistant.
+
+1. Add [UniFi Network](https://www.home-assistant.io/integrations/unifi/) to Home Assistant with a dedicated local read-only account. Use a trusted certificate. Review which clients HA discovers, enables and retains.
+2. Enable the intended phone's device tracker. Verify its network-specific address. A rotating address can break the association.
+3. In **MechMind Admin → Presence & devices**, add a tracker and an alias. An own plate is optional. This reference does not change the vehicle register or its export rules.
+4. Save, then use **Map to area** when the phone is connected. Confirm the AP in UniFi before naming its area. Multiple APs may share an area. An unmapped AP, unavailable tracker or missing AP attribute must not be interpreted as a known location.
+5. The simulator uses synthetic sequences and the saved time window (default five minutes). Try a drive with and without a matching technician, or exceed the window.
+
+The alias, tracker ID, optional plate, AP mapping and time window stay in a private local HA store. Standard HA history, backups and UniFi retention apply separately. No presence data goes to the AI worker or MechMind App. Wi-Fi can lag, roam or remain connected in a nearby room. This version does not identify a driver, automatically infer live test drives, update tickets or start a time clock.
+
+## Doors and cameras in 0.10.0
+
+Configure one primary track source per door and up to 20 cameras total in gate mode. A late track that starts just beyond the line stays local for review. A matching moving vehicle on the correct side of the same doorway can confirm it. The optional [contact blueprint](examples/door_contact.yaml) supplies context only. Each saved door includes eight isolated simulations. Only the first door uses Ollama and optional CRM delivery. Additional doors use Frigate locally. See [setup and limits](VERKSTAD.md).
+
+## Workshop setup
+
+Open **MechMind · Admin → Connections** to configure Frigate API and browser URLs, an optional Docker network, local Ollama, MQTT host, port, TLS and prefix, plus local storage or a mounted NAS share. Generate Compose and deploy the worker separately. The HA broker connection and Docker credentials remain separate. The [workshop guide](VERKSTAD.md) covers prerequisites and the optional relay.
+
+A worker can review discarded tracks, filter workshop vehicles, distinguish missing media and store one thumbnail per passage when available. The optional NAS mirror groups JSON and thumbnails by plate and follows log retention. The operational database stays local. No installation profile, credentials, footage or customer lists are required in Git.
+
+## Languages
+
+**Admin → Settings** follows the Home Assistant language by default. Choose a language per HA user and browser, then reload other open tabs. English is the fallback. The supported locales are en, sv, de, fr, it, nl, fi, nb (Norwegian Bokmål) and da. Native integration strings live in `translations/`. The custom panels load local JSON from `frontend/translations/`. Run `python3 -m unittest discover -s tests` with Node installed to check both catalogs and legacy records.
+
+AI description language is a separate site policy for future analyses. Language selection leaves historical text, site names and plate rules intact. Use the same persistent worker volume when upgrading. The worker reads legacy Swedish records. Check custom consumers before enabling the updated worker. New result and test messages use schema version 4 and `vehicle.make`, `model`, `color`, `kind`, `description` and `description_language`.
+
+## Admin tabs
+
+Open **MechMind · Admin** for Flöden (map and drafts), Simulator (existing demo sessions only) and Regler (local verification policy). Switching tabs preserves drafts. The simulator still uses its own synthetic scenario formats. Use the preview under Regler for international plate validation.
+
+## Admin rules
+
+**MechMind · Admin → Regler** lets an HA administrator preview and save plate formats, minimum scores, AI consensus, duplicate windows, reminders and manual review policy for the optional local worker. Update both components to 0.10.0. Restrict publish access to the rules topic to Home Assistant at the broker before use. See [policy setup](VERKSTAD.md#regler-för-passager).
+
+## Local verification pilot
+
+The optional worker now persists finished tracks before analysis, checks direction and plate evidence, accepts corroboration from selected LPR cameras, and serves a local review queue. Compare the first machine reading with manual references by day. An optional HA blueprint can forward selected metadata and corrections to an independently configured endpoint. App sync defaults to off. No actuator commands. See [daily checks](VERKSTAD.md#verifiering).
+
+## Optional workshop panel
+
+[Installationsguide för företagsmallen](VERKSTAD.md). **MechMind · Verkstad** is an admin-only setup and vehicle panel for one workshop per broker. The integration ships with no site profile. Generate a local Compose file, supply MQTT credentials on the Docker host and deploy the worker separately. It supports plate and location corrections, reminders without dropping active visits, media review and optional local Ollama analysis. Keep the generated stack and backups private. The existing flow editor and simulator remain independent. Storage and MQTT details below for the original integration modes do not describe the optional worker.
+
 ## Visual site editor
 
-Open **MechMind · Flöden** in the Home Assistant sidebar as an administrator. Choose a simulator or MQTT site. Drag locations on the schematic, assign Frigate zones and draw directed routes with travel times. The editor runs locally in Swedish. **Provkör** checks the draft against the editable test sequence without publishing any events. Saving reloads that site and resets its positions. A new MQTT site only starts listening after its first map save. Existing sites keep their current settings.
+Open **MechMind · Admin → Flöden** in the Home Assistant sidebar as an administrator. Choose a simulator or MQTT site. Drag locations on the schematic, assign Frigate zones and draw directed routes with travel times. The editor runs locally. **Provkör** checks the draft against the editable test sequence without publishing any events. Saving reloads that site and resets its positions. A new MQTT site only starts listening after its first map save. Existing sites keep their current settings.
 
 ## Vehicle dashboard
 
@@ -58,7 +153,7 @@ The integration listens to `<prefix>/events` and `<prefix>/tracked_object_update
 ## Limits and privacy
 
 - The tracker keeps up to 512 tracks per camera in memory. Tracks expire after five minutes, with cleanup on new observations and once per minute. A restarted tracker, a new track ID or an evicted track may cause a duplicate. A U-turn under the same ID only counts its first confirmed crossing.
-- No built-in video archive, visit database, AI analysis, Pro sync or gate actuation. Keep access decisions independent of camera observations.
+- The standalone tracker does not include the optional worker or app relay. Keep access decisions independent of camera observations.
 - Raw Frigate MQTT messages can contain plates. Home Assistant, the broker and automation traces have their own storage settings. Leave the optional plate field off unless needed. The sensor never displays it.
 - Use only synthetic data in issues and pull requests. Keep camera credentials, configuration backups and real recordings outside this repository.
 

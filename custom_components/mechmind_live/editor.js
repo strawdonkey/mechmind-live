@@ -1,24 +1,26 @@
+(() => {
+const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,number:String};const T=M.t;
 // MechMind Live · local HA panel. No dependencies or network calls outside hass.callWS.
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const entries = Object.entries, keys = Object.keys, own = Object.hasOwn;
 const copy = v => JSON.parse(JSON.stringify(v));
-const titles = new Map(Object.entries({ute:"Utomhus",inne:"Inomhus",grind:"Grind",gard:"Gård",
-  port1_ute:"Port 1 · ute",port1_inne:"Port 1 · inne",port2_ute:"Port 2 · ute",
-  port2_inne:"Port 2 · inne",hall:"Verkstadshall",lyft1:"Lyft 1"}));
+const titles = new Map(Object.entries({ute:T("outside"),inne:T("inside"),grind:T("gate"),gard:T("yard"),
+  port1_ute:T("door")+" 1"+" · "+T("outside"),port1_inne:T("door")+" 1"+" · "+T("inside"),port2_ute:T("door")+" 2"+" · "+T("outside"),
+  port2_inne:T("door")+" 2"+" · "+T("inside"),hall:T("hall"),lyft1:T("lift")+" 1"}));
 const title = (obj,k) => own(obj,k) ? (obj[k].name || titles.get(k) || k) : k;
 const palette = ["#1986c9","#0d9882","#9761cd","#cf7c19","#cc547c"];
-const modes = {map:"Karta",areas:"Områden",locations:"Platser",cameras:"Kameror",routes:"Flöden",simulation:"Testsekvens"};
-const singular = {areas:"område",locations:"plats",cameras:"kamera",routes:"flöde",simulation:"teststeg"};
-const statuses = new Map(entries({observed:"Första observation",confirmed:"Flytt",support:"Stöd",conflict:"Konflikt",
-  expired:"Tiden gick ut",pending:"Inväntar kamera",ignored:"Ignorerad"}));
+const modes = {map:T("map"),areas:T("areas"),locations:T("locations"),cameras:T("cameras"),routes:T("flows"),simulation:T("sequence")};
+const singular = {areas:T("area"),locations:T("place"),cameras:T("camera"),routes:T("flow"),simulation:T("step")};
+const statuses = new Map(entries({observed:T("first"),confirmed:T("moved"),support:T("support"),conflict:T("conflict"),
+  expired:T("expired"),pending:T("pending"),ignored:T("ignored")}));
 const errors = new Map(entries({
-  stale:"Kartan ändrades i en annan session. Läs om innan du fortsätter.",
-  missing:"Anläggningen är borttagen eller inaktiverad.",size:"Kartan kräver 1–256 platser och 1–256 kameror.",
-  routes:"Lägg till minst ett flöde. Högst 4 096 är tillåtna.",confirm:"Kontrollera antalet bekräftande kameror.",
-  simulation:"Högst 100 teststeg är tillåtna.",step:"Kontrollera kamera, zon och skylt i testsekvensen.",
-  tags:"Taggar ska bestå av bokstäver A–Z, siffror, bindestreck eller understreck.",
-  "duplicate edge":"Flödet finns redan.",area:"Välj område för varje plats.",seconds:"Kontrollera flödets tidsgränser.",
-  zones:"Varje kamera behöver 1–64 zoner.",areas:"Högst 256 områden är tillåtna."
+  stale:T("stale"),
+  missing:T("badMap"),size:"1–256 × 1–256",
+  routes:"1–4096",confirm:T("badMap"),
+  simulation:"≤ 100",step:T("badMap"),
+  tags:T("badNames"),
+  "duplicate edge":T("inUse"),area:T("badMap"),seconds:T("badMap"),
+  zones:"1–64",areas:"≤ 256"
 }));
 const button = (cmd,label,id="",cls="",disabled=false) =>
   `<button type="button" class="${cls}" data-cmd="${cmd}" data-id="${esc(id)}" ${disabled?"disabled":""}>${esc(label)}</button>`;
@@ -27,7 +29,7 @@ const field = (label,key,value="",attrs="required") =>
 const options = (obj,sel) => entries(obj).map(([k])=>
   `<option value="${esc(k)}" ${k===sel?"selected":""}>${esc(title(obj,k))}</option>`).join("");
 const select = (label,key,obj,sel) => `<label>${label}<select name="${key}" required>${options(obj,sel)}</select></label>`;
-const exact = 'required pattern="[a-zA-Z0-9_\\-]{1,64}" maxlength="64" title="A–Z, a–z, 0–9, _ eller -"';
+const exact = 'required pattern="[a-zA-Z0-9_\\-]{1,64}" maxlength="64" title="A–Z, a–z, 0–9, _ / -"';
 const seconds = 'required type="number" step="any" min="0" max="86400"';
 const baseCoords = new Map(entries({grind:[0,1],gard:[1,1],port1_ute:[1,0],port2_ute:[1,2],
   port1_inne:[2,0],port2_inne:[2,2],hall:[2,1],lyft1:[3,1]}));
@@ -93,11 +95,11 @@ class MechMindEditor extends HTMLElement {
     try{
       this.sites=await this.ha.callWS({type:"mechmind_live/maps"});
       if(!this.sites.length){
-        this.root.innerHTML='<style>'+styles+'</style><main><h1>MechMind Live</h1><p>Lägg till en flödessimulator eller en anläggning i <a href="/config/integrations/integration/mechmind_live">Inställningar</a>. Öppna sedan panelen igen.</p>'+button("reload","Läs om")+'</main>';
+        this.root.innerHTML='<style>'+styles+'</style><main><h1>MechMind Live</h1><p>Lägg till en flödessimulator eller en anläggning i <a href="/config/integrations/integration/mechmind_live">Inställningar</a>. Öppna sedan panelen igen.</p>'+button("reload",T("reload"))+'</main>';
         return;
       }
       this.open(this.sites.find(s=>s.id===this.site?.id)||this.sites[0]);
-    }catch(e){this.root.innerHTML="<p>Kunde inte läsa kartan. "+esc(e.message)+"</p>"+button("reload","Försök igen");}
+    }catch(e){this.root.innerHTML="<p>Kunde inte läsa kartan. "+esc(e.message)+"</p>"+button("reload",T("retry"));}
     finally{this.busy=false;}
   }
   open(site){
@@ -116,22 +118,22 @@ class MechMindEditor extends HTMLElement {
     const d=this.d, site=this.site, scroll=this.root.querySelector(".scroll");
     const sx=scroll?.scrollLeft||0, sy=scroll?.scrollTop||0;
     const menu=entries(modes).map(([key,label])=>button("tab",label+(key==="map"?"":"  "+keys(d[key]).length),key,key===this.tab?"active":"")).join("");
-    const name=site.mode==="demo"?"SIMULATOR":site.waiting?"EJ AKTIV":"MQTT · "+site.prefix;
+    const name=site.mode==="demo"?T("sim"):site.waiting?T("inactive"):"MQTT · "+site.prefix;
     const problem=validate(d);
     this.root.innerHTML=`<style>${styles}</style><main>
-      <header>${button("menu","☰","","flat")}<div class="grow"><small>MECHMIND LIVE</small><h1>Anläggning & flöden</h1></div>
-      <select aria-label="Anläggning" id="site">${this.sites.map(s=>`<option value="${esc(s.id)}" ${s===site?"selected":""}>${esc(s.name)}</option>`).join("")}</select>
+      <header>${button("menu","☰","","flat")}<div class="grow"><small>MECHMIND LIVE</small><h1>${M.html("layout")}</h1></div>
+      <select aria-label="${M.html("site")}" id="site">${this.sites.map(s=>`<option value="${esc(s.id)}" ${s===site?"selected":""}>${esc(s.name)}</option>`).join("")}</select>
       <span class="tag">${esc(name)}</span></header>
-      <div class="row"><span class="tag ${this.dirty?"dirty":""}">${this.dirty?"Osparade ändringar":site.waiting?"Startmall":"Sparad karta"}</span>
-      ${button("reload",this.dirty?"Ångra allt":"Läs om","","flat")}<div class="grow"></div>
-      ${button("check","▷  Provkör")}${button("save",site.waiting?"Spara och aktivera":"Spara karta","","primary",!this.dirty&&!site.waiting)}</div>
+      <div class="row"><span class="tag ${this.dirty?"dirty":""}">${this.dirty?T("draft"):site.waiting?T("sampleMap"):T("savedMap")}</span>
+      ${button("reload",this.dirty?T("resetDraft"):T("reload"),"","flat")}<div class="grow"></div>
+      ${button("check","▷  "+T("check"))}${button("save",site.waiting?T("activate"):T("saveMap"),"","primary",!this.dirty&&!site.waiting)}</div>
       <nav>${menu}</nav>
-      ${site.waiting?'<div class="note">Startmall för ny anläggning. Anpassa kameror och zoner innan du aktiverar MQTT.</div>':""}
+      ${site.waiting?'<div class="note">'+M.html("connectCamera")+'</div>':""}
       <div role="status">${this.notice?`<div class="note">${esc(this.notice)}</div>`:""}${problem?`<div class="note err">${esc(problem)}</div>`:""}</div>
       ${this.tab==="map"?this.board():this.list()}
       <dialog></dialog></main>`;
     this.root.querySelector("#site").onchange=e=>{
-      if(!this.dirty||confirm("Kasta osparade ändringar och byta anläggning?")) this.open(this.sites.find(s=>s.id===e.target.value));
+      if(!this.dirty||confirm(T("clearDraft"))) this.open(this.sites.find(s=>s.id===e.target.value));
       else e.target.value=site.id;
     };
     this.root.querySelector(".scroll")?.scrollTo(sx,sy);
@@ -154,41 +156,41 @@ class MechMindEditor extends HTMLElement {
     const w=Math.max(828,...Object.values(L).map(v=>v.x+196)), h=Math.max(420,...Object.values(L).map(v=>v.y+130));
     const nodes=entries(L).map(([id,v])=>`
       <button class="node ${id===k?"active":""}" data-cmd="pick" data-id="${esc(id)}" style="--color:${color(v.area)};left:${v.x}px;top:${v.y}px">
-      <small>${esc(title(A,v.area))}</small><b>${esc(title(L,id))}</b><small>${this.cameras(id).length} kameror · krav ${v.confirm||1}</small></button>`).join("");
+      <small>${esc(title(A,v.area))}</small><b>${esc(title(L,id))}</b><small>${this.cameras(id).length} ${M.html("cameras")} · ${M.html("needs")} ${v.confirm||1}</small></button>`).join("");
     const directed=R.map(([a,b,min,max],i)=>a===k||b===k?
-      `<div class="line"><div class="grow">${a===k?"→ Till ":"← Från "}${esc(title(L,a===k?b:a))}<small>${min}–${max} s</small></div>${button("routes","Ändra",i,"compact")}</div>`:"").join("");
+      `<div class="line"><div class="grow">${a===k?"→ "+T("to")+" ":"← "+T("from")+" "}${esc(title(L,a===k?b:a))}<small>${min}–${max} s</small></div>${button("routes",T("edit"),i,"compact")}</div>`:"").join("");
     return `<div class="grid"><section class="stack box">
-      <div class="row"><h2 class="grow">Flödeskarta</h2>${button("areas","+ Område")}${button("locations","+ Plats")}${button("cameras","+ Kamera")}${button("connect",this.connect?"Avbryt koppling":"+ Flöde","","primary",!l)}</div>
-      <p>${this.connect?"Välj målplats för flödet från "+esc(title(L,k))+".":"Dra platser för att flytta dem. Markera en plats och välj + Flöde för att koppla den till en annan."}</p>
+      <div class="row"><h2 class="grow">${M.html("flowMap")}</h2>${button("areas","+ "+T("area"))}${button("locations","+ "+T("place"))}${button("cameras","+ "+T("camera"))}${button("connect",this.connect?T("connect"):"+ "+T("flow"),"","primary",!l)}</div>
+      <p>${this.connect?T("to")+" "+esc(title(L,k))+".":T("flowHelp")}</p>
       <div class="scroll"><div class="board" style="width:${w}px;height:${h}px"><svg width="100%" height="100%">
       <defs>${["grey","blue"].map((id,i)=>`<marker id="${id}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 Z" fill="${i?"#2188d3":"#8695a7"}"/></marker>`).join("")}</defs>
       <g>${this.edges()}</g></svg>${nodes}</div></div>
-      <div class="legend">${keys(A).map(a=>`<span><i class="dot" style="background:${color(a)}"></i>${esc(title(A,a))}</span>`).join("")}<span class="grow"></span><small>→ Enkelriktat　 ↔ Båda håll</small></div>
-      </section><aside class="box stack">${l?`<div class="row space"><div class="grow"><small>VALD PLATS</small><h2>${esc(title(L,k))}</h2><small>${esc(k)}</small></div>${button("locations","Ändra",k)}</div>
-      <p>${l.confirm||1} av ${cams.length} kameror krävs för att bekräfta platsen.</p><hr>
-      <div><h3>Kameror här</h3>${cams.map(([id,c])=>`<div class="line"><div class="grow">${esc(title(C,id))}<small>${esc(id)} · ${esc(entries(c.zones).filter(([,v])=>v===k).map(([z])=>z).join(", "))}</small></div>${button("cameras","Ändra",id,"compact")}</div>`).join("")||"<p>Koppla en kamera till platsen.</p>"}</div>
-      <hr><div><h3>Tillåtna flöden</h3>${directed||"<p>Inga flöden ännu.</p>"}</div>`:"Lägg till ett område och en plats."}</aside></div>
-      <div class="line">${button("blank","Börja med tom karta","","flat")}<small>Ändringarna stannar i utkastet tills du sparar.</small></div>`;
+      <div class="legend">${keys(A).map(a=>`<span><i class="dot" style="background:${color(a)}"></i>${esc(title(A,a))}</span>`).join("")}<span class="grow"></span><small>→ ${M.html("oneWay")}　 ↔ ${M.html("both")}</small></div>
+      </section><aside class="box stack">${l?`<div class="row space"><div class="grow"><small>${M.html("selected")}</small><h2>${esc(title(L,k))}</h2><small>${esc(k)}</small></div>${button("locations",T("edit"),k)}</div>
+      <p>${l.confirm||1} / ${cams.length} ${M.html("cameras")} · ${M.html("mapHint")}</p><hr>
+      <div><h3>${M.html("atPlace")}</h3>${cams.map(([id,c])=>`<div class="line"><div class="grow">${esc(title(C,id))}<small>${esc(id)} · ${esc(entries(c.zones).filter(([,v])=>v===k).map(([z])=>z).join(", "))}</small></div>${button("cameras",T("edit"),id,"compact")}</div>`).join("")||"<p>Koppla en kamera till platsen.</p>"}</div>
+      <hr><div><h3>${M.html("allowed")}</h3>${directed||"<p>"+M.html("noFlows")+"</p>"}</div>`:T("startArea")}</aside></div>
+      <div class="line">${button("blank",T("emptyMap"),"","flat")}<small>${M.html("draftHint")}</small></div>`;
   }
   list(){
     const d=this.d,t=this.tab,L=d.locations,C=d.cameras;
     const rows=entries(d[t]).map(([k,v])=>{
       let label,info;
-      if(t==="areas"){label=title(d.areas,k); info=k+" · "+Object.values(L).filter(l=>l.area===k).length+" platser";}
-      if(t==="locations"){label=title(L,k);info=title(d.areas,v.area)+" · "+k+" · "+this.cameras(k).length+" kameror · krav "+(v.confirm||1);}
+      if(t==="areas"){label=title(d.areas,k); info=k+" · "+Object.values(L).filter(l=>l.area===k).length+" "+T("locations");}
+      if(t==="locations"){label=title(L,k);info=title(d.areas,v.area)+" · "+k+" · "+this.cameras(k).length+" "+T("cameras")+" · "+T("needs")+" "+(v.confirm||1);}
       if(t==="cameras"){label=title(C,k)+" · "+k;info=entries(v.zones).map(([z,l])=>z+" → "+title(L,l)).join(" / ")+" · "+(v.tags||[]).join(", ");}
-      if(t==="routes"){label=title(L,v[0])+" → "+title(L,v[1]);info=v[2]+"–"+v[3]+" sekunder";}
+      if(t==="routes"){label=title(L,v[0])+" → "+title(L,v[1]);info=v[2]+"–"+v[3]+" "+T("seconds");}
       if(t==="simulation"){
-        label=v[0]+" s · "+(v[3]||"Oläslig skylt");
+        label=v[0]+" s · "+(v[3]||T("unreadable"));
         const result=this.report?.steps[k];
-        info=v[1]+" / "+v[2]+" → "+title(L,C[v[1]].zones[v[2]])+(result?" · "+(statuses.get(result.status)||result.status)+" · "+result.reason:"");
+        info=v[1]+" / "+v[2]+" → "+title(L,C[v[1]].zones[v[2]])+(result?" · "+(statuses.get(result.status)||result.status)+" · "+M.label(result.reason):"");
       }
-      return `<div class="line"><div class="grow"><b>${esc(label)}</b><small>${esc(info)}</small></div>${button(t,"Ändra",k)}${button("remove","Ta bort",k,"danger flat")}</div>`;
+      return `<div class="line"><div class="grow"><b>${esc(label)}</b><small>${esc(info)}</small></div>${button(t,T("edit"),k)}${button("remove",T("remove"),k,"danger flat")}</div>`;
     }).join("");
-    const help={areas:"Gruppera platser, till exempel utomhus eller i verkstaden.",locations:"Varje fysisk plats kan bevakas av flera kameror.",cameras:"Koppla befintliga kameror och zoner med deras exakta namn i Frigate.",routes:"Varje rad tillåter en riktning. En otillåten förflyttning behåller bilens senaste godkända plats.",simulation:"Körs i listordning med fiktiva skyltar. Provkörningen skickar inga händelser till HA."};
-    return `<section class="box"><div class="row space"><h2>${modes[t]}</h2>${button(t,"+ Lägg till "+singular[t],"","primary")}</div><p>${help[t]}</p>
+    const help={areas:T("groupAreas"),locations:T("helpPlaces"),cameras:T("connectCamera"),routes:T("helpRoutes"),simulation:T("helpTest")};
+    return `<section class="box"><div class="row space"><h2>${modes[t]}</h2>${button(t,"+ "+T("add")+" "+singular[t],"","primary")}</div><p>${help[t]}</p>
     ${this.report&&t==="simulation"?'<div class="note">'+esc(entries(this.report.positions).map(([p,k])=>p+" · "+title(L,k)).join("　"))+'</div>':""}
-    ${rows||'<div class="line">Inga poster ännu.</div>'}</section>`;
+    ${rows||'<div class="line">'+M.html("empty")+'</div>'}</section>`;
   }
   drag(e){
     const node=e.target.closest(".node");
@@ -212,7 +214,7 @@ class MechMindEditor extends HTMLElement {
   }
   async submit(action){
     if(validate(this.d))return this.draw();
-    if(action==="save"&&!confirm("Spara kartan för "+this.site.name+"? Anläggningens positioner och räknare nollställs."+(this.site.waiting?" MQTT aktiveras.":"")))return;
+    if(action==="save"&&!confirm(this.site.name+" · "+T("newMap")+(this.site.waiting?" MQTT ✓":"")))return;
     this.busy=true;
     this.root.querySelector("main").inert=true;
     try{
@@ -220,20 +222,20 @@ class MechMindEditor extends HTMLElement {
       if(action==="save"){
         this.sites[this.sites.indexOf(this.site)]=data;
         this.open(data);
-        this.notice="Kartan har sparats. Anläggningen laddas om.";
+        this.notice=T("saved");
       }else{
         this.report=data;this.tab="simulation";
-        this.notice=data?`Provkörning · ${data.steps.length} steg · ${keys(data.positions).length} fordon · ${data.counts.confirmed} förflyttningar · ${data.counts.conflict} konflikter · ${data.counts.expired} utgångna`:"Kartan är giltig. Lägg till teststeg för att provköra.";
+        this.notice=data?`${M.html("check")} · ${data.steps.length} ${M.html("step")} · ${keys(data.positions).length} ${M.html("vehicles")} · ${data.counts.confirmed} ${M.html("moves")} · ${data.counts.conflict} ${M.html("conflicts")} · ${data.counts.expired} ${M.html("expired")}`:T("sequence");
       }
-    }catch(e){this.notice=errors.get(e.message)||"Kunde inte behandla kartan. "+e.message;}
+    }catch(e){this.notice=errors.get(e.message)||T("badMap")+e.message;}
     finally{this.busy=false;this.draw();}
   }
   act(cmd,k){
     if(cmd==="menu")return this.dispatchEvent(new CustomEvent("hass-toggle-menu",{bubbles:true,composed:true}));
-    if(cmd==="reload"){if(!this.dirty||confirm("Kasta alla osparade ändringar?"))this.load();return;}
+    if(cmd==="reload"){if(!this.dirty||confirm(T("clearDraft")))this.load();return;}
     if(cmd==="tab"){this.tab=k;this.connect=false;return this.draw();}
     if(cmd==="blank"){
-      if(confirm("Töm utkastet inklusive testsekvensen? Läs om för att återställa den sparade kartan.")){
+      if(confirm(T("clearMap"))){
         this.d={areas:{},locations:{},cameras:{},routes:[],simulation:[]};this.focusId=null;this.update();
       }
       return;
@@ -249,10 +251,10 @@ class MechMindEditor extends HTMLElement {
   }
   remove(k){
     const d=this.d,t=this.tab;
-    if(t==="areas"&&Object.values(d.locations).some(l=>l.area===k))return alert("Flytta områdets platser först.");
-    if(t==="locations"&&(this.cameras(k).length||d.routes.some(([a,b])=>a===k||b===k)))return alert("Ta först bort eller flytta platsens kamerakopplingar och flöden.");
-    if(t==="cameras"&&d.simulation.some(s=>s[1]===k))return alert("Kameran används i testsekvensen. Ändra teststegen först.");
-    if(!confirm("Ta bort detta "+singular[t]+" från utkastet?"))return;
+    if(t==="areas"&&Object.values(d.locations).some(l=>l.area===k))return alert(T("inUse"));
+    if(t==="locations"&&(this.cameras(k).length||d.routes.some(([a,b])=>a===k||b===k)))return alert(T("inUse"));
+    if(t==="cameras"&&d.simulation.some(s=>s[1]===k))return alert(T("inUse"));
+    if(!confirm(T("remove")+" "+singular[t]+"?"))return;
     if(Array.isArray(d[t]))d[t].splice(Number(k),1);
     else delete d[t][k];
     if(t==="locations"&&k===this.focusId)this.focusId=keys(d.locations)[0];
@@ -261,35 +263,35 @@ class MechMindEditor extends HTMLElement {
   form(t,k,to){
     const d=this.d,L=d.locations,C=d.cameras,editing=k!=="",v=editing?d[t][k]:null;
     const dialog=this.root.querySelector("dialog");
-    if(t==="locations"&&!keys(d.areas).length)return alert("Lägg till ett område först.");
-    if(t==="cameras"&&!keys(L).length)return alert("Lägg till en plats först.");
-    if(t==="routes"&&keys(L).length<2)return alert("Lägg till två platser först.");
-    if(t==="simulation"&&!keys(C).length)return alert("Lägg till en kamera först.");
-    const zone=(z,place)=>`<div class="row">${field("Zon", "zone",z,exact)}${select("Plats","place",L,place)}${button("delzone","×","","danger")}</div>`;
+    if(t==="locations"&&!keys(d.areas).length)return alert(T("startArea"));
+    if(t==="cameras"&&!keys(L).length)return alert(T("startPlace"));
+    if(t==="routes"&&keys(L).length<2)return alert(T("noLocations"));
+    if(t==="simulation"&&!keys(C).length)return alert(T("startCamera"));
+    const zone=(z,place)=>`<div class="row">${field(T("zone"), "zone",z,exact)}${select(T("place"),"place",L,place)}${button("delzone","×","","danger")}</div>`;
     const picked=v?.[1]||keys(C)[0];
     const zones=id=>Object.fromEntries(keys(C[id].zones).map(z=>[z,{name:z}]));
     let html="";
     if(!Array.isArray(d[t])){
-      html+=field(t==="cameras"?"Kamera-ID i Frigate":"ID", "key",k,exact+(editing&&t!=="cameras"?" readonly":""));
-      html+=field("Visningsnamn","name",v?title(d[t],k):"",'maxlength="80" placeholder="Valfritt"');
+      html+=field(t==="cameras"?T("cameraName"):T("id"), "key",k,exact+(editing&&t!=="cameras"?" readonly":""));
+      html+=field(T("name"),"name",v?title(d[t],k):"",'maxlength="80" placeholder="…"');
     }
-    if(t==="locations")html+=select("Område","area",d.areas,v?.area)+field("Antal olika kameror som måste bekräfta","confirm",v?.confirm||1,'required type="number" min="1" max="256"')+"<small>Flera zoner på samma kamera räknas som en kamera.</small>";
-    if(t==="cameras")html+=field("Taggar, separerade med komma","tags",v?.tags?.join(", "),'placeholder="inne, port, lpr"')+
-      '<p>Ange exakt zonnamn från Frigate. Koppla varje zon till en fysisk plats.</p><div id="zones" class="stack">'+
-      (v?entries(v.zones).map(([z,p])=>zone(z,p)).join(""):zone("passage",this.focusId))+"</div>"+button("addzone","+ Zon");
+    if(t==="locations")html+=select(T("area"),"area",d.areas,v?.area)+field(T("confirmations"),"confirm",v?.confirm||1,'required type="number" min="1" max="256"')+"<small>1 "+M.html("camera")+" = 1</small>";
+    if(t==="cameras")html+=field(T("tagsHelp"),"tags",v?.tags?.join(", "),'placeholder="indoor, door, lpr"')+
+      '<p>'+M.html("connectCamera")+'</p><div id="zones" class="stack">'+
+      (v?entries(v.zones).map(([z,p])=>zone(z,p)).join(""):zone("passage",this.focusId))+"</div>"+button("addzone","+ "+T("zone"));
     if(t==="routes"){
       const from=v?.[0]||this.focusId;
-      html+=select("Från","from",L,from)+select("Till","to",L,to||v?.[1]||keys(L).find(x=>x!==from))+
-        '<div class="row">'+field("Minsta tid (s)","min",v?.[2]??1,seconds)+field("Längsta tid (s)","max",v?.[3]??30,seconds)+'</div>'+
-        (editing?"<small>Motsatt riktning hanteras separat.</small>":'<label class="check"><input type="checkbox" name="both"> Tillåt även motsatt riktning</label>');
+      html+=select(T("from"),"from",L,from)+select(T("to"),"to",L,to||v?.[1]||keys(L).find(x=>x!==from))+
+        '<div class="row">'+field(T("limitMin"),"min",v?.[2]??1,seconds)+field(T("limitMax"),"max",v?.[3]??30,seconds)+'</div>'+
+        (editing?"<small>"+M.html("oneWay")+"</small>":'<label class="check"><input type="checkbox" name="both">'+M.html("opposite")+'</label>');
     }
     if(t==="simulation"){
-      html+=field("Sekunder från start","sec",v?.[0]??((d.simulation.at(-1)?.[0]??-3)+3),seconds)+
-        select("Kamera","cam",Object.fromEntries(keys(C).map(id=>[id,{name:id+" · "+title(C,id)}])),picked)+
-        select("Zon","zone",zones(picked),v?.[2])+field("Fiktiv skylt, tom för oläslig","plate",v?.[3]??"TST001",'maxlength="6" placeholder="ABC123"');
+      html+=field(T("fromStart"),"sec",v?.[0]??((d.simulation.at(-1)?.[0]??-3)+3),seconds)+
+        select(T("camera"),"cam",Object.fromEntries(keys(C).map(id=>[id,{name:id+" · "+title(C,id)}])),picked)+
+        select(T("zone"),"zone",zones(picked),v?.[2])+field(T("testNum"),"plate",v?.[3]??"TST001",'maxlength="6" placeholder="ABC123"');
     }
-    dialog.innerHTML=`<form class="stack"><h2>${editing?"Ändra":"Lägg till"} ${singular[t]}</h2>${html}<div role="alert" class="warn"></div>
-      <div class="actions">${button("cancel","Avbryt")}<button class="primary" type="submit">${editing?"Uppdatera":"Lägg till"}</button></div></form>`;
+    dialog.innerHTML=`<form class="stack"><h2>${editing?T("edit"):T("add")} ${singular[t]}</h2>${html}<div role="alert" class="warn"></div>
+      <div class="actions">${button("cancel",T("cancel"))}<button class="primary" type="submit">${editing?T("update"):T("add")}</button></div></form>`;
     const form=dialog.querySelector("form");
     form.onclick=e=>{
       const cmd=e.target.dataset.cmd;
@@ -310,22 +312,22 @@ class MechMindEditor extends HTMLElement {
   apply(t,k,f){
     const d=this.d, id=f.get("key"), edit=k!=="",old=edit?d[t][k]:null;
     const fail=msg=>{throw new Error(msg);};
-    if(id&&id!==k&&own(d[t],id))fail("ID används redan.");
+    if(id&&id!==k&&own(d[t],id))fail(T("inUse"));
     if(t==="routes"){
       const a=f.get("from"),b=f.get("to"),min=Number(f.get("min")),max=Number(f.get("max"));
-      if(a===b)fail("Välj två olika platser.");
+      if(a===b)fail(T("noLocations"));
       if(min>=max)fail(errors.get("seconds"));
       const rows=[[a,b,min,max]];
       if(f.has("both"))rows.push([b,a,min,max]);
       for(const [x,y] of rows){
-        if(d.routes.some(([p,q],i)=>String(i)!==k&&x===p&&y===q))fail("Finns redan: "+x+" → "+y);
+        if(d.routes.some(([p,q],i)=>String(i)!==k&&x===p&&y===q))fail("ID · "+x+" → "+y);
       }
       if(edit)d.routes[k]=rows[0];else d.routes.push(...rows);
       return;
     }
     if(t==="simulation"){
       const plate=f.get("plate").trim().toUpperCase();
-      if(plate&&!/^[A-Z]{3}[0-9]{2}[0-9A-Z]$/.test(plate))fail("Använd format ABC123 eller ABC12A.");
+      if(plate&&!/^[A-Z]{3}[0-9]{2}[0-9A-Z]$/.test(plate))fail(T("invalidNum"));
       const row=[Number(f.get("sec")),f.get("cam"),f.get("zone"),plate];
       if(edit)d.simulation[k]=row;else d.simulation.push(row);
       return;
@@ -340,9 +342,9 @@ class MechMindEditor extends HTMLElement {
       if(cfg.tags.some(x=>!/^[A-Za-z0-9_-]{1,64}$/.test(x)))fail(errors.get("tags"));
       const zs=f.getAll("zone"),places=f.getAll("place");
       if(!zs.length||zs.length>64)fail(errors.get("zones"));
-      if(new Set(zs).size!==zs.length)fail("Zonnamnet används redan för kameran.");
+      if(new Set(zs).size!==zs.length)fail(T("inUse"));
       cfg.zones=Object.fromEntries(zs.map((z,i)=>[z,places[i]]));
-      if(edit&&d.simulation.some(s=>s[1]===k&&!own(cfg.zones,s[2])))fail("Zonen används i testsekvensen. Flytta teststeget först.");
+      if(edit&&d.simulation.some(s=>s[1]===k&&!own(cfg.zones,s[2])))fail(T("inUse"));
       if(edit&&id!==k){
         for(const s of d.simulation)if(s[1]===k)s[1]=id;
         delete d.cameras[k];
@@ -351,4 +353,6 @@ class MechMindEditor extends HTMLElement {
     Object.defineProperty(d[t],id,{value:cfg,writable:true,configurable:true,enumerable:true});
   }
 }
-if(!customElements.get("mechmind-flow-editor")) customElements.define("mechmind-flow-editor",MechMindEditor);
+if(!customElements.get("mechmind-flow-editor8")) customElements.define("mechmind-flow-editor8",MechMindEditor);
+
+})();

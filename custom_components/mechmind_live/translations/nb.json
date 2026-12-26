@@ -1,0 +1,58 @@
+{
+  "config": {
+    "step": {
+      "single": {
+        "title": "MechMind Live · Legg til passering",
+        "description": "Velg et Frigate-kamera for to soner. HA og andre integrasjoner kan lagre delte skilt.",
+        "data": {
+          "prefix": "MQTT-prefiks",
+          "camera": "Kameranavn i Frigate",
+          "outside": "Ytre sone",
+          "inside": "Indre sone",
+          "include_plate": "Inkluder skilt i lokale HA-hendelser"
+        }
+      },
+      "user": {
+        "title": "MechMind Live",
+        "menu_options": {
+          "demo": "Simulator · 9 testkameraer",
+          "site": "Anlegg · flere kameraer via MQTT",
+          "single": "Ett kamera · to soner"
+        }
+      },
+      "site": {
+        "title": "MQTT",
+        "description": "Åpne MechMind · Admin → Flyt. MQTT starter når kartet lagres.",
+        "data": {
+          "name": "Anleggsnavn",
+          "prefix": "MQTT-prefiks",
+          "include_plate": "Inkluder skilt i lokale HA-hendelser"
+        }
+      }
+    },
+    "error": {
+      "invalid_names": "Velg ulike soner. Bruk A–Z, tall, bindestrek eller understrek.",
+      "invalid_map": "Kontroller kameraer, soner, bekreftelser og tider."
+    },
+    "abort": {
+      "already_configured": "Allerede konfigurert."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Flytkart",
+        "description": "[Åpne kart](/mechmind-live). Import erstatter kartet og nullstiller plasseringene.",
+        "data": {
+          "layout": "Kart"
+        }
+      }
+    },
+    "error": {
+      "invalid_map": "Kontroller kameraer, soner, bekreftelser og tider."
+    },
+    "abort": {
+      "single": "Legg til kameraet igjen for å endre soner."
+    }
+  }
+}
