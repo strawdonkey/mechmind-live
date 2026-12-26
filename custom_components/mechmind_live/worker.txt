@@ -532,9 +532,24 @@ def trail19(st,p):
     st['trail19']=[[t,[x*p['width']/100,(100-y if p['reverse'] else y)*p['height']/100]]
         for t,(x,y) in sorted(st.get('paths85',{}).get('path',{}).items())]
 
-def retry19(*args):
-    try:return ask(*args)
-    except Exception:return ask(*args)
+def retry19(prompt,imgs,keys):
+    try:return ask(prompt,imgs,keys)
+    except Exception:
+        if 'beskrivning' not in keys:return ask(prompt,imgs,keys)
+        # Repeating the same deterministic request may repeat a truncated
+        # JSON response. Retry with fewer pixels, fewer fields and a short task.
+        subset=[]
+        for img in imgs[:5:2]:
+            try:
+                im=cv2.imdecode(np.frombuffer(base64.b64decode(img),np.uint8),1)
+                subset.append(encode(im,640))
+            except Exception:subset.append(img)
+        lang=LANGUAGES[active_policy()['description_language']]
+        small=ask("One vehicle. Return a short JSON object. Make, model, color and "
+                  f"one sentence of at most 10 words in {lang} for beskrivning. "
+                  "Use unknown if unsure. No people or plate numbers.",subset,
+                  ['fabrikat','modell','farg','beskrivning'])
+        return {k:small.get(k,'unknown') for k in keys}
 
 def effective19(s):
     return s.get('direction86') or (s.get('review') or {}).get('direction') or s['dir']
@@ -1445,12 +1460,15 @@ def analyse(event,state,test):
                 reply=retry19('Läs enbart en entydigt synlig registreringsskylt oavsett land på den passerande bilen. '
                     'Eventuell andra bild är en möjlig detalj av samma bild. Vid fler bilar, otydlighet, '
                     'reflex eller saknat tecken skriv unknown. Gissa inte.',[car]+([crop] if crop else []),['plate'])
+                single['answered19']=True
                 p=plate(reply['plate'])
                 if p:
                     reads.append(p)
                     single['plate']=p
             except Exception as e: logerr('ocr',e)
-    if diag['error']=='ai' and not reads:raise RuntimeError('analysis unavailable')
+    if diag['error']=='ai' and not reads and not state.get('dry19'):raise RuntimeError('analysis unavailable')
+    if state.get('dry19') and details and not any(x.get('answered19') for x in diag['ocr']):
+        raise RuntimeError('no OCR response')
     diag['error']=''
     match=reads[0] if not low and len(reads)>=active_policy()['reads'] and len(set(reads))==1 else None
     lpr=state.get('best')

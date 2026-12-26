@@ -113,3 +113,21 @@ class PassageTests(unittest.TestCase):
         self.assertEqual(w.analyse(event,st,True)['reads'],['ABC123'])
         self.assertEqual(st['media']['description19'],'unavailable')
         self.assertEqual(len(w.ask.call_args_list[0].args[1]),2)
+
+    def test_short_description_retry(self):
+        w=self.w
+        w.ask=Mock(side_effect=[ValueError(),dict(beskrivning="Compact van")])
+        r=w.retry19("long",["img"]*5,["motion","beskrivning"])
+        self.assertEqual(len(w.ask.call_args.args[1]),3)
+        self.assertEqual(r,dict(motion="unknown",beskrivning="Compact van"))
+
+    def test_unknown_plate_is_a_completed_replay(self):
+        w=self.w
+        w.OL='mock'
+        w.call=Mock(return_value=dict(models=[dict(name=w.MODEL)]))
+        w.images=Mock(return_value=([(0,'img'),(1,'img')],[(0,1,'img',None)],'clip'))
+        w.ask=Mock(side_effect=[ValueError(),ValueError(),dict(plate='unknown')])
+        event=dict(id='1000000000-demo',start_time=1,end_time=3,camera=w.CAM)
+        st=dict(dims19=[100,100],dry19=True,seq=[],media={})
+        self.assertEqual(w.analyse(event,st,True)['reads'],[])
+        self.assertTrue(st['media']['ocr'][0]['answered19'])
