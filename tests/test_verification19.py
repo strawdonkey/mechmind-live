@@ -101,3 +101,15 @@ class PassageTests(unittest.TestCase):
         self.assertIsNone(self.track(path=points))
         self.p.update(strict=False,left=60)
         self.assertIsNone(self.track(path=points))
+
+    def test_description_failure_does_not_discard_ocr(self):
+        w=self.w
+        w.OL='mock'
+        w.call=Mock(return_value=dict(models=[dict(name=w.MODEL)]))
+        w.images=Mock(return_value=([(0,'img'),(1,'img')],[(0,1,'img',None)],'clip'))
+        w.ask=Mock(side_effect=[ValueError(),ValueError(),dict(plate='ABC123')])
+        event=dict(id='1000000000-demo',start_time=1,end_time=3,camera=w.CAM)
+        st=dict(dims19=[100,100],dry19=True,seq=[],media={})
+        self.assertEqual(w.analyse(event,st,True)['reads'],['ABC123'])
+        self.assertEqual(st['media']['description19'],'unavailable')
+        self.assertEqual(len(w.ask.call_args_list[0].args[1]),2)
