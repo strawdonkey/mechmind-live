@@ -1,5 +1,7 @@
 # MechMind Live 0.11.0 · Verkstad
 
+[English installation guide — from a camera to your first logged passage](INSTALL.md)
+
 **Pilot för en verkstad per MQTT-broker.** Den nya adminpanelen **MechMind · Verkstad** har en lokal företagsprofil och en fordonslogg. Flödesredigeraren och simulatorn fungerar separat. Deras kartor ändrar ännu inte workerns två zoner.
 
 ## Nytt i 0.11.0
@@ -98,7 +100,7 @@ Vid ändring sparar du profilen på nytt och uppdaterar **samma stack** med den 
 
 ## Regler för passager
 
-Öppna **MechMind · Admin → Regler** i sidomenyn som administratör. Uppdatera både HA-komponenten och workern till 0.10.0 och behåll datavolymen. Låt bara Home Assistants betrodda konto publicera på `mechmind/live/workshop/v1/rules/request` via brokerbehörigheter. Ge bara workern skrivrätt på svarskanalen. HA kontrollerar adminbehörighet även på serversidan. Den kontrollen gäller inte direkt åtkomst till MQTT. Använd separata konton. Svar och kommandon har retain avstängt.
+Öppna **MechMind · Admin → Regler** i sidomenyn som administratör. Uppdatera både HA-komponenten och workern till 0.11.0 och behåll datavolymen. Låt bara Home Assistants betrodda konto publicera på `mechmind/live/workshop/v1/rules/request` via brokerbehörigheter. Ge bara workern skrivrätt på svarskanalen. HA kontrollerar adminbehörighet även på serversidan. Den kontrollen gäller inte direkt åtkomst till MQTT. Använd separata konton. Svar och kommandon har retain avstängt.
 
 1. Välj önskade skyltformat. Vid uppgradering behålls gamla val. Franska, italienska och tyska förval samt egna mallar är inaktiva tills ni väljer dem. Ange upp till 12 egna mallar med en per rad. Använd A för A–Z och 9 för en siffra 0–9. Varje mall ska bestå av 3–10 tecken och innehålla båda typerna. Exempelvis matchar AA-9999 regnumret AB-1234. Mellanslag och bindestreck tas bort. Ta bort en rad för att sluta använda mallen.
    - Frankrike (SIV) och Italien matchar samma normaliserade form AA999AA.

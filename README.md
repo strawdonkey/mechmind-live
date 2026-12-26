@@ -1,8 +1,12 @@
 # MechMind Live
 
-A local Home Assistant integration for workshops. It pairs a Frigate license plate reading with two zone observations from the same camera and track. One crossing produces one local Home Assistant event.
+A local Home Assistant integration for workshops. Track vehicle movements with Frigate, review recordings and optionally use Ollama for image analysis.
 
-**Experimental pilot · 0.10.0 · Apache 2.0**
+**[Install MechMind Live — English setup guide](INSTALL.md)**
+
+Start with one camera and one door. The guide covers Home Assistant, MQTT, Frigate, the worker, Portainer and optional local AI.
+
+**Experimental pilot · 0.11.0 · Apache 2.0**
 The tracking logic has offline tests. The simulator and dashboard have been exercised in Home Assistant. Live verification with real camera traffic is pending. No MechMind account is required.
 
 [Kom igång på svenska](STARTA.md) · [Frigate MQTT](https://docs.frigate.video/integrations/mqtt/) · [License](LICENSE)
@@ -18,7 +22,7 @@ Configure one primary track source per door and up to 20 cameras total in gate m
 
 ## Workshop setup
 
-Open **MechMind · Admin → Connections** to configure Frigate API and browser URLs, an optional Docker network, local Ollama, MQTT host, port, TLS and prefix, plus local storage or a mounted NAS share. Generate Compose and deploy the worker separately. The HA broker connection and Docker credentials remain separate. The [workshop guide](VERKSTAD.md) covers prerequisites and the optional relay.
+Open **MechMind · Verkstad** or **MechMind · Admin → Local connections** to configure Frigate API and browser URLs, an optional Docker network, local Ollama, MQTT host, port, TLS and prefix, plus local storage or a mounted NAS share. Generate Compose and deploy the worker separately. The HA broker connection and Docker credentials remain separate. The [workshop guide](VERKSTAD.md) covers prerequisites and the optional relay.
 
 A worker can review discarded tracks, filter workshop vehicles, distinguish missing media and store one thumbnail per passage when available. The optional NAS mirror groups JSON and thumbnails by plate and follows log retention. The operational database stays local. No installation profile, credentials, footage or customer lists are required in Git.
 
@@ -34,7 +38,7 @@ Open **MechMind · Admin** for Flöden (map and drafts), Simulator (existing dem
 
 ## Admin rules
 
-**MechMind · Admin → Regler** lets an HA administrator preview and save plate formats, minimum scores, AI consensus, duplicate windows, reminders and manual review policy for the optional local worker. Update both components to 0.10.0. Restrict publish access to the rules topic to Home Assistant at the broker before use. See [policy setup](VERKSTAD.md#regler-för-passager).
+**MechMind · Admin → Regler** lets an HA administrator preview and save plate formats, minimum scores, AI consensus, duplicate windows, reminders and manual review policy for the optional local worker. Update both components to 0.11.0. Restrict publish access to the rules topic to Home Assistant at the broker before use. See [policy setup](VERKSTAD.md#regler-för-passager).
 
 ## Local verification pilot
 
