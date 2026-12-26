@@ -91,3 +91,13 @@ class PassageTests(unittest.TestCase):
         self.assertEqual((r['mode'],r['dir'],r['reads']),('clip','in',['ABC123']))
         w.preserve.assert_not_called()
         w.capture86.assert_not_called()
+
+    def test_partial_ordered_motion_stays_provisional(self):
+        points=[(28,48),(32,53),(41,60),(53,65),(66,69)]
+        g=self.track(path=points)
+        self.assertEqual((g['direction'],g['grade']),('in','late'))
+        self.assertTrue(g['edge19'])
+        self.p['strict']=True
+        self.assertIsNone(self.track(path=points))
+        self.p.update(strict=False,left=60)
+        self.assertIsNone(self.track(path=points))

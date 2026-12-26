@@ -334,6 +334,36 @@ def path19(pts,p):
     return out
 
 
+def edge19(st,p,limit):
+    # Secondary evidence only. A complete ordered path may start in the
+    # deadband, or miss a sample at the actual crossing. Never certify it alone.
+    if p['strict'] or not p['late']:return
+    pts=st.get('paths85',{}).get('path',{})
+    if len(pts)<4:return
+    route=path19(pts,p)
+    mirror=SETTINGS.get('motion_in')=='right_to_left'
+    if mirror:route=route.translate(str.maketrans('CD','DC'))
+    if route in ('ABCD','BCD'):direction='in'
+    elif route in ('DCBA','DCB'):direction='out'
+    else:return
+    path=sorted(pts.items(),reverse=direction=='out')
+    low,high=p['y']-p['margin'],p['y']+p['margin']
+    split=p.get('split19',50)
+    for i,(t,(x,y)) in enumerate(path):
+        if not (low<y<high and p['left']<=x<=p['right']):continue
+        middle=False
+        for j in range(i+1,len(path)):
+            u,(a,b)=path[j-1]
+            end,(xx,yy)=path[j]
+            if abs(end-t)>18 or abs(end-u)>5 or abs(xx-a)>38 or yy<b-4:break
+            dx=(split-xx if mirror else xx-split)
+            if yy>=high and dx<0:middle=True
+            if (middle and j-i>=2 and dx>=3 and abs(end-t)>=.45 and
+                yy-y>=max(12,limit) and yy>=high+8):
+                return dict(direction=direction,at=t,x=round(x,1),y=round(y,1),src='path',
+                            travel=round(yy-y,1),continued=True,edge19=True)
+
+
 def passage19(st,p,prior=None,opened=False):
     st.pop('proof85',None)
     st.pop('boxes85',None)
@@ -367,6 +397,10 @@ def passage19(st,p,prior=None,opened=False):
             st['reason85']='gateMiss'
             return
     proof=assess10(st,p,prior,opened)
+    if not proof:
+        edge=edge19(st,p,limit)
+        if edge and prior!=SIDES[edge['direction']]:
+            proof=dict(edge,grade='late',port=p['name'],previous=prior,opened=opened)
     if proof:
         proof['path19']=path19(tracks.get(proof['src'],{}),p)[:32]
         proof['conflict19']=False
@@ -480,13 +514,13 @@ def select19(data,start,state):
     if not slots:return [],[]
     rows=sorted(slots.values(),key=lambda x:x[1])
     choices=[]
-    for target in (0,-1.35,1.35,-2.7,2.7):
-        options=[q for q in rows if all(abs(q[1]-r[1])>=.55 for r in choices)]
+    for target in (0,-1.1,1.1,-2.3,2.3):
+        options=[q for q in rows if all(abs(q[1]-r[1])>=.45 for r in choices)]
         if not options:break
         def weight(q):
             return 5*q[0][0]+q[0][1]+q[0][2]/500-abs(start+q[1]-mid-target)
         choices.append(max(options,key=weight))
-        if len(choices)==(3 if state.get('best') else 5):break
+        if len(choices)==(3 if state.get('best') and (points or plates) else 5):break
     choices.sort(key=lambda q:q[1])
     state['media']['focus19']=[dict(sec=round(q[1],2),via=q[4]) for q in choices]
     state['linked19']=bool(choices) and all(q[4] in ('plate','car') for q in choices)
@@ -3263,7 +3297,7 @@ def relay_stage(v,s,confirmed=False):
     shadow=bool(s.get('duplicate'))
     state='queued'
     if is_own(v,s,num):state='own'
-    elif (status in ('skip','reject') or not re.fullmatch('[A-Z]{3}[0-9]{2}[A-Z0-9]',num)
+    elif (status in ('skip','reject') or (status!='manual' and s.get('motion_conflict')) or not re.fullmatch('[A-Z]{3}[0-9]{2}[A-Z0-9]',num)
         or not permitted(num,s['policy']) or (s.get('manual_edit') and not existing)
         or (status!='manual' and (s.get('unreadable') or s.get('identity')=='conflict'))):
         state='local'
