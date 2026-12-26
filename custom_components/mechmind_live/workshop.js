@@ -7,6 +7,33 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
     const e=document.createElement(tag); e.className=cls; e.textContent=text; return e;
   };
   const button=(txt,fn,cls="")=>{const b=elem("button",cls,txt);b.type="button";b.onclick=fn;return b};
+  // A positive receipt confirms transport only. No read-back is implied.
+  const deliveryLabel=a=>{
+    const key=({accepted:a.update?'v121updated':'v12accepted',queued:a.update?'v121pending':'v121queued',
+      attempt:a.update?'v121editing':'v121sending',error:a.update?'v121failedEdit':'v12error',
+      unknown:'v121unknown',expired:'v121expired',review10:'v12review10',ai12:'v12ai12',
+      duplicate:'v12duplicate',local:'v12local',own:'v12own'})[a.state];
+    return T(key||'app'+a.state);
+  };
+  const receipt=(a,id,card)=>{
+    const more=elem('details','receipt121');
+    const when=a.state==='accepted'&&(a.received||a.sent);
+    const heading=[card?'MechMind App':'',deliveryLabel(a),when?M.date(when):'',
+      !card&&['in','out'].includes(a.direction)&&a.state!=='eligible'?T(a.direction):''].filter(Boolean).join(' · ');
+    const tag=elem('summary','badge',heading);
+    tag.title=T('v121details');
+    tag.style.borderInlineStart='4px solid '+(({accepted:'#219653',review10:'#d97706',ai12:'#318ce7',
+      error:'#d54040',unknown:'#d54040',attempt:'#ca8a04',queued:'#ca8a04',own:'#318ce7'})[a.state]||'#888');
+    more.append(tag);
+    const body=elem('div','quiet');
+    const field=(k,v)=>body.append(elem('small','',T(k)+' · '+v));
+    field('v121id',id);
+    if(a.sent)field('appLast',M.date(a.sent));
+    if(a.attempts&&a.complete)field('v121attempts',M.number(a.attempts));
+    if(a.code)field('v121reply','HTTP '+a.code+(a.received?' · '+M.date(a.received):''));
+    more.append(body);
+    return more;
+  };
   const link=(text,href)=>{const a=elem("a","",text);a.href=href;a.target="_blank";a.rel="noopener noreferrer";return a};
   const image=(s,alt)=>{const i=elem("img");i.alt=alt;i.src="data:image/jpeg;base64,"+s;return i};
   const title=r=>[!r.make||["unknown","Okänd"].includes(r.make)?T("vehicle"):r.make,["unknown","Okänd"].includes(r.model)?"":r.model].filter(Boolean).join(" ")+" · "+M.label(r.color);
@@ -53,6 +80,9 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
   .thumb img{position:absolute;width:100%;height:100%;object-fit:contain;inset:0}
   .play{position:absolute;bottom:4px;right:4px;background:#101519da;color:white;border-radius:5px;font-size:11px;padding:2px 6px}
   .heading{font-weight:600;line-height:1.45;font-size:16px;margin:3px 0}
+  .receipt121{display:inline-block;max-width:100%;vertical-align:middle;overflow-wrap:anywhere}
+  .receipt121 summary.badge{cursor:pointer;display:list-item;list-style-position:inside;text-align:start}
+  .receipt121[open]{display:block}.receipt121 .quiet{padding:5px 8px;line-height:1.55}
   .badge{font-size:12px;line-height:1.6;color:var(--primary-text-color);background:var(--secondary-background-color);border-radius:5px;padding:2px 6px;display:inline-block}
   .plate{font-weight:700;letter-spacing:.6px;margin-right:5px}.desc{margin:6px 0 0;line-height:1.45;font-size:13px}
   dialog{width:min(1120px,96vw);max-width:96vw;max-height:92vh;overflow:auto;background:var(--card-background-color,#202327);color:var(--primary-text-color);border:1px solid var(--divider-color);border-radius:16px;padding:0;box-shadow:0 12px 76px #0006}
@@ -139,12 +169,8 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
         info.append(elem('div','quiet',this.by11(row)));
         if(!row.test && row.app12){
           const a=row.app12, state=a.state;
-          const stateKey=['accepted','review10','ai12','local','error','own','duplicate'].includes(state)?'v12'+state:'app'+state;
-          const tint=({accepted:'#219653',review10:'#d99715',ai12:'#318ce7',error:'#d54040',unknown:'#d54040',attempt:'#318ce7',queued:'#318ce7'})[state]||'#888';
-          const group=elem('div',''), tag=elem('span','badge','MechMind App · '+(a.update?T('gUpdate')+' · ':'')+T(stateKey)+(a.code?' · HTTP '+a.code:''));
-          tag.style.borderInlineStart='4px solid '+tint;
-          tag.setAttribute('role','status');
-          group.append(tag);
+          const group=elem('div','');
+          group.append(receipt(a,row.id,true));
           if(state==='review10'&&this.h.user?.is_admin){
             const more=button(T('review'),async()=>{
               more.disabled=true;
@@ -475,7 +501,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
           try{
             const data=await this.h.callWS({type:'mechmind_live/rules',action:payload?'save':'read',example:{diagnostic:'send85',id:r.id,...payload}});
             if(!data.state)throw Error();
-            status.textContent=(data.update?T("gUpdate")+" · ":"")+T(data.state==='accepted'?'v12accepted':'app'+data.state)+(data.code?' · HTTP '+data.code:'')+(['in','out'].includes(data.direction)&&data.state!=='eligible'?' · '+T(data.direction):'');
+            status.replaceChildren(receipt(data,r.id,false));
             if(data.state==='eligible'&&r.num===data.plate){
               const sel=elem('select');sel.setAttribute('aria-label',T('gDir'));
               sel.add(new Option(T('gDir'),''));sel.add(new Option(T('in'),'in'));sel.add(new Option(T('out'),'out'));
@@ -632,7 +658,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
       `);
       this.shadowRoot.replaceChildren(css,main);
       const menu=elem("ha-menu-button");menu.hass=this.h;
-      title.append(elem("small","muted","MECHMIND LIVE  /  0.12.0"),elem("h2","",edit?T("configure"):f.name));
+      title.append(elem("small","muted","MECHMIND LIVE  /  0.12.1"),elem("h2","",edit?T("configure"):f.name));
       nav.append(menu,title);
       if(!edit || f.name)nav.append(button(edit?T("log"):T("settings"),()=>this.render(!edit)));
       main.append(nav);

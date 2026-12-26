@@ -593,8 +593,20 @@
   "v12review10": "Afventer gennemgang",
   "v12ai12": "Afventer AI",
   "v12local": "Kun lokalt",
-  "v12error": "Overførselsfejl",
+  "v12error": "Overførsel mislykkedes",
   "v12own": "Eget køretøj",
   "v12duplicate": "Dublet",
-  "v12hint": "Når synkronisering er aktiv, kan bekræftelse af nummerplade og retning sende passagen til MechMind App. Egne køretøjer og dubletter undtages."
+  "v12hint": "Når synkronisering er aktiv, kan bekræftelse af nummerplade og retning sende passagen til MechMind App. Egne køretøjer og dubletter undtages.",
+  "v121updated": "Opdateret",
+  "v121queued": "Venter på overførsel",
+  "v121failedEdit": "Opdatering mislykkedes",
+  "v121pending": "Venter på opdatering",
+  "v121sending": "Overfører",
+  "v121editing": "Opdaterer",
+  "v121id": "Hændelses-id",
+  "v121attempts": "Antal forsøg",
+  "v121reply": "Seneste svar",
+  "v121details": "Tekniske oplysninger",
+  "v121expired": "Fristen for overførsel er udløbet",
+  "v121unknown": "Intet svar"
 }

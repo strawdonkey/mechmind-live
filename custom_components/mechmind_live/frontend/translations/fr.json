@@ -592,9 +592,21 @@
   "v12accepted": "Transmis",
   "v12review10": "En attente de validation",
   "v12ai12": "En attente de l’IA",
-  "v12local": "Local uniquement",
+  "v12local": "En local uniquement",
   "v12error": "Échec de l’envoi",
   "v12own": "Véhicule interne",
   "v12duplicate": "Doublon",
-  "v12hint": "Si la synchronisation est active, confirmer la plaque et le sens peut envoyer ce passage à MechMind App. Les véhicules internes et les doublons sont exclus."
+  "v12hint": "Si la synchronisation est active, confirmer la plaque et le sens peut envoyer ce passage à MechMind App. Les véhicules internes et les doublons sont exclus.",
+  "v121updated": "Mise à jour effectuée",
+  "v121queued": "En attente d’envoi",
+  "v121failedEdit": "Échec de la mise à jour",
+  "v121pending": "Mise à jour en attente",
+  "v121sending": "Envoi en cours",
+  "v121editing": "Mise à jour en cours",
+  "v121id": "ID de l’événement",
+  "v121attempts": "Tentatives",
+  "v121reply": "Dernière réponse",
+  "v121details": "Détails techniques",
+  "v121expired": "Délai d’envoi dépassé",
+  "v121unknown": "Aucune réponse"
 }

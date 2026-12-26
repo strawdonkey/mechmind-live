@@ -593,8 +593,20 @@
   "v12review10": "Prüfung ausstehend",
   "v12ai12": "KI ausstehend",
   "v12local": "Nur lokal",
-  "v12error": "Übertragungsfehler",
+  "v12error": "Übertragung fehlgeschlagen",
   "v12own": "Eigenes Fahrzeug",
   "v12duplicate": "Duplikat",
-  "v12hint": "Bei aktiver Synchronisierung kann die Bestätigung von Kennzeichen und Richtung den Vorgang an MechMind App senden. Eigene Fahrzeuge und Duplikate sind ausgeschlossen."
+  "v12hint": "Bei aktiver Synchronisierung kann die Bestätigung von Kennzeichen und Richtung den Vorgang an MechMind App senden. Eigene Fahrzeuge und Duplikate sind ausgeschlossen.",
+  "v121updated": "Aktualisiert",
+  "v121queued": "Wartet auf Übertragung",
+  "v121failedEdit": "Aktualisierung fehlgeschlagen",
+  "v121pending": "Wartet auf Aktualisierung",
+  "v121sending": "Wird übertragen",
+  "v121editing": "Wird aktualisiert",
+  "v121id": "Ereignis-ID",
+  "v121attempts": "Versuche",
+  "v121reply": "Letzte Antwort",
+  "v121details": "Technische Details",
+  "v121expired": "Übertragungsfrist abgelaufen",
+  "v121unknown": "Keine Antwort"
 }

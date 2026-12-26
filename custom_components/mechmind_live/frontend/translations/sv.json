@@ -593,8 +593,20 @@
   "v12review10": "Väntar på granskning",
   "v12ai12": "Väntar på AI",
   "v12local": "Endast lokalt",
-  "v12error": "Överföringsfel",
+  "v12error": "Överföring misslyckades",
   "v12own": "Eget fordon",
   "v12duplicate": "Dubblett",
-  "v12hint": "När du bekräftar nummer och riktning kan passagen skickas till MechMind App om synk är aktiv. Egna fordon och dubbletter undantas."
+  "v12hint": "När du bekräftar nummer och riktning kan passagen skickas till MechMind App om synk är aktiv. Egna fordon och dubbletter undantas.",
+  "v121updated": "Uppdaterad",
+  "v121queued": "Väntar på överföring",
+  "v121failedEdit": "Uppdatering misslyckades",
+  "v121pending": "Väntar på uppdatering",
+  "v121sending": "Överföring pågår",
+  "v121editing": "Uppdatering pågår",
+  "v121id": "Händelse-ID",
+  "v121attempts": "Antal försök",
+  "v121reply": "Senaste svar",
+  "v121details": "Teknisk information",
+  "v121expired": "Tiden för överföring har gått ut",
+  "v121unknown": "Svar saknas"
 }

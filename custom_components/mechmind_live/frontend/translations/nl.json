@@ -593,8 +593,20 @@
   "v12review10": "Wacht op controle",
   "v12ai12": "Wacht op AI",
   "v12local": "Alleen lokaal",
-  "v12error": "Verzendfout",
+  "v12error": "Verzending mislukt",
   "v12own": "Eigen voertuig",
   "v12duplicate": "Dubbel",
-  "v12hint": "Als synchronisatie actief is, kan het bevestigen van kenteken en richting de passage naar MechMind App sturen. Eigen voertuigen en dubbele meldingen zijn uitgesloten."
+  "v12hint": "Als synchronisatie actief is, kan het bevestigen van kenteken en richting de passage naar MechMind App sturen. Eigen voertuigen en dubbele meldingen zijn uitgesloten.",
+  "v121updated": "Bijgewerkt",
+  "v121queued": "Wacht op verzending",
+  "v121failedEdit": "Bijwerken mislukt",
+  "v121pending": "Wacht op bijwerken",
+  "v121sending": "Wordt verzonden",
+  "v121editing": "Wordt bijgewerkt",
+  "v121id": "Gebeurtenis-ID",
+  "v121attempts": "Pogingen",
+  "v121reply": "Laatste antwoord",
+  "v121details": "Technische details",
+  "v121expired": "Verzendtermijn verstreken",
+  "v121unknown": "Geen antwoord"
 }

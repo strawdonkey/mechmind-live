@@ -304,7 +304,7 @@ def admin10(v,a,save):
             rev+=1
             v.db.execute("INSERT OR REPLACE INTO portals10 VALUES(1,?,?)",(rev,json.dumps(ports)))
         if i==len(ports):i=0
-        return dict(version='0.12.0',rev=rev,index=i,count=len(ports),port=ports[i],saved=save,
+        return dict(version='0.12.1',rev=rev,index=i,count=len(ports),port=ports[i],saved=save,
                     mode=SETTINGS.get('mode','gate'),limit=active_policy()['motion_pct'])
 
 def motion10(st,p,limit):
@@ -442,7 +442,7 @@ def simulate10(p):
     points=sorted(set(points),reverse=sign<0)
     other='yard' if sign==1 else 'shop'
     evidence=dict(cam='sim2',root=p['primary'],rev=1,side=other,at=98,plate='TST001',uid='synthetic')
-    return dict(simulated=True,version='0.12.0',direction='in' if sign==1 else 'out',
+    return dict(simulated=True,version='0.12.1',direction='in' if sign==1 else 'out',
         rows=[run(track([max(0,base-22),base-8,base+8,min(99,base+22)])),
               run(track(points)),run(track(points),records=[evidence]),
               run(track(points),records=[dict(evidence,plate='TST002')]),
@@ -530,14 +530,28 @@ def gate85(st,config=None,threshold=None):
 # Keep the acknowledgement and any subsequent correction separate. A missing
 # receipt must never become permission for a fresh initial delivery.
 changed12=threading.Event()
+def dispatched121(v,uid,at,edit):
+    # Counts start at installation. Older histories are explicitly incomplete.
+    if not edit:
+        v.db.execute("INSERT OR REPLACE INTO receipt121(id,attempts,started,complete) VALUES(?,1,?,1)",(uid,at))
+    else:
+        v.db.execute("""INSERT INTO receipt121(id,attempts,started,complete) VALUES(?,1,?,0)
+            ON CONFLICT(id) DO UPDATE SET attempts=attempts+1,started=excluded.started""",(uid,at))
+
 def delivery12(v,uid):
-    record=v.db.execute("""SELECT a.state,a.code,a.direction,m.state,m.code
-        FROM app_delivery a LEFT JOIN mirror86 m ON a.id=m.id WHERE a.id=?""",(uid,)).fetchone()
+    record=v.db.execute("""SELECT a.state,a.code,a.direction,m.state,m.code,a.sent,
+        r.attempts,r.started,r.acknowledged,r.updated,r.complete
+        FROM app_delivery a LEFT JOIN mirror86 m ON a.id=m.id
+        LEFT JOIN receipt121 r ON r.id=a.id WHERE a.id=?""",(uid,)).fetchone()
     if not record:return None
-    state,code,direction,update,update_code=record
+    state,code,direction,update,update_code,sent,count,started,ack,edited,complete=record
+    info=dict(direction=direction)
+    if started or sent:info['sent']=started or sent
+    if count:info.update(attempts=count,complete=bool(complete))
     if state=='accepted' and update and update!='accepted':
-        return dict(state=update,code=update_code if update=='error' else 0,direction=direction,update=True)
-    return dict(state=state,code=code,direction=direction)
+        return dict(info,state=update,code=update_code if update=='error' else 0,update=True)
+    if state=='accepted' and ack:info.update(received=ack,update=bool(edited))
+    return dict(info,state=state,code=code)
 
 def log_status12(v,uid):
     if not cfg.get('sync_app'):return dict(state='disabled')
@@ -2131,7 +2145,7 @@ def edit_request(req):
         return reply
 
 SETTINGS=cfg
-# 0.12.0. All state is local. Source observations and human references are separate.
+# 0.12.1. All state is local. Source observations and human references are separate.
 from datetime import timedelta
 
 MIN_SCORE=float(SETTINGS.get("min_score",85))/100
@@ -2204,7 +2218,7 @@ class Policies:
                         self.rev+=1
                         self.current=draft
                 elif op!='read':raise ValueError("Okänd åtgärd.")
-                return dict(rev=self.rev,rules=self.current,movement=dict(motion_counts),ai=bool(OL),version='0.12.0')
+                return dict(rev=self.rev,rules=self.current,movement=dict(motion_counts),ai=bool(OL),version='0.12.1')
             except ValueError as exc:return dict(error=str(exc))
 
 def active_policy():
@@ -2313,6 +2327,7 @@ def ack86(v,token,status):
     uid,flight,tries,want=row
     if 200<=status<300:
         v.db.execute("UPDATE mirror86 SET base=?,flight='',state='accepted',code=?,token='',tries=0 WHERE id=?",(flight,status,uid))
+        v.db.execute("UPDATE receipt121 SET acknowledged=?,updated=1 WHERE id=?",(time.time(),uid))
         event=json.loads(flight)
         dr={'entered':'in','exited':'out','detected':'unknown'}[event['kind']]
         v.db.execute("UPDATE app_delivery SET num=?,direction=?,kind=?,code=?,sent=? WHERE id=?",(event['plate'],dr,event['kind'],status,time.time(),uid))
@@ -2343,6 +2358,7 @@ def tick86(c,now):
     if event['id']!=uid+':1' or event['camera']!=CAM or event['occurredAt']!=json.loads(base)['occurredAt']:return True
     token=uuid.uuid4().hex
     v.db.execute("UPDATE mirror86 SET flight=want,token=?,state='attempt',due=?,tries=tries+1,code=0 WHERE id=?",(token,now+65,uid))
+    dispatched121(v,uid,now,True)
     c.publish(BASE+'/app/request',json.dumps(dict(token=token,at=int(now),ping=False,event=event)),0,False)
     return True
 
@@ -2497,6 +2513,7 @@ def relay_ack(obj):
         verify.db.execute("""UPDATE app_delivery SET state=?,code=? WHERE token=? AND state IN ('attempt','unknown')""",
             ('accepted' if 200<=status<300 else 'error' if status else 'unknown',status,token))
         if target and 200<=status<300:
+            verify.db.execute("UPDATE receipt121 SET acknowledged=? WHERE id=?",(time.time(),target[0]))
             verify.db.execute('UPDATE mirror86 SET code=? WHERE id=?',(status,target[0]))
             s=verify.read(target[0])
             if s:sync86(verify,s)
@@ -2546,11 +2563,12 @@ def _tick12(c):
         if note86(current) or 'note86' in current:event['description']=note86(current)
         base=json.dumps(event,ensure_ascii=False)
         verify.db.execute("INSERT OR REPLACE INTO mirror86(id,base,want) VALUES(?,?,?)",(uid,base,base))
+        dispatched121(verify,uid,now,False)
         c.publish(BASE+'/app/request',json.dumps(dict(token=token,at=int(now),ping=False,event=event)),0,False)
 def relay_report():
     with verify.lock:
         stats=dict(verify.db.execute('SELECT state, COUNT(*) FROM app_delivery WHERE ts>=? GROUP BY state',(time.time()-86400,)))
-        last=verify.db.execute("SELECT sent,code,state FROM app_delivery WHERE sent>0 ORDER BY sent DESC LIMIT 1").fetchone()
+        last=verify.db.execute("SELECT a.sent,a.code,a.state,COALESCE(r.updated,0) FROM app_delivery a LEFT JOIN receipt121 r ON r.id=a.id WHERE a.sent>0 ORDER BY a.sent DESC LIMIT 1").fetchone()
         edits=dict(verify.db.execute("SELECT state,COUNT(*) FROM mirror86 WHERE state IN ('queued','attempt','error') GROUP BY state"))
     return dict(enabled=bool(cfg.get('sync_app')),storage=storage_status(),edits=edits,pong=relay_ping['pong'],active=time.time()-relay_ping['pong']<=125,stats=stats,last=last)
 
@@ -2562,6 +2580,9 @@ class Verifier:
         self.lock=places.lock
         self.busy=set()
         self.db.executescript("""
+        CREATE TABLE IF NOT EXISTS receipt121(
+          id TEXT PRIMARY KEY, attempts INTEGER NOT NULL, started REAL, acknowledged REAL,
+          updated INTEGER DEFAULT 0, complete INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS mirror86(id TEXT PRIMARY KEY,base TEXT,want TEXT,flight TEXT DEFAULT '',
           token TEXT DEFAULT '',state TEXT DEFAULT 'accepted',code INTEGER DEFAULT 0,due REAL DEFAULT 0,tries INTEGER DEFAULT 0);
         CREATE TABLE IF NOT EXISTS late86(id TEXT PRIMARY KEY,due REAL,payload TEXT);
@@ -2590,6 +2611,7 @@ class Verifier:
             self.db.execute("DELETE FROM app_delivery WHERE ts<?",(time.time()-LOG_DAYS*86400,))
             self.db.execute("DELETE FROM manual85 WHERE added<?",(time.time()-LOG_DAYS*86400,))
             self.db.execute("DELETE FROM verified WHERE ts<?",(cutoff,))
+            self.db.execute("DELETE FROM receipt121 WHERE id NOT IN (SELECT id FROM app_delivery)")
             self.db.execute("DELETE FROM mirror86 WHERE id NOT IN (SELECT id FROM app_delivery) OR id NOT IN (SELECT id FROM verified)")
             self.db.execute("DELETE FROM late86 WHERE due<? OR id NOT IN (SELECT id FROM verified)",(time.time()-900,))
             self.db.execute("DELETE FROM revisions WHERE id NOT IN (SELECT id FROM verified)")
@@ -2829,7 +2851,7 @@ class Verifier:
         offset=max(0,min(int(req.get('offset',0)),max(0,(len(subset)-1)//6*6)))
         for s in subset[offset:offset+6]:
             s['time']=datetime.fromtimestamp(s['ts'],SITE_TZ).strftime('%H:%M:%S')
-        return dict(version='0.12.0',day=day,stats=stats,backlog=backlog,pending=queued,
+        return dict(version='0.12.1',day=day,stats=stats,backlog=backlog,pending=queued,
                     available=sorted({datetime.fromtimestamp(t,SITE_TZ).date().isoformat() for t in dates},reverse=True),
                     witnesses=len(WITNESSES),minimum=self.p.policies.current['minimum']/100,policy_rev=self.p.policies.rev,offset=offset,count=len(subset),rows=subset[offset:offset+6])
 

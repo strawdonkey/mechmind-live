@@ -51,6 +51,53 @@ class ReviewDelivery(unittest.TestCase):
     def tick(self):self.w.relay_tick(self.c)
     def ack(self):self.w.relay_ack(dict(token=self.c.messages[-1]['token'],code=200))
 
+    def receipt(self):
+        return self.w.check_delivery(self.v,dict(id=self.uid),False)
+
+    def test_delivery_metadata(self):
+        self.confirm()
+        self.tick()
+        self.assertNotIn('received',self.receipt())
+        self.ack()
+        a=self.receipt()
+        self.assertEqual((a['code'],a['update'],a['attempts'],a['complete']),(200,False,1,True))
+        self.assertGreaterEqual(a['received'],a['sent'])
+        with self.v.lock,self.v.db:
+            s=self.v.read(self.uid)
+            s['vehicle']['description']='Extra details'
+            self.v.save(s)
+        self.tick()
+        self.assertEqual(self.receipt()['state'],'attempt')
+        self.assertNotIn('received',self.receipt())
+        self.ack()
+        self.ack()
+        b=self.receipt()
+        self.assertEqual((b['state'],b['update'],b['attempts']),('accepted',True,2))
+        self.assertEqual(len(self.c.messages),2)
+        self.assertEqual(self.c.messages[0]['event']['id'],self.c.messages[1]['event']['id'])
+        self.assertEqual(self.w.index.search()['rows'][0]['app12'],b)
+        self.assertEqual(self.w.relay_report()['last'][3],1)
+        self.v.db.execute('DELETE FROM receipt121')
+        old=self.receipt()
+        self.assertFalse(any(k in old for k in ('received','attempts','update')))
+        self.assertEqual(old['state'],'accepted')
+        self.tick()
+        self.assertEqual(len(self.c.messages),2)
+
+    def test_failed_edit_has_no_success_badge(self):
+        self.confirm()
+        self.tick()
+        self.ack()
+        with self.v.lock,self.v.db:
+            s=self.v.read(self.uid)
+            s['vehicle']['description']='New detail'
+            self.v.save(s)
+        self.tick()
+        self.w.relay_ack(dict(token=self.c.messages[-1]['token'],code=400))
+        a=self.receipt()
+        self.assertEqual((a['state'],a['code'],a['update'],a['attempts']),('error',400,True,2))
+        self.assertNotIn('received',a)
+
     def test_once_and_late_description(self):
         self.assertEqual(self.status(),'review10')
         self.assertFalse(self.w.review12(self.v,self.uid)['row'].get('media'))

@@ -593,8 +593,20 @@
   "v12review10": "Venter på gjennomgang",
   "v12ai12": "Venter på KI",
   "v12local": "Kun lokalt",
-  "v12error": "Overføringsfeil",
+  "v12error": "Overføring mislyktes",
   "v12own": "Eget kjøretøy",
   "v12duplicate": "Duplikat",
-  "v12hint": "Ved aktiv synkronisering kan bekreftelse av registreringsnummer og retning sende passeringen til MechMind App. Egne kjøretøy og duplikater er unntatt."
+  "v12hint": "Ved aktiv synkronisering kan bekreftelse av registreringsnummer og retning sende passeringen til MechMind App. Egne kjøretøy og duplikater er unntatt.",
+  "v121updated": "Oppdatert",
+  "v121queued": "Venter på overføring",
+  "v121failedEdit": "Oppdatering mislyktes",
+  "v121pending": "Venter på oppdatering",
+  "v121sending": "Overfører",
+  "v121editing": "Oppdaterer",
+  "v121id": "Hendelses-ID",
+  "v121attempts": "Antall forsøk",
+  "v121reply": "Siste svar",
+  "v121details": "Teknisk informasjon",
+  "v121expired": "Fristen for overføring er utløpt",
+  "v121unknown": "Ingen respons"
 }
