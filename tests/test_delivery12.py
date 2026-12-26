@@ -88,6 +88,17 @@ class ReviewDelivery(unittest.TestCase):
         self.tick()
         self.assertFalse(self.c.messages)
 
+    def test_changed_mind_before_first_send(self):
+        self.confirm()
+        self.assertEqual(self.status(),'queued')
+        self.confirm(direction='unknown')
+        self.tick()
+        self.assertEqual(self.status(),'local')
+        self.assertFalse(self.c.messages)
+        self.confirm(direction='out')
+        self.tick()
+        self.assertEqual([x['event']['kind'] for x in self.c.messages],['exited'])
+
     def test_owned_or_disabled(self):
         with patch.object(self.w,'is_own',return_value=True):
             self.confirm()

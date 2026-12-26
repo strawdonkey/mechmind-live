@@ -2442,6 +2442,9 @@ def relay_stage(v,s,confirmed=False):
     # Only a new explicit review can initiate a recovered delivery. Saving a
     # placement, restarting the worker or finishing AI work is not consent.
     approved=bool(confirmed and s['status']=='manual' and manual.get('direction') in SIDES and manual.get('num'))
+    if confirmed and not approved:
+        v.db.execute("UPDATE app_delivery SET state='local',num='' WHERE id=? AND state='queued'",(uid,))
+        return
     if s.get('recovered11')=='operator' and not approved:return
     if existing and existing[0] not in ('queued','local'):return
     if existing and not approved and v.db.execute('SELECT 1 FROM manual85 WHERE id=?',(uid,)).fetchone():
@@ -2451,7 +2454,6 @@ def relay_stage(v,s,confirmed=False):
     if s.get('camera')!=CAM or not re.fullmatch(ID_PATTERN,uid):return
     when=s['end']
     now=time.time()
-    if confirmed and not approved:return
     if approved:
         if not now-86400<s['ts']<=when<=now+30:return
     elif not now-3600<when<=now+30:return
