@@ -223,6 +223,7 @@ def gate_write13(v,a,save):
     if not (a['left']+10<=a['right'] and 15<=a['y']<=80 and 2<=a['margin']<=10):return dict(error='invalid')
     cfg={k:a[k] for k in ('left','right','y','margin')}
     cfg['own']=sorted(set(nums))
+    if g.get('business16'):cfg['business16']=g['business16']
     for plate in set(g['own'])-set(nums):
         v.db.execute('DELETE FROM fleet13 WHERE plate=?',(plate,))
     v.db.execute("INSERT OR REPLACE INTO gate85 VALUES(1,?,?)",(g['rev']+1,json.dumps(cfg)))
@@ -308,7 +309,7 @@ def admin10(v,a,save):
             rev+=1
             v.db.execute("INSERT OR REPLACE INTO portals10 VALUES(1,?,?)",(rev,json.dumps(ports)))
         if i==len(ports):i=0
-        return dict(version='0.14.0',rev=rev,index=i,count=len(ports),port=ports[i],saved=save,
+        return dict(version='0.16.0',rev=rev,index=i,count=len(ports),port=ports[i],saved=save,
                     mode=SETTINGS.get('mode','gate'),limit=active_policy()['motion_pct'])
 
 def motion10(st,p,limit):
@@ -446,7 +447,7 @@ def simulate10(p):
     points=sorted(set(points),reverse=sign<0)
     other='yard' if sign==1 else 'shop'
     evidence=dict(cam='sim2',root=p['primary'],rev=1,side=other,at=98,plate='TST001',uid='synthetic')
-    return dict(simulated=True,version='0.14.0',direction='in' if sign==1 else 'out',
+    return dict(simulated=True,version='0.16.0',direction='in' if sign==1 else 'out',
         rows=[run(track([max(0,base-22),base-8,base+8,min(99,base+22)])),
               run(track(points)),run(track(points),records=[evidence]),
               run(track(points),records=[dict(evidence,plate='TST002')]),
@@ -1206,7 +1207,7 @@ def validate122(data):
     return out
 
 # Admin only. Names never enter vehicle events, profiles, sensors or the App relay.
-CATEGORIES13=('unset','supplier','courier','mechanic','private','friend','company','delivery','other')
+CATEGORIES13=('unset','supplier','courier','mechanic','private','friend','company','house','loan','delivery','other')
 DELIVERIES14=('supplier','courier','delivery')
 
 def directory14(v):
@@ -1258,6 +1259,27 @@ def person13(value):
     if not isinstance(value,str) or len(value)>80 or any(unicodedata.category(c).startswith('C') for c in value):return None
     return ' '.join(value.split())
 
+def movements16(v, args):
+    """Read only current verified revisions. No phone identifiers or search-filter state."""
+    offset=args.get("offset",0)
+    if type(offset)!=int or not 0<=offset<=10000:return dict(error="invalid")
+    cutoff=time.time()-72*3600-1800
+    rows=[]
+    # Stable descending order. Each reply fits the legacy HA request limit.
+    with v.lock:
+        records=v.db.execute("SELECT data FROM verified WHERE ts>=? ORDER BY ts DESC,id DESC LIMIT 41 OFFSET ?",(cutoff,offset)).fetchall()
+    for raw, in records[:40]:
+        s=json.loads(raw)
+        if s.get('test') or s.get('duplicate') or not s.get('motion_proof') or s.get('status') in ('skip','reject','conflict'):continue
+        edit=human86(s)
+        if s.get('status') not in ('auto','manual') and not edit.get('num'):continue
+        d=s.get('direction86') or (s.get('review') or {}).get('direction') or s.get('dir')
+        n=normalized_number(edit.get('num') or s.get('prediction'))
+        if not n or d not in ('in','out'):continue
+        rows.append([int(s.get('end') or s['ts']),d,n])
+    return dict(rows=rows,more=len(records)>40,until=int(json.loads(records[39][0])['ts']) if len(records)>40 else 0)
+
+
 def registry13(v,a,save):
     fleet=a.get('scope')=='fleet'
     if a.get('scope') not in ('profiles','fleet'):return dict(error='invalid')
@@ -1288,12 +1310,20 @@ def registry13(v,a,save):
                 if total<=start or full:continue
                 # Bound even the double-encoded UTF-8 reply for older HA clients.
                 trial=json.dumps(rows+[r],ensure_ascii=False,separators=(',',':'))
-                if len(rows)>=10 or len(json.dumps(trial,ensure_ascii=False).encode())>3550:
+                if len(rows)>=10 or len(json.dumps(trial,ensure_ascii=False).encode())>3400:
                     full=True
                     continue
                 rows.append(r)
-            return dict(rows=rows,offset=start,total=total,gateRev=g['rev'],stamp14=details['stamp'] if fleet else '')
+            return dict(rows=rows,offset=start,total=total,gateRev=g['rev'],business16=g.get('business16','') if fleet else '',stamp14=details['stamp'] if fleet else '')
         op=a.get('operation')
+        if fleet and op=='business16':
+            name=person13(a.get('name'))
+            if name is None or len(name)>48:return dict(error='invalid')
+            if type(a.get('rev'))!=int or g['rev']!=a['rev']:return dict(error='v122stale')
+            rev=g.pop('rev')
+            g['business16']=name
+            v.db.execute("INSERT OR REPLACE INTO gate85 VALUES(1,?,?)",(rev+1,json.dumps(g)))
+            return dict(saved=True)
         prev=normalized_number(a.get('previous'))
         plate=normalized_number(a.get('plate'))
         if op not in ('create','edit','delete') or not plate:return dict(error='invalidNum')
@@ -2107,6 +2137,8 @@ def transmit(c,req):
             output(dict(error='Fel profil. Kontrollera installationen.'));return
         if op=='policy6':
             arg=req.get('example')
+            if isinstance(arg,dict) and arg.get('diagnostic')=='movements16' and req.get('action')=='read':
+                output(movements16(verify,arg));return
             if isinstance(arg,dict) and arg.get('diagnostic')=='registry13':
                 reply=registry13(verify,arg,req.get('action')=='save')
                 output(reply)
@@ -2371,7 +2403,7 @@ def edit_request(req):
         return reply
 
 SETTINGS=cfg
-# 0.14.0. All state is local. Source observations and human references are separate.
+# 0.16.0. All state is local. Source observations and human references are separate.
 from datetime import timedelta
 
 MIN_SCORE=float(SETTINGS.get("min_score",85))/100
@@ -2444,7 +2476,7 @@ class Policies:
                         self.rev+=1
                         self.current=draft
                 elif op!='read':raise ValueError("Okänd åtgärd.")
-                return dict(rev=self.rev,rules=self.current,movement=dict(motion_counts),ai=bool(OL),version='0.14.0')
+                return dict(rev=self.rev,rules=self.current,movement=dict(motion_counts),ai=bool(OL),version='0.16.0')
             except ValueError as exc:return dict(error=str(exc))
 
 def active_policy():
@@ -3079,7 +3111,7 @@ class Verifier:
         offset=max(0,min(int(req.get('offset',0)),max(0,(len(subset)-1)//6*6)))
         for s in subset[offset:offset+6]:
             s['time']=datetime.fromtimestamp(s['ts'],SITE_TZ).strftime('%H:%M:%S')
-        return dict(version='0.14.0',day=day,stats=stats,backlog=backlog,pending=queued,
+        return dict(version='0.16.0',day=day,stats=stats,backlog=backlog,pending=queued,
                     available=sorted({datetime.fromtimestamp(t,SITE_TZ).date().isoformat() for t in dates},reverse=True),
                     witnesses=len(WITNESSES),minimum=self.p.policies.current['minimum']/100,policy_rev=self.p.policies.rev,offset=offset,count=len(subset),rows=subset[offset:offset+6])
 

@@ -265,7 +265,7 @@ class LanguageSettings extends HTMLElement {
       button,select{padding:10px 14px;min-height:44px;border-radius:9px;font:inherit;max-width:100%;border:1px solid var(--divider-color,#9995)}
       select{flex:1;min-width:145px;background:var(--card-background-color,#fff);color:inherit}button{background:#007965;color:white;cursor:pointer;font-weight:500}button:disabled{opacity:.55;cursor:default}
       @media(max-width:550px){main{padding:16px}section{padding:16px}button{width:100%}}
-    </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.15.0</small><h1>${M.html("language")}</h1>
+    </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.16.0</small><h1>${M.html("language")}</h1>
     <section><h2><label for="ui">${M.html("ui")}</label></h2><p>${M.html("reloadHint")}</p>
     <div class="line"><select id="ui"></select><button id="apply">${M.html("apply")}</button></div>
     <dl><div><dt>${M.html("fallback")}</dt><dd>English</dd></div><div><dt>${M.html("timezone")}</dt><dd id="tz"></dd></div>
@@ -547,6 +547,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
       super();this.root=this.attachShadow({mode:'open'});this.history13=[];this.seq=0;
     }
     set hass(h){this.h=h}
+    catLabel16(k){return k==='house'&&this.business?this.business+' · '+T('r13house'):T('r13'+k)}
     get fleet(){return this.localName==='mechmind-gate85'}
     call(save,example){
       return this.h.callWS({type:'mechmind_live/rules',action:save?'save':'read',
@@ -575,13 +576,13 @@ customElements.define("mechmind-filter-audit",FilterAudit);
       label{display:block;font-weight:500;margin:13px 0}label input,label select{display:block;margin-top:5px;font-weight:400}
       input[readonly]{opacity:.75;background:var(--secondary-background-color)}form footer{justify-content:flex-end}
       [role=status]{color:var(--dim)}[role=alert]{color:var(--error-color,#b23d37)}:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}
-      @media(max-width:750px){main{padding:16px 12px}h2{font-size:21px}thead{display:none}table,tbody,tr,td{display:block}
+      @container(max-width:690px){main{padding:16px 12px}h2{font-size:21px}thead{display:none}table,tbody,tr,td{display:block}
       tr{padding:12px;border-bottom:1px solid var(--line)}tr:last-child{border:0}td{padding:4px;border:0;display:flex;gap:12px;justify-content:space-between;text-align:right}
       td:not(:last-child)::before{content:attr(data-label);color:var(--dim);font-weight:400;letter-spacing:0;text-align:left}
       .actions button{flex:1;min-height:42px}.actions{margin-top:6px}.bar input{flex-basis:100%}}
       `);
       const main=el('main'),head=el('header'),bar=el('div','','bar');
-      this.categories=['unset','supplier','courier','mechanic','private','friend','company','delivery','other'];
+      this.categories=['unset','supplier','courier','mechanic','private','friend','company','house','loan','delivery','other'];
       this.btn=(text,action,cls='')=>{let b=el('button',text,cls);b.type='button';b.onclick=action;return b};
       this.add=this.btn('+ '+T('r13add'),()=>this.form(null), 'primary');
       head.append(el('h2',T(this.fleet?'gOwn':'r13title')),this.add);
@@ -599,6 +600,23 @@ customElements.define("mechmind-filter-audit",FilterAudit);
       this.status=el('div');this.status.setAttribute('role','status');
       this.content=el('div');this.dialog=el('dialog');
       main.append(head,el('p',T(this.fleet?'r13fleetHelp':'r13help')),bar,this.status,this.content,this.dialog);
+      if(this.fleet){
+        const company=el('form','','bar'),name=this.name16=el('input'),label=el('label',T('p16company'));
+        name.setAttribute('aria-label',T('p16company'));name.maxLength=48;name.disabled=true;label.append(name);label.style.flex='1 1 190px';
+        const save=this.save16=el('button',T('save'),'primary');save.type='submit';save.disabled=true;
+        name.oninput=()=>{this.editing16=true;save.disabled=false};
+        company.append(label,save);main.insertBefore(company,bar);
+        company.onsubmit=async ev=>{
+          ev.preventDefault();save.disabled=name.disabled=true;
+          try{
+            const r=await this.call(true,{operation:'business16',name:name.value.trim(),rev:this.companyRev});
+            if(!r.saved){this.status.textContent=T(r.error||'invalid');this.editing16=false;return}
+            this.editing16=false;await this.load(0,T('gSaved'));
+          }catch{this.status.textContent=T('offline')}
+          finally{name.disabled=false;save.disabled=!this.editing16}
+        };
+      }
+
       root.replaceChildren(style,main);
     }
     async load(offset=0,notice=''){
@@ -611,6 +629,11 @@ customElements.define("mechmind-filter-audit",FilterAudit);
         if(seq!==this.seq)return;
         if(!Array.isArray(data.rows))throw Error();
         if(offset&&!data.rows.length)return this.load(0);
+        if(this.fleet){
+          this.business=data.business16||'';
+          if(!this.editing16){this.name16.disabled=false;this.name16.value=this.business;this.companyRev=data.gateRev}
+          this.cat.querySelector('option[value="house"]').textContent=this.catLabel16('house');
+        }
         this.gateRev=data.gateRev;this.status.textContent=notice;this.add.disabled=false;this.draw(data);
       }catch{if(seq===this.seq)this.status.textContent=T('offline')}
     }
@@ -620,7 +643,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
       for(const k of cols)titles.append(el('th',T(k)));titles.append(el('th'));thead.append(titles);table.append(thead,tbody);
       for(const row of d.rows){
         const tr=el('tr'),f=row.fields||{};
-        const cells=this.fleet?[row.plate,T('r13'+row.category),row.owner,row.driver]:[row.plate,f.make,f.model,f.color?T(f.color):''];
+        const cells=this.fleet?[row.plate,this.catLabel16(row.category),row.owner,row.driver]:[row.plate,f.make,f.model,f.color?T(f.color):''];
         cells.forEach((v,i)=>{
           const td=el('td');td.dataset.label=T(cols[i]);td.append(el('span',v||'—',this.fleet&&i===1?'chip':''));
           if(row.own&&i===0)td.append(' ',el('span',T('v12own'),'chip'));
@@ -656,7 +679,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
         const plate=field('plate','plate',row?.plate,null,24);plate.required=true;plate.readOnly=!!row&&this.fleet;
         plate.oninput=()=>{plate.value=plate.value.toUpperCase()};
         if(this.fleet){
-          field('category','r13category',row?.category||'unset',this.categories.map(k=>[k,T('r13'+k)]));
+          field('category','r13category',row?.category||'unset',this.categories.map(k=>[k,this.catLabel16(k)]));
           field('owner','r13owner',row?.owner);field('driver','r13driver',row?.driver);
         }else{
           field('make','make',row?.fields.make,null,48);field('model','model',row?.fields.model,null,48);
@@ -690,7 +713,73 @@ customElements.define("mechmind-filter-audit",FilterAudit);
   customElements.define('mechmind-register13',VehicleRegister13);
 
   // Live state comes only from the selected HA entities. Simulation never writes events.
+  function within16(e,rows,windowMinutes){
+    return rows.filter(([ts])=>Math.abs(ts-e.ts)<=60*windowMinutes)
+      .sort((a,b)=>Math.abs(a[0]-e.ts)-Math.abs(b[0]-e.ts));
+  }
   class Presence15 extends HTMLElement {
+    disconnectedCallback(){this.stopLog()}
+    connectedCallback(){if(this.data&&!this.parentElement?.hidden)this.openLog()}
+    stopLog(){clearInterval(this.clock);this.clock=null;this.run16=(this.run16||0)+1}
+    openLog(){
+      this.stopLog();
+      if(!this.data||!this.logBox)return;
+      this.refresh16();
+      this.clock=setInterval(()=>{if(!document.hidden&&!this.parentElement?.hidden)this.refresh16()},30000);
+    }
+    async refresh16(){
+      const seq=this.run16;
+      if(this.fetching16===seq)return;
+      this.fetching16=seq;
+      const out=this.logBox;
+      try{
+        const {events,rev}=await this.call('history');
+        if(seq!==this.run16)return;
+        if(rev!==this.data.rev){out.textContent=T('stale');return}
+        if(!events.length){
+          out.textContent=T('p16empty');
+          if(this.data.phones.some(p=>p.record)&&this.tested!==seq){
+            const r=await this.h.callWS({type:'mechmind_live/rules',action:'read',example:{diagnostic:'movements16',offset:0}});
+            if(seq!==this.run16)return;
+            if(Array.isArray(r.rows))this.tested=seq;
+            else out.textContent=T('p16missing');
+          }
+          return
+        }
+        let moves=[],error=false;
+        try{
+          const cutoff=events.at(-1).ts-this.data.window*60;
+          for(let offset=0;offset<=10000;offset+=40){
+            const reply=await this.h.callWS({type:'mechmind_live/rules',action:'read',example:{diagnostic:'movements16',offset}});
+            if(seq!==this.run16)return;
+            if(!Array.isArray(reply.rows))throw Error();
+            moves.push(...reply.rows);
+            if(!reply.more||reply.until<cutoff)break;
+            if(offset===10000)error=true;
+          }
+        }catch{error=true}
+        if(seq!==this.run16)return;
+        const area=mac=>mac?(this.data.aps.find(a=>a.mac===mac)?.area||'AP')+' · '+mac.slice(-5):T('p15away');
+        const time=ts=>new Intl.DateTimeFormat(M.lang,{timeZone:M.tz,day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(ts*1000);
+        const fragment=document.createDocumentFragment();
+        if(error)fragment.append(make('p',T('p16missing')));
+        for(const e of events){
+          const p=this.data.phones.find(p=>p.entity===e.entity);
+          if(!p)continue;
+          const row=make('article'), matches=within16(e,moves,this.data.window);
+          row.append(make('small',time(e.ts)+' · '+p.name),make('strong',area(e.src)+' → '+area(e.dst)));
+          if(!matches.length&&!error)row.append(make('small',T('p16no')));
+          for(const [stamp,dir,num] of matches){
+            const delta=Math.round(stamp-e.ts);
+            row.append(make('div',[num,T('p16'+dir),time(stamp),(delta>0?'+':'')+delta+' s',p.plate===num?T('p16linked'):T('p16near')].join(' · ')));
+          }
+          fragment.append(row);
+        }
+        out.replaceChildren(fragment);
+      }catch{if(seq===this.run16)out.textContent=T('offline')}
+      finally{if(seq===this.fetching16)this.fetching16=null}
+    }
+
     constructor(){
       super();this.r=this.attachShadow({mode:'open'});
       this.r.innerHTML=`<style>
@@ -708,7 +797,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
         button:disabled{opacity:.55;cursor:default}input[type=checkbox]{width:18px;min-height:18px;vertical-align:middle}
         footer{align-items:center}output{font-weight:500}form[aria-busy=true]{pointer-events:none;opacity:.7}
         @media(max-width:600px){main{padding:15px 10px 50px}label{flex-basis:100%}section{padding:12px}}
-      </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.15.0</small><header><h1></h1></header><div id="body"></div><output role="status"></output></main>`;
+      </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.16.0</small><header><h1></h1></header><div id="body"></div><output role="status"></output></main>`;
       this.body=this.r.querySelector('#body');this.note=this.r.querySelector('output');
       this.r.querySelector('h1').textContent=T('p15title');
       this.r.querySelector('header').append(this.button(T('reload'),()=>this.load()));
@@ -760,6 +849,11 @@ customElements.define("mechmind-filter-audit",FilterAudit);
     render(){
       const d=this.data,b=this.body;b.replaceChildren();this.last=null;
       this.live=make('div');b.append(make('p',T('p15help')),this.live);this.status();
+      const log=make('section'),top=make('header');
+      top.append(make('h2',T('p16log')),this.button(T('reload'),()=>this.refresh16()));
+      this.logBox=make('div',T('loading'));this.logBox.style.cssText='max-height:450px;overflow:auto';
+      log.append(top,make('p',T('p16hint')),this.logBox);b.append(log);
+      if(!this.parentElement?.hidden)this.openLog();
       const f=make('form'),list=make('datalist');list.id='v15';f.append(list);b.append(f);this.fleet(list);
       const section=k=>{const box=make('section');box.append(make('h2',T(k)));f.append(box);return box};
       const field=(row,k,v='',type='text')=>{
@@ -780,6 +874,8 @@ customElements.define("mechmind-filter-audit",FilterAudit);
         if(p.entity&&!d.choices.includes(p.entity))obj.entity.append(new Option(p.entity+' · '+T('offline'),p.entity));
         obj.entity.value=p.entity||'';
         obj.plate=field(box,'p15plate',p.plate);obj.plate.required=false;obj.plate.maxLength=16;obj.plate.setAttribute('list',list.id);
+        obj.record=field(box,'p16record','','checkbox');obj.record.required=false;obj.record.checked=!!p.record;
+        obj.entity.onchange=()=>{obj.record.checked=false};
         box.append(del);return obj
       };
       d.phones.forEach(phone);phones.append(this.button(T('add'),()=>phone({}).name.focus()));
@@ -796,7 +892,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
       f.oninput=()=>{this.note.textContent=T('gDirty')};
       f.onsubmit=async ev=>{
         ev.preventDefault();if(this.busy)return;
-        const fields={window:+win.value,phones:this.phones.map(p=>({entity:p.entity.value,name:p.name.value,plate:p.plate.value.replace(/[ -]/g,'').toUpperCase()})),aps:this.aps.map(a=>({mac:a.mac.value,area:a.area.value}))};
+        const fields={window:+win.value,phones:this.phones.map(p=>({entity:p.entity.value,name:p.name.value,record:p.record.checked,plate:p.plate.value.replace(/[ -]/g,'').toUpperCase()})),aps:this.aps.map(a=>({mac:a.mac.value,area:a.area.value}))};
         this.busy=true;save.disabled=true;f.setAttribute('aria-busy','true');
         try{this.data=await this.call('save',{rev:d.rev,fields});this.render();this.note.textContent=T('gSaved')}
         catch(err){this.note.textContent=T(err.code==='stale'?'stale':err.code==='invalid'?'p15invalid':'offline')}
@@ -830,21 +926,26 @@ customElements.define("mechmind-filter-audit",FilterAudit);
       nav{background:var(--card-background-color);border-bottom:1px solid var(--divider-color,#8090aa55);justify-content:safe center;gap:0;flex-shrink:0}
       button{cursor:pointer;min-height:51px;flex:0 1 190px;background:transparent;color:var(--secondary-text-color);font:500 15px Roboto,Arial,sans-serif;border:0;border-bottom:3px solid transparent;display:flex;align-items:center;justify-content:center;gap:9px}
       button[aria-selected=true]{color:var(--primary-text-color);border-color:#119d87;background:#119d8712}
-      [role=tabpanel]{flex:1;overflow:auto;min-height:0} [hidden]{display:none!important}
+      [role=tabpanel]{flex:1;overflow:auto;min-height:0}
+      [data-part=flow],[data-part=connections],[data-part=sim]{display:block;height:auto;overflow:visible}
+      [data-part=sim],[data-part=connections]{border-top:1px solid var(--divider-color)}
+      .columns16{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;margin:0 auto;width:100%;max-width:2240px}
+      .columns16>*{min-width:0;container-type:inline-size}
+      .columns16>*+*{border-inline-start:1px solid var(--divider-color)}
+      @media(max-width:1100px){.columns16{grid-template-columns:1fr}}
+      nav button{padding-inline:10px;flex-basis:230px;line-height:1.2}
+       [hidden]{display:none!important}
       @media(max-width:1080px){nav{overflow-x:auto;justify-content:flex-start}button{flex:1 0 auto;gap:3px;font-size:12px;padding:2px 9px}ha-icon{display:none}}
       </style>
       <header><ha-menu-button></ha-menu-button>MechMind · Admin</header>
       <nav role="tablist" aria-label="Administration">
-        <button role="tab" data-key="flow"><ha-icon icon="mdi:map-marker-path"></ha-icon>${M.html("flows")}</button>
-        <button role="tab" data-key="sim"><ha-icon icon="mdi:play-circle-outline"></ha-icon>${M.html("sim")}</button>
+        <button role="tab" data-key="flow"><ha-icon icon="mdi:map-marker-path"></ha-icon>${M.html("p16flow")}</button>
         <button role="tab" data-key="rules"><ha-icon icon="mdi:tune-variant"></ha-icon>${M.html("rules")}</button>
         <button role="tab" data-key="portals"><ha-icon icon="mdi:cctv"></ha-icon>${M.html("ports10")}</button>
-        <button role="tab" data-key="register"><ha-icon icon="mdi:car-multiple"></ha-icon>${M.html("r13title")}</button>
-        <button role="tab" data-key="gate"><ha-icon icon="mdi:garage"></ha-icon>${M.html("gOwn")}</button>
+        <button role="tab" data-key="register"><ha-icon icon="mdi:car-multiple"></ha-icon>${M.html("p16vehicles")}</button>
         <button role="tab" data-key="presence"><ha-icon icon="mdi:wifi"></ha-icon>${M.html("p15title")}</button>
         <button role="tab" data-key="audit"><ha-icon icon="mdi:filter-check-outline"></ha-icon>${M.html("auTitle")}</button>
-        <button role="tab" data-key="connections"><ha-icon icon="mdi:lan-connect"></ha-icon>${M.html("connections")}</button>
-        <button role="tab" data-key="settings"><ha-icon icon="mdi:cog-outline"></ha-icon>${M.html("settings")}</button>
+        <button role="tab" data-key="settings"><ha-icon icon="mdi:cog-outline"></ha-icon>${M.html("p16settings")}</button>
       </nav>`;
       this.menu=this.r.querySelector("ha-menu-button");this.tabs=[...this.r.querySelectorAll("button")];
       this.views={};
@@ -858,41 +959,50 @@ customElements.define("mechmind-filter-audit",FilterAudit);
       this.h=h;this.menu.hass=h;
       if(!h?.user?.is_admin)return;
       if(!this.current)this.show(location.hash==="#presence"?"presence":location.hash==="#fordonsregister"?"register":location.hash==="#portar"?"portals":location.hash==="#egna-fordon"?"gate":location.hash==="#connections"?"connections":location.hash==="#audit"?"audit":location.hash==="#settings"?"settings":this.localName==="mechmind-admin-rules"?"rules":"flow");
-      for(const view of Object.values(this.views))if(view.firstElementChild)view.firstElementChild.hass=h;
+      for(const view of Object.values(this.views))for(const node of view.querySelectorAll("[data-part]"))node.hass=h;
     }
     async show(key){
       if(!this.h?.user?.is_admin)return;
-      this.current=key;
-      for(const b of this.tabs){b.setAttribute("aria-selected",String(b.dataset.key===key));b.tabIndex=b.dataset.key===key?0:-1}
-      for(const [k,v] of Object.entries(this.views))v.hidden=k!==key;
-      let view=this.views[key];
+      const group=({sim:'flow',gate:'register',connections:'settings'})[key]||key;
+      this.current=group;
+      for(const b of this.tabs){b.setAttribute("aria-selected",String(b.dataset.key===group));b.tabIndex=b.dataset.key===group?0:-1}
+      for(const [k,v] of Object.entries(this.views))v.hidden=k!==group;
+      if(group!=='presence')this.views.presence?.firstElementChild?.stopLog();
+      let view=this.views[group];
       if(!view){
-        view=this.views[key]=make("div");view.setAttribute("role","tabpanel");this.r.append(view);
+        view=this.views[group]=make("div");view.setAttribute("role","tabpanel");this.r.append(view);
+        if(group==='register')view.className='columns16';
         try{
-          if(key==="flow"&&!customElements.get("mechmind-flow-editor8"))await import("/mechmind_live_assets/editor.js?v=0150");
-          if(key==="connections"&&!customElements.get("mechmind-workshop"))await import("/mechmind_live_assets/workshop.js?v=0150");
-          const node=make({presence:"mechmind-presence15",portals:"mechmind-portals10",register:"mechmind-register13",gate:"mechmind-gate85",audit:"mechmind-filter-audit",flow:"mechmind-flow-editor8",sim:"mechmind-sim-panel",rules:"mechmind-rules",connections:"mechmind-workshop",settings:"mechmind-settings8"}[key]);
-          node.setAttribute("embedded","");view.append(node);node.hass=this.h;
-          if(key==="settings"){
-            node.modified=()=>{const f=this.views.flow?.firstElementChild, r=this.views.rules?.firstElementChild;
-              return !!(f?.dirty||r?.busy||(r?.saved&&!r.el("save").disabled))};
-            node.onSaved=data=>{const r=this.views.rules?.firstElementChild;if(r?.saved)r.run("read")};
+          if(group==="flow"&&!customElements.get("mechmind-flow-editor8"))await import("/mechmind_live_assets/editor.js?v=0160");
+          if(group==="settings"&&!customElements.get("mechmind-workshop"))await import("/mechmind_live_assets/workshop.js?v=0160");
+          for(const part of ({flow:['flow','sim'],register:['register','gate'],settings:['settings','connections']}[group]||[group])){
+            const node=make({presence:"mechmind-presence15",portals:"mechmind-portals10",register:"mechmind-register13",gate:"mechmind-gate85",audit:"mechmind-filter-audit",flow:"mechmind-flow-editor8",sim:"mechmind-sim-panel",rules:"mechmind-rules",connections:"mechmind-workshop",settings:"mechmind-settings8"}[part]);
+            node.dataset.part=part;node.setAttribute("embedded","");view.append(node);node.hass=this.h;
+            if(part==='settings'){
+              node.modified=()=>{const f=this.views.flow?.firstElementChild,r=this.views.rules?.firstElementChild;
+                return !!(f?.dirty||r?.busy||(r?.saved&&!r.el("save").disabled))};
+              node.onSaved=()=>{const r=this.views.rules?.firstElementChild;if(r?.saved)r.run("read")};
+            }
           }
-        }catch(e){view.textContent=T("offline");return}
+        }catch{view.textContent=T("offline");return}
       }
-      if(key==="settings")view.firstElementChild?.sync();
-      if(key==="portals"&&!view.firstElementChild?.shown)view.firstElementChild?.load();
-      if(key==="gate"||key==="register")view.firstElementChild?.load();
-      if(key==="presence"&&!view.firstElementChild?.data)view.firstElementChild?.load();
-      if(key==="audit")view.firstElementChild?.load();
-      if(key==="sim"){
-        view.firstElementChild?.act("read");
+      if(group==='settings')view.firstElementChild?.sync();
+      if(group==='portals'&&!view.firstElementChild?.shown)view.firstElementChild?.load();
+      if(group==='register')for(const v of view.children)v.load();
+      if(group==='presence'){
+        const v=view.firstElementChild;
+        if(!v.data)v.load();else v.openLog();
+      }
+      if(group==='audit')view.firstElementChild?.load();
+      if(group==='flow'){
+        view.querySelector('[data-part="sim"]')?.act("read");
         if(!view.querySelector(".door-test")){
           const link=make('button',T('ports10')+' · '+T('test10')+' ↗','door-test');
           link.style.cssText='display:block;margin:14px auto;padding:10px 16px;border:1px solid var(--divider-color);border-radius:8px;color:var(--primary-text-color);background:var(--card-background-color);cursor:pointer';
           link.onclick=()=>this.show("portals");view.append(link);
         }
       }
+      if(group!==key)view.querySelector('[data-part="'+key+'"]')?.scrollIntoView({block:'start'});
     }
   }
   customElements.define("mechmind-admin",Admin);

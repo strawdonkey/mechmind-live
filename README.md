@@ -2,14 +2,24 @@
 
 A local Home Assistant integration for workshops. It pairs a Frigate license plate reading with two zone observations from the same camera and track. One crossing produces one local Home Assistant event.
 
-**Experimental pilot · 0.15.0 · Apache 2.0**
+**Experimental pilot · 0.16.0 · Apache 2.0**
 The tracking logic has offline tests. The simulator and dashboard have been exercised in Home Assistant. Live verification with real camera traffic is pending. No MechMind account is required.
 
 [Kom igång på svenska](STARTA.md) · [Frigate MQTT](https://docs.frigate.video/integrations/mqtt/) · [License](LICENSE)
 
-## Presence and devices in 0.15.0
+## Local movement history and fleet categories in 0.16.0
 
-This optional admin tab reads the current state of selected UniFi trackers. The AI worker remains at 0.14.0. No new container or router credentials in MechMind are required.
+Upgrade the integration and its worker together. The public installation uses the workshop profile and its generated Compose configuration. Keep existing storage mounts. The vehicle matcher needs worker 0.16.0. No update to Frigate is required.
+
+- **Vehicle register & own vehicles** shows two independent registers on one page. Under own vehicles, save your company name to label the company fleet category. Loan vehicles have a separate category. Existing employee records keep their previous internal key. Marking a vehicle as own still excludes it from export regardless of category.
+- **Settings & connections** contains language, AI settings and connections. The simulator is below the flow editor.
+- **Presence & devices** has a per-phone recording checkbox, off until explicitly selected. Review any employee monitoring requirements before enabling it. Enable only the intended tracker. The first state, unavailable states and unchanged APs do not create a transition. A Wi-Fi association is not a GPS position.
+- A private Home Assistant store holds at most 500 connection changes, disconnections and access point changes for about 72 hours (cleanup every ten minutes and before display). Standard HA history, backups and UniFi retention are separate. Logging continues while the admin page is closed. Aliases, plate links and AP names use current settings. Removing a phone from logging hides its rows while normal expiration continues.
+- The admin page checks for updates every 30 seconds when visible. It compares each transition with the latest verified vehicle records within the saved time window before and after the network timestamp, including eligible manual corrections. It shows multiple candidates and the signed time difference. A plus sign means the car event followed the phone event. Duplicates, tests and unverified movements are excluded. The comparison runs when viewing the log and does not transmit phone identifiers to the worker or app. A match is neither proof of who drove nor an automatic test-drive record.
+
+## Presence and devices
+
+This optional admin tab reads the current state of selected UniFi trackers. UniFi credentials stay in Home Assistant.
 
 1. Add [UniFi Network](https://www.home-assistant.io/integrations/unifi/) to Home Assistant with a dedicated local read-only account. Use a trusted certificate. Review which clients HA discovers, enables and retains.
 2. Enable the intended phone's device tracker. Verify its network-specific address. A rotating address can break the association.

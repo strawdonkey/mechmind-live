@@ -120,7 +120,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
         const result=await h.callWS({type:'mechmind_live/rules',action:'read',
           example:{diagnostic:'registry13',scope:'fleet',offset}});
         if(result.stamp14!==stamp||!Array.isArray(result.rows))throw Error('changed');
-        for(const row of result.rows)rows.set(row.plate,row);
+        rows.business16=result.business16||"";for(const row of result.rows)rows.set(row.plate,row);
         offset+=result.rows.length;
         if(offset>=result.total)return rows;
         if(!result.rows.length)throw Error('incomplete');
@@ -131,7 +131,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
     task.catch(()=>{if(cached14?.task===task)cached14=undefined});
     return task;
   }
-  const categories14=['supplier','courier','mechanic','private','friend','company','delivery','other','unset'];
+  const categories14=['supplier','courier','mechanic','private','friend','company','house','loan','delivery','other','unset'];
   function showParty14(h,stamp,row,box){
     const plate=String(row.num||'').replace(/[ -]/g,'').toUpperCase();
     box.className='party14';
@@ -140,7 +140,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
       if(!box.isConnected)return;
       const data=entries.get(plate);
       if(!data)throw Error('missing');
-      box.replaceChildren(elem('strong','',T('r13'+data.category)));
+      box.replaceChildren(elem('strong','',data.category==='house'&&entries.business16?entries.business16+' · '+T('r13house'):T('r13'+data.category)));
       for(const field of ['owner','driver']){
         if(data[field])box.append(elem('span','',T('r13'+field)+' · '+data[field]));
       }
@@ -323,6 +323,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
         hide.onchange=()=>{if(hide.checked&&category.value==='mechanic')category.value='';submit('hide14')};
         directory14(this.h,f.stamp14).then(rows=>{
           if(!fields.isConnected)return;
+          if(rows.business16)category.querySelector('option[value="house"]').textContent=rows.business16+' · '+T('r13house');
           for(const k of ['owner','driver']){
             const id=k+'14',c=controls[id],names=new Map();
             for(const r of rows.values())if(r[id]&&r[k])names.set(r[id],r[k]);
@@ -779,7 +780,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
       `);
       this.shadowRoot.replaceChildren(css,main);
       const menu=elem("ha-menu-button");menu.hass=this.h;
-      title.append(elem("small","muted","MECHMIND LIVE  /  0.15.0"),elem("h2","",edit?T("configure"):f.name));
+      title.append(elem("small","muted","MECHMIND LIVE  /  0.16.0"),elem("h2","",edit?T("configure"):f.name));
       nav.append(menu,title);
       if(!edit || f.name)nav.append(button(edit?T("log"):T("settings"),()=>this.render(!edit)));
       main.append(nav);

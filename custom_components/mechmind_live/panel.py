@@ -127,7 +127,7 @@ async def rules(hass, connection, msg):
             result = await done
         connection.send_result(msg["id"], result)
     except Exception:
-        connection.send_error(msg["id"], "offline", "Svar saknas. Läs in igen och kontrollera MQTT och worker 0.14.0.")
+        connection.send_error(msg["id"], "offline", "Svar saknas. Läs in igen och kontrollera MQTT och worker 0.16.0.")
     finally:
         if unsubscribe is not None:
             unsubscribe()
@@ -172,6 +172,100 @@ def simulator(hass, connection, msg):
 
 # Admin-only configuration. No phone history, credentials or inferred trips are stored.
 PRESENCE_KEY = "mechmind_live.presence"
+
+
+# 0.16.0: HA-private radio transitions. No person data goes to MQTT or the worker.
+JOURNAL16 = PRESENCE_KEY + ".journal"
+MAX_AGE16 = 72 * 3600
+
+
+def radio16(state):
+    import re
+    if not state or state.attributes.get("restored"):
+        return None
+    if state.state == "not_home":
+        return ""
+    if state.state != "home":
+        return None
+    mac = str(state.attributes.get("ap_mac", "")).lower().replace("-", ":")
+    return mac if re.fullmatch(r"(?:[a-f0-9]{2}:){5}[a-f0-9]{2}", mac) else None
+
+
+def transition16(before, after):
+    a, b = radio16(before), radio16(after)
+    if a is None or b is None or a == b:
+        return None
+    return (a, b)
+
+
+class RadioJournal:
+    """Track only explicitly enabled device trackers. No initial or restored state event."""
+    def __init__(self, hass):
+        self.hass = hass
+        self.store = Store(hass, 1, JOURNAL16, private=True)
+        self.rows = []
+        self.off = None
+        self.targets = {}
+
+    async def start(self, config):
+        from datetime import timedelta
+        from homeassistant.helpers.event import async_track_time_interval
+        self.rows = (await self.store.async_load() or {}).get("rows", [])
+        self.trim()
+        self.configure(config)
+        async_track_time_interval(self.hass, self.trim, timedelta(minutes=10))
+
+    @callback
+    def trim(self, *_):
+        import time
+        cutoff = time.time() - MAX_AGE16
+        recent = [row for row in self.rows if row["ts"] >= cutoff][-500:]
+        if len(recent) != len(self.rows):
+            self.rows = recent
+            self.flush()
+
+    @callback
+    def flush(self):
+        self.store.async_delay_save(lambda: {"rows": list(self.rows)}, 2)
+
+    @callback
+    def configure(self, config):
+        from homeassistant.helpers.event import async_track_state_change_event
+        if self.off:
+            self.off()
+            self.off = None
+        self.targets = {p["entity"]: p["binding"] for p in config.get("phones", [])
+                        if p.get("record") and p.get("binding")}
+        if self.targets:
+            self.off = async_track_state_change_event(self.hass, list(self.targets), self.changed)
+
+    @callback
+    def changed(self, event):
+        from homeassistant.helpers import entity_registry as er
+        if not self.hass.is_running:
+            return
+        entity = event.data["entity_id"]
+        entry = er.async_get(self.hass).async_get(entity)
+        if not entry or entry.platform != "unifi" or self.targets.get(entity) != entry.id:
+            return
+        move = transition16(event.data.get("old_state"), event.data.get("new_state"))
+        if not move:
+            return
+        ts = event.time_fired.timestamp()
+        row = dict(ts=ts, binding=entry.id, src=move[0], dst=move[1])
+        if row in self.rows[-10:]:
+            return
+        self.rows.append(row)
+        self.trim()
+        self.flush()
+
+    @callback
+    def history(self, config):
+        self.trim()
+        names = {p["binding"]: p["entity"] for p in config.get("phones", [])
+                 if p.get("binding") and self.targets.get(p["entity"]) == p["binding"]}
+        return [dict(ts=r["ts"], entity=names[r["binding"]], src=r["src"], dst=r["dst"])
+                for r in reversed(self.rows) if r["binding"] in names]
 
 
 def clean_presence(data, allowed):
@@ -229,7 +323,7 @@ def simulate_presence(kind, minutes, window, assigned):
 
 @websocket_api.websocket_command({
     vol.Required("type"): "mechmind_live/presence",
-    vol.Required("action"): vol.In(["read", "save", "simulate"]),
+    vol.Required("action"): vol.In(["read", "save", "simulate", "history"]),
     vol.Optional("fields"): dict,
     vol.Optional("rev"): int,
     vol.Optional("kind"): str,
@@ -245,6 +339,10 @@ async def presence(hass, connection, msg):
     async with lock:
         data = await store.async_load() or {"rev": 0, "window": 5, "phones": [], "aps": []}
         try:
+            journal = hass.data[JOURNAL16]
+            if msg["action"] == "history":
+                connection.send_result(msg["id"], {"rev": data["rev"], "events": journal.history(data)})
+                return
             if msg["action"] == "simulate":
                 result = simulate_presence(msg.get("kind"), msg.get("minutes"), data["window"], msg.get("assigned"))
                 connection.send_result(msg["id"], result)
@@ -259,9 +357,16 @@ async def presence(hass, connection, msg):
                     connection.send_error(msg["id"], "stale", "Reload")
                     return
                 saved = clean_presence(msg.get("fields", {}), choices)
+                for phone, fields in zip(saved["phones"], msg["fields"]["phones"], strict=True):
+                    if fields.get("record") is True:
+                        phone["record"] = True
+                        phone["binding"] = registry.async_get(phone["entity"]).id
                 data = dict(saved, rev=data["rev"] + 1)
                 await store.async_save(data)
-            connection.send_result(msg["id"], dict(data, choices=choices))
+                journal.configure(data)
+            public = dict(data, choices=choices)
+            public["phones"] = [{k: v for k, v in p.items() if k != "binding"} for p in data["phones"]]
+            connection.send_result(msg["id"], public)
         except ValueError:
             connection.send_error(msg["id"], "invalid", "Check entries")
 
@@ -269,6 +374,8 @@ async def presence(hass, connection, msg):
 async def register(hass):
     import asyncio
     hass.data[PRESENCE_KEY] = (Store(hass, 1, PRESENCE_KEY, private=True), asyncio.Lock())
+    hass.data[JOURNAL16] = RadioJournal(hass)
+    await hass.data[JOURNAL16].start(await hass.data[PRESENCE_KEY][0].async_load() or {})
     websocket_api.async_register_command(hass, presence)
     websocket_api.async_register_command(hass, simulator)
     websocket_api.async_register_command(hass, rules)
@@ -286,16 +393,16 @@ async def register(hass):
     await panel_custom.async_register_panel(
         hass, frontend_url_path="mechmind-live", webcomponent_name="mechmind-admin-8",
         sidebar_title="MechMind · Admin", sidebar_icon="mdi:tune-variant",
-        module_url="/mechmind_live_assets/bootstrap.js?v=0150", require_admin=True, embed_iframe=False,
+        module_url="/mechmind_live_assets/bootstrap.js?v=0160", require_admin=True, embed_iframe=False,
     )
     await panel_custom.async_register_panel(
         hass, frontend_url_path="mechmind-workshop", webcomponent_name="mechmind-workshop-8",
         sidebar_title="MechMind · Verkstad", sidebar_icon="mdi:garage-variant",
-        module_url="/mechmind_live_assets/bootstrap.js?v=0150", require_admin=True,
+        module_url="/mechmind_live_assets/bootstrap.js?v=0160", require_admin=True,
         embed_iframe=False,
     )
     await panel_custom.async_register_panel(
         hass, frontend_url_path="mechmind-regler", webcomponent_name="mechmind-rules-8",
-        module_url="/mechmind_live_assets/bootstrap.js?v=0150", require_admin=True,
+        module_url="/mechmind_live_assets/bootstrap.js?v=0160", require_admin=True,
         embed_iframe=False,
     )
