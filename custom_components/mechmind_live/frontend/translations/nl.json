@@ -635,7 +635,7 @@
   "r13removeOwn": "Uitsluiting, eigenaar en chauffeur verwijderen? Nieuwe passages kunnen naar MechMind App worden gestuurd.",
   "r13empty": "Geen voertuigen",
   "r13exists": "Kenteken bestaat al.",
-  "r13limit": "Maximaal 60 eigen voertuigen.",
+  "r13limit": "Maximaal 500 eigen voertuigen.",
   "r13supplier": "Leverancier",
   "r13courier": "Koeriersdienst",
   "r13private": "Particulier",
@@ -690,5 +690,17 @@
   "p16out": "Uit",
   "p16vehicles": "Register en eigen voertuigen",
   "p16settings": "Instellingen en verbindingen",
-  "p16flow": "Stromen en simulator"
+  "p16flow": "Stromen en simulator",
+  "p17tab": "Personen en bedrijven",
+  "p17person": "Persoon",
+  "p17company": "Bedrijf",
+  "p17role": "Rol",
+  "p17devices": "Apparaten",
+  "p17help": "Koppel hier apparaten. Registratie blijft ongewijzigd en wordt beheerd bij Aanwezigheid.",
+  "p17linked": "Ontkoppel eerst voertuigen, apparaten en personen.",
+  "p17invalid": "Controleer naam en bestaande koppelingen.",
+  "p17find": "Zoek naam, bedrijf of apparaat",
+  "p17legacy": "Vrije tekst",
+  "p17info": "Kies eigenaar en eventuele vaste bestuurder bij Eigen voertuigen. Wijzig daar ook de bedrijfsnaam.",
+  "p17fleet": "Kies een vermelding of laat leeg. Voeg namen toe bij Personen en bedrijven."
 }

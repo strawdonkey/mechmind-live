@@ -2,10 +2,22 @@
 
 A local Home Assistant integration for workshops. It pairs a Frigate license plate reading with two zone observations from the same camera and track. One crossing produces one local Home Assistant event.
 
-**Experimental pilot · 0.16.0 · Apache 2.0**
+**Experimental pilot · 0.17.0 · Apache 2.0**
 The tracking logic has offline tests. The simulator and dashboard have been exercised in Home Assistant. Live verification with real camera traffic is pending. No MechMind account is required.
 
 [Kom igång på svenska](STARTA.md) · [Frigate MQTT](https://docs.frigate.video/integrations/mqtt/) · [License](LICENSE)
+
+## People and companies in 0.17.0
+
+Upgrade both the Home Assistant integration and its local worker, keeping the existing database volume and HA storage. Back up both before upgrading. No Frigate or cloud account changes are required.
+
+1. In **Vehicle register & own vehicles**, save the workshop name. It becomes a selectable company. The workshop name is edited here.
+2. In **People & companies**, create supplier and courier companies. Add people only if needed. Each record has one role. An employee or friend can be linked to one company. Use the role filter to list suppliers. Separate IDs distinguish identical names.
+3. In **Own vehicles**, select an owner (a person or company) and optionally one regular driver. Leave the driver blank for a shared vehicle. Use a separate category for loan vehicles. All vehicles in this list, including any supplier vehicles added here, are excluded from future app transfer. Adding only a company or a person creates no vehicle exclusion. Old free text is retained until explicitly replaced. A saved driver is a default contact, never evidence of who drove.
+4. Under a person's **Devices**, add a label and optionally select an enabled UniFi tracker. Multiple devices are supported (up to 32 per person). Each selected tracker may be linked once. This does not enable tracking or alter existing Presence settings. Removing a directory link does not disable a separate Presence rule. Remove links before deleting entries.
+5. The local worker holds the directory and fleet references. Admin requests and replies use the local MQTT broker without retention. Restrict broker access and protect backups. The device directory is separate in private HA storage. Device identifiers and movement histories are not part of the company directory or MechMind App export. Review local privacy requirements and deletion routines before enabling any monitoring.
+
+The pilot supports up to 500 excluded vehicles. The directory uses paged replies. List previews show the first ten linked plates. Use the vehicle view to search the complete fleet.
 
 ## Local movement history and fleet categories in 0.16.0
 

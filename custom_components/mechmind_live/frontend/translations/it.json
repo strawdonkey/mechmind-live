@@ -635,7 +635,7 @@
   "r13removeOwn": "Rimuovere esclusione, proprietario e conducente? I prossimi passaggi potranno essere inviati a MechMind App.",
   "r13empty": "Nessun veicolo",
   "r13exists": "Targa già presente.",
-  "r13limit": "Massimo 60 veicoli propri.",
+  "r13limit": "Massimo 500 veicoli propri.",
   "r13supplier": "Fornitore",
   "r13courier": "Corriere",
   "r13private": "Privato",
@@ -690,5 +690,17 @@
   "p16out": "Uscita",
   "p16vehicles": "Registro e flotta",
   "p16settings": "Impostazioni e connessioni",
-  "p16flow": "Flussi e simulatore"
+  "p16flow": "Flussi e simulatore",
+  "p17tab": "Persone e aziende",
+  "p17person": "Persona",
+  "p17company": "Azienda",
+  "p17role": "Ruolo",
+  "p17devices": "Dispositivi",
+  "p17help": "Associa dispositivi qui. La registrazione resta invariata e si gestisce in Presenza.",
+  "p17linked": "Scollega prima veicoli, dispositivi e persone.",
+  "p17invalid": "Verifica il nome e le associazioni del dispositivo.",
+  "p17find": "Cerca nome, azienda o dispositivo",
+  "p17legacy": "Testo libero",
+  "p17info": "Scegli proprietario ed eventuale conducente in Veicoli propri. Qui puoi cambiare il nome dell’officina.",
+  "p17fleet": "Seleziona o lascia vuoto. Aggiungi nomi in Persone e aziende."
 }

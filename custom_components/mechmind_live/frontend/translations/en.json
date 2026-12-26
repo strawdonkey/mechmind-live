@@ -635,7 +635,7 @@
   "r13removeOwn": "Remove the exclusion, owner and driver? Future passages may be sent to MechMind App.",
   "r13empty": "No vehicles to display",
   "r13exists": "Plate already listed.",
-  "r13limit": "Up to 60 own vehicles.",
+  "r13limit": "Up to 500 own vehicles.",
   "r13supplier": "Supplier",
   "r13courier": "Courier",
   "r13private": "Private individual",
@@ -690,5 +690,17 @@
   "p16out": "Out",
   "p16vehicles": "Vehicle register & own vehicles",
   "p16settings": "Settings & connections",
-  "p16flow": "Flows & simulator"
+  "p16flow": "Flows & simulator",
+  "p17tab": "People & companies",
+  "p17person": "Person",
+  "p17company": "Company",
+  "p17role": "Role",
+  "p17devices": "Devices",
+  "p17help": "Link devices here. Recording is managed separately in Presence and is unchanged here.",
+  "p17linked": "Unlink vehicles, devices and people first.",
+  "p17invalid": "Check the device name and whether it is already linked.",
+  "p17find": "Find a name, company or device",
+  "p17legacy": "Free text",
+  "p17info": "Choose an owner and optional dedicated driver under Own vehicles. Edit your workshop name there.",
+  "p17fleet": "Select a record or leave blank. Add names in People & companies."
 }

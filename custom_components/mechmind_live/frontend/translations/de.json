@@ -635,7 +635,7 @@
   "r13removeOwn": "Ausnahme, Halter und Fahrer entfernen? Neue Durchfahrten können an MechMind App gesendet werden.",
   "r13empty": "Keine Fahrzeuge",
   "r13exists": "Kennzeichen bereits vorhanden.",
-  "r13limit": "Maximal 60 eigene Fahrzeuge.",
+  "r13limit": "Maximal 500 eigene Fahrzeuge.",
   "r13supplier": "Lieferant",
   "r13courier": "Kurierdienst",
   "r13private": "Privatperson",
@@ -690,5 +690,17 @@
   "p16out": "Aus",
   "p16vehicles": "Fahrzeugregister & Fuhrpark",
   "p16settings": "Einstellungen & Verbindungen",
-  "p16flow": "Abläufe & Simulator"
+  "p16flow": "Abläufe & Simulator",
+  "p17tab": "Personen & Firmen",
+  "p17person": "Person",
+  "p17company": "Firma",
+  "p17role": "Rolle",
+  "p17devices": "Geräte",
+  "p17help": "Geräte hier zuordnen. Die Aufzeichnung bleibt unverändert und wird unter Anwesenheit verwaltet.",
+  "p17linked": "Zuerst Fahrzeuge, Geräte und Personen trennen.",
+  "p17invalid": "Gerätenamen und vorhandene Zuordnungen prüfen.",
+  "p17find": "Name, Firma oder Gerät suchen",
+  "p17legacy": "Freitext",
+  "p17info": "Halter und optionalen Fahrer unter Eigene Fahrzeuge wählen. Dort auch den Werkstattnamen ändern.",
+  "p17fleet": "Eintrag wählen oder leer lassen. Namen unter Personen & Firmen hinzufügen."
 }

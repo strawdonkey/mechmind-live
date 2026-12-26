@@ -635,7 +635,7 @@
   "r13removeOwn": "Slet undtagelse, ejer og chauffør? Nye passager kan sendes til MechMind App.",
   "r13empty": "Ingen køretøjer",
   "r13exists": "Nummerpladen findes allerede.",
-  "r13limit": "Højst 60 egne køretøjer.",
+  "r13limit": "Højst 500 egne køretøjer.",
   "r13supplier": "Leverandør",
   "r13courier": "Budfirma",
   "r13private": "Privatperson",
@@ -690,5 +690,17 @@
   "p16out": "Ud",
   "p16vehicles": "Register og egne biler",
   "p16settings": "Indstillinger og forbindelser",
-  "p16flow": "Forløb og simulator"
+  "p16flow": "Forløb og simulator",
+  "p17tab": "Personer og firmaer",
+  "p17person": "Person",
+  "p17company": "Firma",
+  "p17role": "Rolle",
+  "p17devices": "Enheder",
+  "p17help": "Tilknyt enheder her. Logning er uændret og styres under Tilstedeværelse.",
+  "p17linked": "Fjern først tilknytninger til biler, enheder og personer.",
+  "p17invalid": "Kontrollér enhedens navn og tilknytninger.",
+  "p17find": "Søg navn, firma eller enhed",
+  "p17legacy": "Fritekst",
+  "p17info": "Vælg ejer og eventuel fast chauffør under Egne køretøjer. Ret også værkstedets navn der.",
+  "p17fleet": "Vælg eller lad stå tomt. Tilføj navne under Personer og firmaer."
 }

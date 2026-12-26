@@ -635,7 +635,7 @@
   "r13removeOwn": "Supprimer l’exclusion, le propriétaire et le conducteur ? Les prochains passages pourront être envoyés à MechMind App.",
   "r13empty": "Aucun véhicule",
   "r13exists": "Plaque déjà enregistrée.",
-  "r13limit": "60 véhicules internes maximum.",
+  "r13limit": "500 véhicules internes maximum.",
   "r13supplier": "Fournisseur",
   "r13courier": "Transporteur",
   "r13private": "Particulier",
@@ -690,5 +690,17 @@
   "p16out": "Sortie",
   "p16vehicles": "Registre et parc interne",
   "p16settings": "Réglages et connexions",
-  "p16flow": "Flux et simulateur"
+  "p16flow": "Flux et simulateur",
+  "p17tab": "Personnes et entreprises",
+  "p17person": "Personne",
+  "p17company": "Entreprise",
+  "p17role": "Rôle",
+  "p17devices": "Appareils",
+  "p17help": "Associez les appareils ici. La journalisation reste inchangée et se règle dans Présence.",
+  "p17linked": "Dissociez les véhicules, appareils et personnes.",
+  "p17invalid": "Vérifiez le nom et les associations de cet appareil.",
+  "p17find": "Chercher un nom, une entreprise ou un appareil",
+  "p17legacy": "Texte libre",
+  "p17info": "Sélectionnez le propriétaire et le conducteur éventuel dans Mes véhicules. Modifiez le nom de votre atelier au même endroit.",
+  "p17fleet": "Choisissez une entrée ou laissez vide. Ajoutez les noms dans Personnes et entreprises."
 }

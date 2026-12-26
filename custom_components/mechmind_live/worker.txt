@@ -216,7 +216,7 @@ def gate_write13(v,a,save):
     if not save:return g
     if g['rev']!=a.get('rev'):return dict(error='stale')
     own=a.get('own')
-    if type(own)!=list or len(own)>60:return dict(error='invalid')
+    if type(own)!=list or len(own)>500:return dict(error='invalid')
     nums=[normalized_number(n) for n in own]
     if None in nums:return dict(error='invalid')
     if not all(type(a.get(k))==int and 0<=a[k]<=100 for k in ('left','right','y','margin')):return dict(error='invalid')
@@ -225,6 +225,7 @@ def gate_write13(v,a,save):
     cfg['own']=sorted(set(nums))
     if g.get('business16'):cfg['business16']=g['business16']
     for plate in set(g['own'])-set(nums):
+        v.db.execute('DELETE FROM vehicle_party17 WHERE plate=?',(plate,))
         v.db.execute('DELETE FROM fleet13 WHERE plate=?',(plate,))
     v.db.execute("INSERT OR REPLACE INTO gate85 VALUES(1,?,?)",(g['rev']+1,json.dumps(cfg)))
     for uid,num in v.db.execute("SELECT id,num FROM app_delivery WHERE state='queued'").fetchall():
@@ -309,7 +310,7 @@ def admin10(v,a,save):
             rev+=1
             v.db.execute("INSERT OR REPLACE INTO portals10 VALUES(1,?,?)",(rev,json.dumps(ports)))
         if i==len(ports):i=0
-        return dict(version='0.16.0',rev=rev,index=i,count=len(ports),port=ports[i],saved=save,
+        return dict(version='0.17.0',rev=rev,index=i,count=len(ports),port=ports[i],saved=save,
                     mode=SETTINGS.get('mode','gate'),limit=active_policy()['motion_pct'])
 
 def motion10(st,p,limit):
@@ -447,7 +448,7 @@ def simulate10(p):
     points=sorted(set(points),reverse=sign<0)
     other='yard' if sign==1 else 'shop'
     evidence=dict(cam='sim2',root=p['primary'],rev=1,side=other,at=98,plate='TST001',uid='synthetic')
-    return dict(simulated=True,version='0.16.0',direction='in' if sign==1 else 'out',
+    return dict(simulated=True,version='0.17.0',direction='in' if sign==1 else 'out',
         rows=[run(track([max(0,base-22),base-8,base+8,min(99,base+22)])),
               run(track(points)),run(track(points),records=[evidence]),
               run(track(points),records=[dict(evidence,plate='TST002')]),
@@ -1210,6 +1211,72 @@ def validate122(data):
 CATEGORIES13=('unset','supplier','courier','mechanic','private','friend','company','house','loan','delivery','other')
 DELIVERIES14=('supplier','courier','delivery')
 
+def people17(v,a,save):
+    # Devices, their UniFi IDs and their histories never use this channel.
+    with v.lock,v.db:
+        g=gate_config(v)
+        rev=g.pop('rev')
+        if not save:
+            offset=a.get('offset',0)
+            if type(offset)!=int or not 0<=offset<=10000:return dict(error='invalid')
+            rows=[]
+            def vehicles(uid):
+                return [p for p, in v.db.execute("SELECT DISTINCT plate FROM vehicle_party17 WHERE party=? ORDER BY plate LIMIT 11",(uid,))]
+            if not offset and g.get('business16'):
+                rows.append(dict(id='self',plates=vehicles('self'),kind='company',role='house',name=g['business16'],company=''))
+            result=v.db.execute("SELECT id,kind,name,role,company FROM parties17 ORDER BY kind,name COLLATE NOCASE,id LIMIT 21 OFFSET ?",(offset,)).fetchall()
+            consumed=0
+            for uid,kind,name,role,company in result[:20]:
+                item=dict(id=uid,plates=vehicles(uid),kind=kind,name=name,role=role,company=company)
+                if len(json.dumps(json.dumps(rows+[item],ensure_ascii=False),ensure_ascii=False).encode())>3300:break
+                rows.append(item)
+                consumed+=1
+            return dict(rev=rev,rows=rows,next=offset+consumed if len(result)>consumed else None)
+        if type(a.get('rev'))!=int or a.get('rev')!=rev:return dict(error='v122stale')
+        op=a.get('operation')
+        uid=a.get('id','')
+        if not isinstance(uid,str) or op not in ('create','edit','delete'):return dict(error='invalid')
+        old=v.db.execute("SELECT kind FROM parties17 WHERE id=?",(uid,)).fetchone()
+        if op=='create':
+            if uid or v.db.execute("SELECT count(*) FROM parties17").fetchone()[0]>=10000:return dict(error='invalid')
+            uid=uuid.uuid4().hex
+        elif not old:return dict(error='invalid')
+        if op=='delete':
+            if not a.get('confirm') is True:return dict(error='invalid')
+            if v.db.execute('SELECT 1 FROM vehicle_party17 WHERE party=? UNION ALL SELECT 1 FROM parties17 WHERE company=? LIMIT 1',(uid,uid)).fetchone():
+                return dict(error='p17linked')
+            v.db.execute('DELETE FROM parties17 WHERE id=?',(uid,))
+        else:
+            name=person13(a.get('name'))
+            kind=a.get('kind')
+            role=a.get('role')
+            company=a.get('company','')
+            if not name or len(name)>60 or kind not in ('person','company') or (old and kind!=old[0]):return dict(error='invalid')
+            allowed=('mechanic','friend','private','other') if kind=='person' else ('supplier','courier','company','other')
+            if role not in allowed or not isinstance(company,str) or (company and kind!='person'):return dict(error='invalid')
+            if company and not company17(v,company,g):return dict(error='invalid')
+            v.db.execute('INSERT OR REPLACE INTO parties17 VALUES(?,?,?,?,?)',(uid,kind,name,role,company))
+        v.db.execute("INSERT OR REPLACE INTO gate85 VALUES(1,?,?)",(rev+1,json.dumps(g)))
+        return dict(saved=True,id=uid,rev=rev+1)
+
+
+def company17(v,uid,g):
+    if uid=='self':return bool(g.get('business16'))
+    return v.db.execute("SELECT 1 FROM parties17 WHERE id=? AND kind='company'",(uid,)).fetchone()
+
+
+def refs17(v,a,plate,g):
+    old=dict(v.db.execute("SELECT relation,party FROM vehicle_party17 WHERE plate=?",(plate,)))
+    links={}
+    for rel in ('owner','driver'):
+        ref=a.get(rel+'Ref',old.get(rel,''))
+        if not isinstance(ref,str):return None
+        if not ref:continue
+        if not (rel=='owner' and company17(v,ref,g)) and not v.db.execute("SELECT 1 FROM parties17 WHERE id=? AND kind='person'",(ref,)).fetchone():
+            return None
+        links[rel]=ref
+    return links
+
 def directory14(v):
     """Opaque filter keys keep names out of sensor history and log/set topics."""
     with v.lock:
@@ -1218,9 +1285,10 @@ def directory14(v):
         if old and old['rev']==g['rev']:return old
         records={p:(k,o,d) for p,k,o,d in v.db.execute('SELECT plate,category,owner,driver FROM fleet13')}
         keys={}
-        def key(role,name):
+        links={(plate,rel):(ref,name) for plate,rel,ref,name in v.db.execute("SELECT l.plate,l.relation,l.party,p.name FROM vehicle_party17 l LEFT JOIN parties17 p ON p.id=l.party")}
+        def key(role,name,ref):
             if not name:return ''
-            pair=(role,unicodedata.normalize('NFC',name).casefold())
+            pair=(role,ref or None,unicodedata.normalize('NFC',name).casefold() if not ref else '')
             if pair not in keys:
                 keys[pair]=old['keys'].get(pair) if old else None
                 if not keys[pair]:keys[pair]=uuid.uuid4().hex
@@ -1228,7 +1296,10 @@ def directory14(v):
         by_plate={}
         for plate in sorted(g['own']):
             k,o,d=records.get(plate,('unset','',''))
-            by_plate[plate]=dict(category=k,owner=o,driver=d,owner14=key('owner',o),driver14=key('driver',d))
+            oid,o=links.get((plate,'owner'),('',o))
+            did,d=links.get((plate,'driver'),('',d))
+            if oid=='self':o=g.get('business16','')
+            by_plate[plate]=dict(category=k,owner=o,driver=d,ownerRef=oid,driverRef=did,owner14=key('owner',o,oid),driver14=key('driver',d,did))
         v._fleet14=dict(rev=g['rev'],stamp=uuid.uuid4().hex,items=by_plate,keys=keys)
         return v._fleet14
 
@@ -1321,6 +1392,7 @@ def registry13(v,a,save):
             if name is None or len(name)>48:return dict(error='invalid')
             if type(a.get('rev'))!=int or g['rev']!=a['rev']:return dict(error='v122stale')
             rev=g.pop('rev')
+            if not name and v.db.execute("SELECT 1 FROM vehicle_party17 WHERE party='self' UNION ALL SELECT 1 FROM parties17 WHERE company='self' LIMIT 1").fetchone():return dict(error='p17linked')
             g['business16']=name
             v.db.execute("INSERT OR REPLACE INTO gate85 VALUES(1,?,?)",(rev+1,json.dumps(g)))
             return dict(saved=True)
@@ -1337,7 +1409,9 @@ def registry13(v,a,save):
             owner=person13(a.get('owner',''))
             driver=person13(a.get('driver',''))
             if category not in CATEGORIES13 or owner is None or driver is None:return dict(error='invalid')
-            if op=='create' and len(own)>=60:return dict(error='r13limit')
+            links=refs17(v,a,plate,g) if op!='delete' else {}
+            if links is None:return dict(error='invalid')
+            if op=='create' and len(own)>=500:return dict(error='r13limit')
             if op in ('delete','create'):
                 if op=='delete':own.discard(plate)
                 else:own.add(plate)
@@ -1345,7 +1419,9 @@ def registry13(v,a,save):
                 if not result.get('saved'):return dict(error='v122stale')
             else:v.db.execute("UPDATE gate85 SET rev=rev+1 WHERE id=1")
             if op!='delete':
-                v.db.execute('INSERT OR REPLACE INTO fleet13 VALUES(?,?,?,?)',(plate,category,owner,driver))
+                v.db.execute('DELETE FROM vehicle_party17 WHERE plate=?',(plate,))
+                v.db.executemany('INSERT INTO vehicle_party17 VALUES(?,?,?)',[(plate,k,uid) for k,uid in links.items()])
+                v.db.execute('INSERT OR REPLACE INTO fleet13 VALUES(?,?,?,?)',(plate,category,'' if 'owner' in links else owner,'' if 'driver' in links else driver))
             return dict(saved=True)
         if op!='create':
             current=profile122(v.db,prev)
@@ -2139,6 +2215,11 @@ def transmit(c,req):
             arg=req.get('example')
             if isinstance(arg,dict) and arg.get('diagnostic')=='movements16' and req.get('action')=='read':
                 output(movements16(verify,arg));return
+            if isinstance(arg,dict) and arg.get('diagnostic')=='people17':
+                reply=people17(verify,arg,req.get('action')=='save')
+                output(reply)
+                if reply.get('saved'):index.display(c)
+                return
             if isinstance(arg,dict) and arg.get('diagnostic')=='registry13':
                 reply=registry13(verify,arg,req.get('action')=='save')
                 output(reply)
@@ -2266,6 +2347,10 @@ class Places:
         PRAGMA secure_delete=ON;
         CREATE TABLE IF NOT EXISTS moves10(num TEXT PRIMARY KEY, ts REAL, port TEXT, label TEXT);
         CREATE TABLE IF NOT EXISTS presence(id TEXT PRIMARY KEY, ts REAL, num TEXT, side TEXT, conflict INTEGER DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS parties17(id TEXT PRIMARY KEY,kind TEXT NOT NULL,name TEXT NOT NULL,role TEXT NOT NULL,company TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS affiliation17 ON parties17(company);
+        CREATE TABLE IF NOT EXISTS vehicle_party17(plate TEXT NOT NULL,relation TEXT NOT NULL,party TEXT NOT NULL,PRIMARY KEY(plate,relation));
+        CREATE INDEX IF NOT EXISTS party_vehicles17 ON vehicle_party17(party);
         CREATE TABLE IF NOT EXISTS fleet13(plate TEXT PRIMARY KEY, category TEXT, owner TEXT, driver TEXT);
         CREATE TABLE IF NOT EXISTS profile122(plate TEXT PRIMARY KEY, rev TEXT, data TEXT, actor TEXT, changed REAL);
         CREATE TABLE IF NOT EXISTS corrections(id TEXT, test INTEGER, rev INTEGER, ts REAL, num TEXT, side TEXT, actor TEXT, original TEXT, PRIMARY KEY(id,test));
@@ -2403,7 +2488,7 @@ def edit_request(req):
         return reply
 
 SETTINGS=cfg
-# 0.16.0. All state is local. Source observations and human references are separate.
+# 0.17.0. All state is local. Source observations and human references are separate.
 from datetime import timedelta
 
 MIN_SCORE=float(SETTINGS.get("min_score",85))/100
@@ -2476,7 +2561,7 @@ class Policies:
                         self.rev+=1
                         self.current=draft
                 elif op!='read':raise ValueError("Okänd åtgärd.")
-                return dict(rev=self.rev,rules=self.current,movement=dict(motion_counts),ai=bool(OL),version='0.16.0')
+                return dict(rev=self.rev,rules=self.current,movement=dict(motion_counts),ai=bool(OL),version='0.17.0')
             except ValueError as exc:return dict(error=str(exc))
 
 def active_policy():
@@ -3111,7 +3196,7 @@ class Verifier:
         offset=max(0,min(int(req.get('offset',0)),max(0,(len(subset)-1)//6*6)))
         for s in subset[offset:offset+6]:
             s['time']=datetime.fromtimestamp(s['ts'],SITE_TZ).strftime('%H:%M:%S')
-        return dict(version='0.16.0',day=day,stats=stats,backlog=backlog,pending=queued,
+        return dict(version='0.17.0',day=day,stats=stats,backlog=backlog,pending=queued,
                     available=sorted({datetime.fromtimestamp(t,SITE_TZ).date().isoformat() for t in dates},reverse=True),
                     witnesses=len(WITNESSES),minimum=self.p.policies.current['minimum']/100,policy_rev=self.p.policies.rev,offset=offset,count=len(subset),rows=subset[offset:offset+6])
 

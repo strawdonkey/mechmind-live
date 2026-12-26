@@ -635,7 +635,7 @@
   "r13removeOwn": "Fjerne unntak, eier og sjåfør? Nye passeringer kan sendes til MechMind App.",
   "r13empty": "Ingen kjøretøy",
   "r13exists": "Skiltet finnes allerede.",
-  "r13limit": "Maks 60 egne kjøretøy.",
+  "r13limit": "Maks 500 egne kjøretøy.",
   "r13supplier": "Leverandør",
   "r13courier": "Budfirma",
   "r13private": "Privatperson",
@@ -690,5 +690,17 @@
   "p16out": "Ut",
   "p16vehicles": "Register og egne biler",
   "p16settings": "Innstillinger og tilkoblinger",
-  "p16flow": "Flyt og simulator"
+  "p16flow": "Flyt og simulator",
+  "p17tab": "Personer og bedrifter",
+  "p17person": "Person",
+  "p17company": "Bedrift",
+  "p17role": "Rolle",
+  "p17devices": "Enheter",
+  "p17help": "Koble til enheter her. Logging er uendret og styres under Tilstedeværelse.",
+  "p17linked": "Fjern først koblinger til kjøretøy, enheter og personer.",
+  "p17invalid": "Kontroller enhetens navn og koblinger.",
+  "p17find": "Søk navn, bedrift eller enhet",
+  "p17legacy": "Fritekst",
+  "p17info": "Velg eier og eventuell fast sjåfør under Egne kjøretøy. Endre verkstedets navn der.",
+  "p17fleet": "Velg eller la stå tomt. Legg til navn under Personer og bedrifter."
 }

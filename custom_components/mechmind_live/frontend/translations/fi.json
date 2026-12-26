@@ -635,7 +635,7 @@
   "r13removeOwn": "Poistetaanko poikkeus, omistaja ja kuljettaja? Uudet ohitukset voidaan lähettää MechMind Appiin.",
   "r13empty": "Ei ajoneuvoja",
   "r13exists": "Rekisteritunnus on jo luettelossa.",
-  "r13limit": "Enintään 60 omaa ajoneuvoa.",
+  "r13limit": "Enintään 500 omaa ajoneuvoa.",
   "r13supplier": "Toimittaja",
   "r13courier": "Kuljetusliike",
   "r13private": "Yksityishenkilö",
@@ -690,5 +690,17 @@
   "p16out": "Ulos",
   "p16vehicles": "Rekisteri ja omat ajoneuvot",
   "p16settings": "Asetukset ja yhteydet",
-  "p16flow": "Kulku ja simulaattori"
+  "p16flow": "Kulku ja simulaattori",
+  "p17tab": "Henkilöt ja yritykset",
+  "p17person": "Henkilö",
+  "p17company": "Yritys",
+  "p17role": "Rooli",
+  "p17devices": "Laitteet",
+  "p17help": "Liitä laitteet tässä. Kirjaus ei muutu. Sitä hallitaan kohdassa Läsnäolo.",
+  "p17linked": "Poista ensin ajoneuvo-, laite- ja henkilöliitokset.",
+  "p17invalid": "Tarkista laitteen nimi ja liitokset.",
+  "p17find": "Hae nimellä, yrityksellä tai laitteella",
+  "p17legacy": "Vapaa teksti",
+  "p17info": "Valitse omistaja ja mahdollinen kuljettaja kohdassa Omat ajoneuvot. Muuta korjaamon nimi siellä.",
+  "p17fleet": "Valitse tai jätä tyhjäksi. Lisää nimiä kohdassa Henkilöt ja yritykset."
 }

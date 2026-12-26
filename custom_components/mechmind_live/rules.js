@@ -265,7 +265,7 @@ class LanguageSettings extends HTMLElement {
       button,select{padding:10px 14px;min-height:44px;border-radius:9px;font:inherit;max-width:100%;border:1px solid var(--divider-color,#9995)}
       select{flex:1;min-width:145px;background:var(--card-background-color,#fff);color:inherit}button{background:#007965;color:white;cursor:pointer;font-weight:500}button:disabled{opacity:.55;cursor:default}
       @media(max-width:550px){main{padding:16px}section{padding:16px}button{width:100%}}
-    </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.16.0</small><h1>${M.html("language")}</h1>
+    </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.17.0</small><h1>${M.html("language")}</h1>
     <section><h2><label for="ui">${M.html("ui")}</label></h2><p>${M.html("reloadHint")}</p>
     <div class="line"><select id="ui"></select><button id="apply">${M.html("apply")}</button></div>
     <dl><div><dt>${M.html("fallback")}</dt><dd>English</dd></div><div><dt>${M.html("timezone")}</dt><dd id="tz"></dd></div>
@@ -663,7 +663,14 @@ customElements.define("mechmind-filter-audit",FilterAudit);
       if(end<d.total)buttons.append(this.btn(T('next'),()=>{this.history13.push(d.offset);this.load(end)}));
       foot.append(buttons);this.content.replaceChildren(box,foot);
     }
-    form(row,erase=false){
+    async form(row,erase=false){
+      let contacts=[];
+      if(this.fleet&&!erase)try{
+        const list=await getPeople(this.h);
+        if(this.gateRev!==list.rev){await this.load(0,T('v122stale'));return}
+        contacts=list.rows;
+      }catch{this.status.textContent=T('offline');return}
+      if(this.dialog.open)return;
       const el=make,dlg=this.dialog,f=el('form'),fields={},blank=!row;
       const title=el('h3',T(erase?'remove':row?'edit':'r13add')+' · '+(row?.plate||T(this.fleet?'gOwn':'r13title')));
       title.id='heading';dlg.setAttribute('aria-labelledby','heading');f.append(title);
@@ -680,7 +687,20 @@ customElements.define("mechmind-filter-audit",FilterAudit);
         plate.oninput=()=>{plate.value=plate.value.toUpperCase()};
         if(this.fleet){
           field('category','r13category',row?.category||'unset',this.categories.map(k=>[k,this.catLabel16(k)]));
-          field('owner','r13owner',row?.owner);field('driver','r13driver',row?.driver);
+          for(const rel of ['owner','driver']){
+            const old=row?.[rel]&&!row[rel+'Ref'];
+            const options=[['','—'],...(old?[['legacy',row[rel]+' · '+T('p17legacy')]]:[])];
+            for(const r of contacts)if(rel==='owner'||r.kind==='person')options.push([r.id,label17(r,contacts)]);
+            field(rel+'Ref','r13'+rel,row?.[rel+'Ref']||(old?'legacy':''),options);
+          }
+          fields.ownerRef.onchange=()=>{
+            const role=contacts.find(r=>r.id===fields.ownerRef.value)?.role;
+            if(role&&fields.category.value==='unset'&&this.categories.includes(role))fields.category.value=role;
+          };
+          fields.category.onchange=()=>{
+            if(fields.category.value==='house'&&!fields.ownerRef.value&&contacts.some(r=>r.id==='self'))fields.ownerRef.value='self';
+          };
+          f.append(el('p',T('p17fleet')));
         }else{
           field('make','make',row?.fields.make,null,48);field('model','model',row?.fields.model,null,48);
           field('color','color',row?.fields.color,[['',T('v122auto')],...'grey silver red blue white black yellow green brown orange beige purple pink gold'.split(' ').map(k=>[k,T(k)])]);
@@ -694,6 +714,9 @@ customElements.define("mechmind-filter-audit",FilterAudit);
         e.preventDefault();if(save.disabled)return;
         const values=Object.fromEntries(Object.entries(fields).map(([k,input])=>[k,input.value.trim()]));
         const plate=values.plate||row?.plate;delete values.plate;
+        if(this.fleet&&!erase)for(const k of ['owner','driver'])if(values[k+'Ref']==='legacy'){
+          values[k+'Ref']='';values[k]=row[k];
+        }
         if(!erase&&!fields.plate.value.trim()){msg.textContent=T('invalidNum');return}
         const request={plate,previous:row?.plate||'',operation:erase?'delete':blank?'create':'edit',confirm:erase,
           rev:row?.rev??(this.fleet?this.gateRev:''),...(this.fleet?values:{fields:values,actor:(this.h.user.name||'HA').slice(0,48)})};
@@ -797,7 +820,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
         button:disabled{opacity:.55;cursor:default}input[type=checkbox]{width:18px;min-height:18px;vertical-align:middle}
         footer{align-items:center}output{font-weight:500}form[aria-busy=true]{pointer-events:none;opacity:.7}
         @media(max-width:600px){main{padding:15px 10px 50px}label{flex-basis:100%}section{padding:12px}}
-      </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.16.0</small><header><h1></h1></header><div id="body"></div><output role="status"></output></main>`;
+      </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.17.0</small><header><h1></h1></header><div id="body"></div><output role="status"></output></main>`;
       this.body=this.r.querySelector('#body');this.note=this.r.querySelector('output');
       this.r.querySelector('h1').textContent=T('p15title');
       this.r.querySelector('header').append(this.button(T('reload'),()=>this.load()));
@@ -838,7 +861,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
     }
     async fleet(list){
       try{
-        for(let offset=0;offset<60;){
+        for(let offset=0;offset<500;){
           const res=await this.h.callWS({type:'mechmind_live/rules',action:'read',example:{diagnostic:'registry13',scope:'fleet',offset}});
           if(!list.isConnected||!res.rows?.length)break;
           for(const row of res.rows)list.append(new Option(row.plate,row.plate));
@@ -916,6 +939,135 @@ customElements.define("mechmind-filter-audit",FilterAudit);
   }
   customElements.define('mechmind-presence15',Presence15);
 
+  const roles17={person:['mechanic','friend','private','other'],company:['supplier','courier','company','other']};
+  const role17=k=>T(k==='company'?'p17company':'r13'+k);
+  function label17(r,rows){
+    const same=rows.some(x=>x.id!==r.id&&x.name===r.name);
+    return [r.name,role17(r.role),r.company&&rows.find(x=>x.id===r.company)?.name,same&&r.id.slice(0,6)].filter(Boolean).join(' · ');
+  }
+  async function getPeople(h){
+    const rows=[];let offset=0,rev;
+    do{
+      const data=await h.callWS({type:'mechmind_live/rules',action:'read',example:{diagnostic:'people17',offset}});
+      if(!Array.isArray(data.rows)||rev!==undefined&&data.rev!==rev||data.next!=null&&data.next<=offset)throw Error('reload');
+      rows.push(...data.rows);rev=data.rev;offset=data.next;
+    }while(offset!=null);
+    return {rows,rev};
+  }
+  class Contacts17 extends HTMLElement{
+    set hass(h){this.h=h}
+    button(k,fn,primary=false){
+      const b=make('button',T(k),primary?'primary':'');b.type='button';b.onclick=fn;return b;
+    }
+    connectedCallback(){
+      if(this.shadowRoot)return;
+      const root=this.attachShadow({mode:'open'}),m=make('main'),css=make('style',`
+        :host{display:block;color:var(--primary-text-color);font:15px/1.45 system-ui}
+        *{box-sizing:border-box}main{max-width:1550px;margin:auto;padding:20px}
+        h1{font-size:24px;margin:0}h2{font-size:19px;margin:0 auto 0 0}
+        header,footer,article,.bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+        .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+        @media(max-width:940px){.grid{grid-template-columns:minmax(0,1fr)}main{padding:12px}}
+        section,dialog{background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:16px;padding:16px;color:inherit}
+        header{margin-bottom:14px}article{padding:14px 0;border-top:1px solid var(--divider-color)}
+        article div{flex:1 1 190px;overflow-wrap:anywhere}small,p{color:var(--secondary-text-color);display:block}
+        button,input,select{border:1px solid var(--divider-color);border-radius:9px;padding:9px 12px;color:inherit;background:var(--card-background-color);max-width:100%;font:inherit}
+        button{cursor:pointer;font-size:14px}.primary{background:var(--primary-color);color:var(--text-primary-color)}
+        button:disabled{opacity:.5}.bar input{flex:1 1 230px}output{display:block;margin:10px 0}
+        dialog{width:min(490px,94vw);max-height:85vh;overflow:auto}dialog::backdrop{background:#0007}
+        label{display:block;margin:10px 0}label>*{display:block;width:100%;margin-top:5px}
+        fieldset{margin:12px 0;border:1px solid var(--divider-color);min-width:0;border-radius:12px}
+        footer{justify-content:flex-end;margin-top:18px}
+      `);
+      this.q=make('input');this.q.type='search';this.q.placeholder=T('p17find');this.q.setAttribute('aria-label',T('p17find'));
+      this.filter=make('select');this.filter.setAttribute('aria-label',T('p17role'));this.filter.add(new Option(T('all'),''));
+      for(const k of new Set([...Object.values(roles17).flat(),'house']))this.filter.add(new Option(role17(k),k));
+      this.q.oninput=this.filter.onchange=()=>this.draw();
+      const bar=make('div','','bar');bar.append(this.q,this.filter,this.button('reload',()=>this.load()));
+      this.msg=make('output');this.grid=make('div','','grid');this.dlg=make('dialog');
+      m.append(make('h1',T('p17tab')),make('p',T('p17info')),bar,this.msg,this.grid,this.dlg);root.append(css,m);
+    }
+    async load(note=''){
+      if(this.busy||!this.h?.user?.is_admin)return;
+      this.busy=true;this.rows=null;this.grid.replaceChildren();this.msg.textContent=T('loading');
+      try{
+        const [p,d]=await Promise.all([getPeople(this.h),this.h.callWS({type:'mechmind_live/devices17',action:'read'})]);
+        this.dev=d;this.rows=p.rows;this.rev=p.rev;this.draw();this.msg.textContent=note;
+      }catch{this.msg.textContent=T('offline')}finally{this.busy=false}
+    }
+    draw(){
+      if(!this.rows)return;
+      const q=this.q.value.trim().toLocaleLowerCase(),f=this.filter.value;
+      this.grid.replaceChildren();
+      for(const kind of ['person','company']){
+        const box=make('section'),top=make('header'),title=make('h2'),key=kind==='person'?'p17person':'p17company';
+        top.append(title,this.button('add',()=>this.edit({kind}),true));box.append(top);this.grid.append(box);
+        let count=0;
+        for(const row of this.rows){
+          if(row.kind!==kind||f&&row.role!==f)continue;
+          const devices=this.dev.links[row.id]||[],names=devices.map(x=>x.label),name=label17(row,this.rows);
+          if(![name,...names,...row.plates].join(' ').toLocaleLowerCase().includes(q))continue;
+          count++;
+          const line=make('article'),info=make('div');
+          info.append(make('strong',row.name),make('small',name.slice(row.name.length+3)));
+          if(row.plates.length)info.append(make('small',row.plates.slice(0,10).join(', ')+(row.plates.length>10?' …':'')));
+          if(names.length)info.append(make('small',names.join(' · ')));
+          line.append(info);
+          if(kind==='person')line.append(this.button('p17devices',()=>this.edit(row,'devices')));
+          if(row.id!=='self')line.append(this.button('edit',()=>this.edit(row)),this.button('remove',()=>this.edit(row,'delete')));
+          box.append(line);
+        }
+        title.textContent=T(key)+' · '+count;
+      }
+    }
+    edit(row,mode='form'){
+      const d=this.dlg,form=make('form'),devices=this.dev.links[row.id]||[],person=row.kind==='person';
+      const field=(root,key,value='',options)=>{
+        const el=make(options?'select':'input'),label=make('label',T(key));el.setAttribute('aria-label',T(key));
+        if(options)for(const [v,t] of options)el.add(new Option(t,v));else{el.required=true;el.maxLength=60;el.autocomplete='off'}
+        el.value=value;label.append(el);root.append(label);return el;
+      };
+      const caption=T(mode==='devices'?'p17devices':mode==='delete'?'remove':person?'p17person':'p17company')+' · '+(row.name||T('add'));
+      d.setAttribute('aria-label',caption);form.append(make('h2',caption));
+      let request;
+      const send=data=>this.h.callWS({type:'mechmind_live/rules',action:'save',example:{diagnostic:'people17',id:row.id||'',rev:this.rev,...data}});
+      if(mode==='devices'){
+        form.append(make('p',T('p17help')));
+        const list=make('div'),fields=new Map(),add=item=>{
+          const set=make('fieldset'),choices=[['','—'],...this.dev.choices.map(id=>[id,(this.h.states[id]?.attributes.friendly_name||'')+' · '+id])];
+          if(item.entity&&!this.dev.choices.includes(item.entity))choices.push([item.entity,item.entity+' · '+T('offline')]);
+          const label=field(set,'name',item.label),entity=field(set,'p15phone',item.entity,choices);
+          fields.set(set,{label,entity});set.append(this.button('remove',()=>{fields.delete(set);set.remove()}));list.append(set);return label;
+        };
+        devices.forEach(add);form.append(list,this.button('add',()=>add({}).focus()));
+        request=()=>this.h.callWS({type:'mechmind_live/devices17',action:'save',person:row.id,rev:this.dev.rev,
+          devices:Array.from(fields.values(),x=>({label:x.label.value.trim(),entity:x.entity.value}))});
+      }else if(mode==='delete'){
+        request=async()=>{
+          const latest=await this.h.callWS({type:'mechmind_live/devices17',action:'read'});
+          if(latest.links[row.id]?.length)return {error:'p17linked'};
+          return send({operation:'delete',confirm:true});
+        };
+      }else{
+        const name=field(form,'name',row.name),role=field(form,'p17role',row.role||'other',roles17[row.kind].map(k=>[k,role17(k)]));
+        const company=person&&field(form,'p17company',row.company,[['','—'],...this.rows.filter(r=>r.kind==='company').map(r=>[r.id,label17(r,this.rows)])]);
+        request=()=>send({operation:row.id?'edit':'create',kind:row.kind,name:name.value.trim(),role:role.value,company:company?company.value:''});
+      }
+      const foot=make('footer'),msg=make('output'),cancel=this.button('cancel',()=>d.close()),save=this.button(mode==='delete'?'remove':'save',null,true);
+      save.type='submit';foot.append(cancel,save);form.append(msg,foot);d.oncancel=e=>{if(save.disabled)e.preventDefault()};
+      form.onsubmit=async e=>{
+        e.preventDefault();if(save.disabled)return;
+        save.disabled=cancel.disabled=true;msg.textContent=T('loading');
+        try{
+          const reply=await request();
+          if(!reply.saved){msg.textContent=T(reply.error||'invalid');return}
+          d.close();this.q.value=this.filter.value='';await this.load(T('saved'));
+        }catch{msg.textContent=T('offline')}finally{save.disabled=cancel.disabled=false}
+      };
+      d.replaceChildren(form);d.showModal();
+    }
+  }
+  customElements.define('mechmind-contacts17',Contacts17);
   class Admin extends HTMLElement{
     constructor(){
       super();
@@ -943,6 +1095,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
         <button role="tab" data-key="rules"><ha-icon icon="mdi:tune-variant"></ha-icon>${M.html("rules")}</button>
         <button role="tab" data-key="portals"><ha-icon icon="mdi:cctv"></ha-icon>${M.html("ports10")}</button>
         <button role="tab" data-key="register"><ha-icon icon="mdi:car-multiple"></ha-icon>${M.html("p16vehicles")}</button>
+        <button role="tab" data-key="contacts"><ha-icon icon="mdi:account-group"></ha-icon>${M.html("p17tab")}</button>
         <button role="tab" data-key="presence"><ha-icon icon="mdi:wifi"></ha-icon>${M.html("p15title")}</button>
         <button role="tab" data-key="audit"><ha-icon icon="mdi:filter-check-outline"></ha-icon>${M.html("auTitle")}</button>
         <button role="tab" data-key="settings"><ha-icon icon="mdi:cog-outline"></ha-icon>${M.html("p16settings")}</button>
@@ -958,7 +1111,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
     set hass(h){
       this.h=h;this.menu.hass=h;
       if(!h?.user?.is_admin)return;
-      if(!this.current)this.show(location.hash==="#presence"?"presence":location.hash==="#fordonsregister"?"register":location.hash==="#portar"?"portals":location.hash==="#egna-fordon"?"gate":location.hash==="#connections"?"connections":location.hash==="#audit"?"audit":location.hash==="#settings"?"settings":this.localName==="mechmind-admin-rules"?"rules":"flow");
+      if(!this.current)this.show(location.hash==="#contacts"?"contacts":location.hash==="#presence"?"presence":location.hash==="#fordonsregister"?"register":location.hash==="#portar"?"portals":location.hash==="#egna-fordon"?"gate":location.hash==="#connections"?"connections":location.hash==="#audit"?"audit":location.hash==="#settings"?"settings":this.localName==="mechmind-admin-rules"?"rules":"flow");
       for(const view of Object.values(this.views))for(const node of view.querySelectorAll("[data-part]"))node.hass=h;
     }
     async show(key){
@@ -973,10 +1126,10 @@ customElements.define("mechmind-filter-audit",FilterAudit);
         view=this.views[group]=make("div");view.setAttribute("role","tabpanel");this.r.append(view);
         if(group==='register')view.className='columns16';
         try{
-          if(group==="flow"&&!customElements.get("mechmind-flow-editor8"))await import("/mechmind_live_assets/editor.js?v=0160");
-          if(group==="settings"&&!customElements.get("mechmind-workshop"))await import("/mechmind_live_assets/workshop.js?v=0160");
+          if(group==="flow"&&!customElements.get("mechmind-flow-editor8"))await import("/mechmind_live_assets/editor.js?v=0170");
+          if(group==="settings"&&!customElements.get("mechmind-workshop"))await import("/mechmind_live_assets/workshop.js?v=0170");
           for(const part of ({flow:['flow','sim'],register:['register','gate'],settings:['settings','connections']}[group]||[group])){
-            const node=make({presence:"mechmind-presence15",portals:"mechmind-portals10",register:"mechmind-register13",gate:"mechmind-gate85",audit:"mechmind-filter-audit",flow:"mechmind-flow-editor8",sim:"mechmind-sim-panel",rules:"mechmind-rules",connections:"mechmind-workshop",settings:"mechmind-settings8"}[part]);
+            const node=make({contacts:"mechmind-contacts17",presence:"mechmind-presence15",portals:"mechmind-portals10",register:"mechmind-register13",gate:"mechmind-gate85",audit:"mechmind-filter-audit",flow:"mechmind-flow-editor8",sim:"mechmind-sim-panel",rules:"mechmind-rules",connections:"mechmind-workshop",settings:"mechmind-settings8"}[part]);
             node.dataset.part=part;node.setAttribute("embedded","");view.append(node);node.hass=this.h;
             if(part==='settings'){
               node.modified=()=>{const f=this.views.flow?.firstElementChild,r=this.views.rules?.firstElementChild;
@@ -993,7 +1146,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
         const v=view.firstElementChild;
         if(!v.data)v.load();else v.openLog();
       }
-      if(group==='audit')view.firstElementChild?.load();
+      if(group==='audit'||group==='contacts')view.firstElementChild?.load();
       if(group==='flow'){
         view.querySelector('[data-part="sim"]')?.act("read");
         if(!view.querySelector(".door-test")){

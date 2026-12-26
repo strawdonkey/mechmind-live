@@ -127,7 +127,7 @@ async def rules(hass, connection, msg):
             result = await done
         connection.send_result(msg["id"], result)
     except Exception:
-        connection.send_error(msg["id"], "offline", "Svar saknas. Läs in igen och kontrollera MQTT och worker 0.16.0.")
+        connection.send_error(msg["id"], "offline", "Svar saknas. Läs in igen och kontrollera MQTT och worker 0.17.0.")
     finally:
         if unsubscribe is not None:
             unsubscribe()
@@ -174,7 +174,7 @@ def simulator(hass, connection, msg):
 PRESENCE_KEY = "mechmind_live.presence"
 
 
-# 0.16.0: HA-private radio transitions. No person data goes to MQTT or the worker.
+# 0.17.0: HA-private radio transitions. No phone data goes to MQTT or the worker.
 JOURNAL16 = PRESENCE_KEY + ".journal"
 MAX_AGE16 = 72 * 3600
 
@@ -371,11 +371,71 @@ async def presence(hass, connection, msg):
             connection.send_error(msg["id"], "invalid", "Check entries")
 
 
+DEVICES17 = "mechmind_live.devices17"
+
+
+def change_devices17(data, person, devices, choices):
+    import re
+    if not re.fullmatch("[0-9a-f]{32}", person) or len(devices)>32:
+        raise ValueError
+    links = data["links"].copy()
+    old = links.pop(person, [])
+    allowed = set(choices) | {item["entity"] for item in old}
+    taken = {item["entity"] for items in links.values() for item in items if item["entity"]}
+    rows = []
+    for item in devices:
+        if not isinstance(item, dict):
+            raise ValueError
+        name, entity = item.get("label"), item.get("entity", "")
+        if not isinstance(name, str) or not name.strip() or len(name)>60 or not name.isprintable():
+            raise ValueError
+        if not isinstance(entity, str) or entity and (entity not in allowed or entity in taken):
+            raise ValueError
+        if entity:
+            taken.add(entity)
+        rows.append({"label": name.strip(), "entity": entity})
+    if rows:
+        links[person] = rows
+    return {"rev": data["rev"]+1, "links": links}
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "mechmind_live/devices17",
+    vol.Required("action"): vol.In(["read", "save"]),
+    vol.Optional("rev"): int,
+    vol.Optional("person"): str,
+    vol.Optional("devices"): list,
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def devices17(hass, connection, msg):
+    from homeassistant.helpers import entity_registry as er
+    store, lock = hass.data[DEVICES17]
+    async with lock:
+        data = await store.async_load() or {"rev": 0, "links": {}}
+        choices = sorted(entry.entity_id for entry in er.async_get(hass).entities.values()
+                         if entry.platform == "unifi" and entry.entity_id.startswith("device_tracker.")
+                         and entry.disabled_by is None and hass.states.get(entry.entity_id) is not None)
+        if msg["action"] == "save":
+            if msg.get("rev") != data["rev"]:
+                connection.send_result(msg["id"], {"error":"v122stale"})
+                return
+            try:
+                data = change_devices17(data, msg.get("person", ""), msg["devices"], choices)
+            except (KeyError, ValueError):
+                connection.send_result(msg["id"], {"error":"p17invalid"})
+                return
+            await store.async_save(data)
+        connection.send_result(msg["id"], dict(data, choices=choices, saved=msg["action"]=="save"))
+
+
 async def register(hass):
     import asyncio
     hass.data[PRESENCE_KEY] = (Store(hass, 1, PRESENCE_KEY, private=True), asyncio.Lock())
     hass.data[JOURNAL16] = RadioJournal(hass)
     await hass.data[JOURNAL16].start(await hass.data[PRESENCE_KEY][0].async_load() or {})
+    hass.data[DEVICES17] = (Store(hass, 1, DEVICES17, private=True), asyncio.Lock())
+    websocket_api.async_register_command(hass, devices17)
     websocket_api.async_register_command(hass, presence)
     websocket_api.async_register_command(hass, simulator)
     websocket_api.async_register_command(hass, rules)
@@ -393,16 +453,16 @@ async def register(hass):
     await panel_custom.async_register_panel(
         hass, frontend_url_path="mechmind-live", webcomponent_name="mechmind-admin-8",
         sidebar_title="MechMind · Admin", sidebar_icon="mdi:tune-variant",
-        module_url="/mechmind_live_assets/bootstrap.js?v=0160", require_admin=True, embed_iframe=False,
+        module_url="/mechmind_live_assets/bootstrap.js?v=0170", require_admin=True, embed_iframe=False,
     )
     await panel_custom.async_register_panel(
         hass, frontend_url_path="mechmind-workshop", webcomponent_name="mechmind-workshop-8",
         sidebar_title="MechMind · Verkstad", sidebar_icon="mdi:garage-variant",
-        module_url="/mechmind_live_assets/bootstrap.js?v=0160", require_admin=True,
+        module_url="/mechmind_live_assets/bootstrap.js?v=0170", require_admin=True,
         embed_iframe=False,
     )
     await panel_custom.async_register_panel(
         hass, frontend_url_path="mechmind-regler", webcomponent_name="mechmind-rules-8",
-        module_url="/mechmind_live_assets/bootstrap.js?v=0160", require_admin=True,
+        module_url="/mechmind_live_assets/bootstrap.js?v=0170", require_admin=True,
         embed_iframe=False,
     )

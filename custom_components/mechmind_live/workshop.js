@@ -116,7 +116,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
     if(cached14?.key===key)return cached14.task;
     const task=(async()=>{
       const rows=new Map();
-      for(let offset=0;offset<60;){
+      for(let offset=0;offset<500;){
         const result=await h.callWS({type:'mechmind_live/rules',action:'read',
           example:{diagnostic:'registry13',scope:'fleet',offset}});
         if(result.stamp14!==stamp||!Array.isArray(result.rows))throw Error('changed');
@@ -780,7 +780,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
       `);
       this.shadowRoot.replaceChildren(css,main);
       const menu=elem("ha-menu-button");menu.hass=this.h;
-      title.append(elem("small","muted","MECHMIND LIVE  /  0.16.0"),elem("h2","",edit?T("configure"):f.name));
+      title.append(elem("small","muted","MECHMIND LIVE  /  0.17.0"),elem("h2","",edit?T("configure"):f.name));
       nav.append(menu,title);
       if(!edit || f.name)nav.append(button(edit?T("log"):T("settings"),()=>this.render(!edit)));
       main.append(nav);
