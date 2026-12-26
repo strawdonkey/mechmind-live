@@ -727,5 +727,16 @@
   "p20draft": "Ungespeicherte Grenzen testen",
   "p20weak": "Eine abweichende KI-Lesung",
   "p20plan": "Vorgeschlagene Übertragung",
-  "p20geometry": "Testgrenzen"
+  "p20geometry": "Testgrenzen",
+  "b21": "Rückblick",
+  "b21entry": "Einfahrt wahrscheinlich",
+  "b21uncertain": "Herkunft unklar",
+  "b21missing": "Bilder fehlen",
+  "b21internal": "Interne Bewegung",
+  "b21pending": "Nicht geprüft",
+  "b21lr": "Seitenkamera · ein →",
+  "b21rl": "Seitenkamera · ein ←",
+  "b21match": "Seitenkamera bestätigt",
+  "b21conflict": "Widersprüchliche Spuren",
+  "b21hint": "Tor mittig ausrichten. Pfeil zeigt Einfahrt. Gleiches Tor und Kennzeichen innerhalb von höchstens 10 Sekunden."
 }

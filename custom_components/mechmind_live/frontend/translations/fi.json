@@ -727,5 +727,16 @@
   "p20draft": "Testaa tallentamattomat rajat",
   "p20weak": "Yksi poikkeava tekoälytulkinta",
   "p20plan": "Ehdotettu lähetys",
-  "p20geometry": "Testirajat"
+  "p20geometry": "Testirajat",
+  "b21": "Takautuva tarkistus",
+  "b21entry": "Todennäköinen sisäänajo",
+  "b21uncertain": "Lähtöpaikka epäselvä",
+  "b21missing": "Ei kuvia",
+  "b21internal": "Sisäinen siirtymä",
+  "b21pending": "Ei arvioitu",
+  "b21lr": "Sivukamera · sisään →",
+  "b21rl": "Sivukamera · sisään ←",
+  "b21match": "Sivukamera vahvistaa",
+  "b21conflict": "Ristiriitaiset reitit",
+  "b21hint": "Keskitä ovi kuvaan. Nuoli osoittaa sisäänajon. Sama ovi ja rekisteritunnus enintään 10 sekunnin sisällä."
 }

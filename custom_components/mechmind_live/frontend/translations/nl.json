@@ -727,5 +727,16 @@
   "p20draft": "Niet-opgeslagen grenzen testen",
   "p20weak": "Eén afwijkende AI-lezing",
   "p20plan": "Voorgestelde verzending",
-  "p20geometry": "Testgrenzen"
+  "p20geometry": "Testgrenzen",
+  "b21": "Terugkijken",
+  "b21entry": "Waarschijnlijke inrit",
+  "b21uncertain": "Herkomst onzeker",
+  "b21missing": "Geen beelden",
+  "b21internal": "Interne beweging",
+  "b21pending": "Niet beoordeeld",
+  "b21lr": "Zijcamera · in →",
+  "b21rl": "Zijcamera · in ←",
+  "b21match": "Zijcamera bevestigt",
+  "b21conflict": "Tegenstrijdige sporen",
+  "b21hint": "Zet de poort midden in beeld. De pijl toont de inrit. Dezelfde poort en hetzelfde kenteken binnen maximaal 10 seconden."
 }

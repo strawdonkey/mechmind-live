@@ -727,5 +727,16 @@
   "p20draft": "Test unsaved boundaries",
   "p20weak": "One differing AI reading",
   "p20plan": "Proposed transfer",
-  "p20geometry": "Test boundaries"
+  "p20geometry": "Test boundaries",
+  "b21": "Lookback",
+  "b21entry": "Likely entry",
+  "b21uncertain": "Unclear origin",
+  "b21missing": "Frames unavailable",
+  "b21internal": "Internal movement",
+  "b21pending": "Not assessed",
+  "b21lr": "Side view · in →",
+  "b21rl": "Side view · in ←",
+  "b21match": "Side camera confirms",
+  "b21conflict": "Conflicting side tracks",
+  "b21hint": "Centre the doorway in the side view. The arrow shows entry. Match the same door and plate within at most 10 seconds."
 }

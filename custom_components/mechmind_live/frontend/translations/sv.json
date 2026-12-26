@@ -727,5 +727,16 @@
   "p20draft": "Testa osparade gränser",
   "p20weak": "En avvikande AI-avläsning",
   "p20plan": "Föreslagen överföring",
-  "p20geometry": "Testgränser"
+  "p20geometry": "Testgränser",
+  "b21": "Bakåtgranskning",
+  "b21entry": "Trolig inkörning",
+  "b21uncertain": "Oklart ursprung",
+  "b21missing": "Bildserie saknas",
+  "b21internal": "Intern förflyttning",
+  "b21pending": "Ingen bildbedömning",
+  "b21lr": "Sidokamera · in →",
+  "b21rl": "Sidokamera · in ←",
+  "b21match": "Sidokamera bekräftar",
+  "b21conflict": "Motstridiga sidospår",
+  "b21hint": "Placera porten mitt i sidobilden. Pilen visar inkörning. Samma port och regnummer krävs inom högst 10 sekunder."
 }

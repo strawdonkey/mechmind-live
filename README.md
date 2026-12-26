@@ -2,10 +2,19 @@
 
 A local Home Assistant integration for workshops. It pairs a Frigate license plate reading with two zone observations from the same camera and track. One crossing produces one local Home Assistant event.
 
-**Experimental pilot · 0.20.0 · Apache 2.0**
+**Experimental pilot · 0.21.0 · Apache 2.0**
 The tracking logic has offline tests. The simulator and dashboard have been exercised in Home Assistant. Live verification with real camera traffic is pending. No MechMind account is required.
 
 [Kom igång på svenska](STARTA.md) · [Frigate MQTT](https://docs.frigate.video/integrations/mqtt/) · [License](LICENSE)
+
+## Gate review in 0.21.0
+
+Upgrade the Home Assistant integration and the worker together. Preserve the existing profile, data volumes and MQTT settings. Reload the dashboard after restarting HA. No new Frigate zones are required for an existing primary gate camera.
+
+* **Late arrival.** In gate mode, enable late detection and disable strict mode to review an indoor track starting near the opening and moving further inside. A lateral move alone, an outdoor track, isolated jitter or a start deep in the room does not qualify. A clear 1 → 3 → 4 crossing still takes precedence.
+* **Lookback.** When local analysis and recordings are available on the primary camera, the worker requests a short timeline clip starting about eight seconds before first detection. Up to nine overview frames are used for one separate assessment. The model must associate the same vehicle across the threshold. These frames are excluded from plate recognition. A model suggestion alone remains provisional. A likely entry can appear as In locally while an eligible uncertain passage is sent as an observation (seen). Missing media or ambiguity cannot verify an entry. Confirmed internal movement stays local.
+* **Optional directional camera.** Under Ports & cameras, add a Frigate camera to the same port, centre its view on the doorway and select the side-view arrow that corresponds to entry. Enable camera pairing. Synchronize clocks and configure Frigate tracking and LPR on both cameras. The side view must cross the image centre, with at least three samples and a clear trajectory. Its plate must match the primary reading within the smaller of the configured pairing window and ten seconds, in either reporting order. An opposite direction cannot confirm the passage. A side observation never creates its own visit. A camera without a plate reading cannot independently promote an event based on time alone.
+* **Replay.** The stored path is shown separately from the lookback result. A test does not write history, update placements or deliver observations. Side observations are matched live, not reconstructed from arbitrary nearby events. Test with two vehicles passing close together before relying on automation.
 
 ## Four-zone gate checks in 0.20.0
 

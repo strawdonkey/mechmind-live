@@ -727,5 +727,16 @@
   "p20draft": "Tester les limites non enregistrées",
   "p20weak": "Une lecture IA différente",
   "p20plan": "Envoi proposé",
-  "p20geometry": "Limites de test"
+  "p20geometry": "Limites de test",
+  "b21": "Vérification vidéo",
+  "b21entry": "Entrée probable",
+  "b21uncertain": "Origine incertaine",
+  "b21missing": "Images indisponibles",
+  "b21internal": "Déplacement interne",
+  "b21pending": "Non évalué",
+  "b21lr": "Vue latérale · entrée →",
+  "b21rl": "Vue latérale · entrée ←",
+  "b21match": "Caméra latérale confirmée",
+  "b21conflict": "Trajectoires contradictoires",
+  "b21hint": "Centrer la porte. La flèche indique l’entrée. Même porte et même plaque dans un délai maximal de 10 secondes."
 }

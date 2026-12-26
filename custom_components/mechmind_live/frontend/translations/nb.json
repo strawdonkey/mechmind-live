@@ -727,5 +727,16 @@
   "p20draft": "Test ulagrede grenser",
   "p20weak": "Én avvikende KI-avlesning",
   "p20plan": "Foreslått overføring",
-  "p20geometry": "Testgrenser"
+  "p20geometry": "Testgrenser",
+  "b21": "Tilbakeblikk",
+  "b21entry": "Sannsynlig innkjøring",
+  "b21uncertain": "Uklart opphav",
+  "b21missing": "Bilder mangler",
+  "b21internal": "Intern bevegelse",
+  "b21pending": "Ikke vurdert",
+  "b21lr": "Sidekamera · inn →",
+  "b21rl": "Sidekamera · inn ←",
+  "b21match": "Sidekamera bekrefter",
+  "b21conflict": "Motstridende spor",
+  "b21hint": "Sentrer porten i bildet. Pilen viser innkjøring. Samme port og registreringsnummer innen maks 10 sekunder."
 }

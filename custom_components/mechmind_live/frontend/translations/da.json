@@ -727,5 +727,16 @@
   "p20draft": "Test ikke-gemte grænser",
   "p20weak": "Én afvigende AI-aflæsning",
   "p20plan": "Foreslået overførsel",
-  "p20geometry": "Testgrænser"
+  "p20geometry": "Testgrænser",
+  "b21": "Tilbageblik",
+  "b21entry": "Sandsynlig indkørsel",
+  "b21uncertain": "Ukendt udgangspunkt",
+  "b21missing": "Billeder mangler",
+  "b21internal": "Intern bevægelse",
+  "b21pending": "Ikke vurderet",
+  "b21lr": "Sidekamera · ind →",
+  "b21rl": "Sidekamera · ind ←",
+  "b21match": "Sidekamera bekræfter",
+  "b21conflict": "Modstridende spor",
+  "b21hint": "Centrér porten i billedet. Pilen viser indkørsel. Samme port og nummerplade inden for højst 10 sekunder."
 }

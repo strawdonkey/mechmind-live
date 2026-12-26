@@ -727,5 +727,16 @@
   "p20draft": "Prova limiti non salvati",
   "p20weak": "Una lettura IA diversa",
   "p20plan": "Invio proposto",
-  "p20geometry": "Limiti di prova"
+  "p20geometry": "Limiti di prova",
+  "b21": "Controllo video",
+  "b21entry": "Ingresso probabile",
+  "b21uncertain": "Origine incerta",
+  "b21missing": "Immagini assenti",
+  "b21internal": "Movimento interno",
+  "b21pending": "Non valutato",
+  "b21lr": "Vista laterale · ingresso →",
+  "b21rl": "Vista laterale · ingresso ←",
+  "b21match": "Conferma laterale",
+  "b21conflict": "Tracce discordanti",
+  "b21hint": "Centrare il portone. La freccia indica l’ingresso. Stesso portone e stessa targa entro 10 secondi."
 }
