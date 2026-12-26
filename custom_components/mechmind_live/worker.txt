@@ -304,7 +304,7 @@ def admin10(v,a,save):
             rev+=1
             v.db.execute("INSERT OR REPLACE INTO portals10 VALUES(1,?,?)",(rev,json.dumps(ports)))
         if i==len(ports):i=0
-        return dict(version='0.12.1',rev=rev,index=i,count=len(ports),port=ports[i],saved=save,
+        return dict(version='0.12.2',rev=rev,index=i,count=len(ports),port=ports[i],saved=save,
                     mode=SETTINGS.get('mode','gate'),limit=active_policy()['motion_pct'])
 
 def motion10(st,p,limit):
@@ -442,7 +442,7 @@ def simulate10(p):
     points=sorted(set(points),reverse=sign<0)
     other='yard' if sign==1 else 'shop'
     evidence=dict(cam='sim2',root=p['primary'],rev=1,side=other,at=98,plate='TST001',uid='synthetic')
-    return dict(simulated=True,version='0.12.1',direction='in' if sign==1 else 'out',
+    return dict(simulated=True,version='0.12.2',direction='in' if sign==1 else 'out',
         rows=[run(track([max(0,base-22),base-8,base+8,min(99,base+22)])),
               run(track(points)),run(track(points),records=[evidence]),
               run(track(points),records=[dict(evidence,plate='TST002')]),
@@ -1185,6 +1185,56 @@ def classify(lpr,ai,reads,visibility):
     if reads:return 'Osäker'
     return {'not_visible':'Ingen skylt synlig','unreadable':'Oläslig'}.get(visibility,'Osäker')
 NEUTRAL='neutral'
+# Local plate preferences are independent of observation retention and delivery.
+PALETTE122=set("grey silver red blue white black yellow green brown orange beige purple pink gold".split())
+def validate122(data):
+    if not isinstance(data,dict) or set(data)-{'make','model','color'}:return None
+    out={}
+    for k,v in data.items():
+        if not isinstance(v,str) or len(v)>48:return None
+        val=' '.join(v.split())
+        if not val:continue
+        if k=='color':
+            if val not in PALETTE122:return None
+        elif (not re.fullmatch(r'[a-zA-ZåäöÅÄÖéÉüÜ0-9 .+/–-]+',val)
+              or not norm(val) or clean(val)=='unknown'):return None
+        out[k]=val
+    return out
+
+def profile122(db,plate):
+    row=db.execute('SELECT rev,data FROM profile122 WHERE plate=?',(normalized_number(plate),)).fetchone()
+    return dict(rev=row[0],fields=json.loads(row[1])) if row else dict(rev='',fields={})
+
+def bind122(v,s):
+    # Snapshot for this passage only. Never let a profile change identity or confidence.
+    plate=normalized_number(human86(s).get('num') or s.get('prediction'))
+    if s.get('bound122')==plate:return
+    s.pop('profile122',None)
+    s['bound122']=plate
+    if not plate or s.get('test'):return
+    values=profile122(v.db,plate)['fields']
+    if values:s['profile122']=values
+
+def describe122(car,profile,text):
+    if not profile:return text
+    # Retain motion/context when the model label can be corrected unambiguously.
+    names={'grey':'grå','silver':'silver','red':'röd','blue':'blå','white':'vit',
+           'black':'svart','yellow':'gul','green':'grön','brown':'brun','orange':'orange',
+           'beige':'beige','purple':'lila','pink':'rosa','gold':'guld'}
+    sv=car.get('description_language','sv')=='sv'
+    def label(k,v):return names.get(v,v) if k=='color' and sv else v
+    for k in ('make','model','color'):
+        if k not in profile:continue
+        val=label(k,profile[k])
+        if re.search(r'(?<!\w)'+re.escape(val)+r'(?!\w)',text,re.I):continue
+        old=label(k,car.get(k) or 'unknown')
+        if old!='unknown':
+            text,n=re.subn(r'(?<!\w)'+re.escape(old)+r'(?!\w)',lambda _:val,text,flags=re.I)
+            if n:continue
+        return ' '.join(label(key,item) for key in ('color','make','model')
+                        if (item:=profile.get(key) or car.get(key)) and item!='unknown')
+    return text
+
 def canonical(row):
     make=clean(row['make'])
     if norm(make) in ('mercedesbenz','mercedes','mb'):make='Mercedes-Benz'
@@ -1282,6 +1332,10 @@ class Index:
         words=[norm(s) for s in re.split(r'[,\s]+',self.q) if norm(s)]
         rows=[]
         edits=locations.edits() if 'locations' in globals() else {}
+        profiles={}
+        if 'locations' in globals():
+            with locations.lock:
+                profiles={p:json.loads(d) for p,d in locations.db.execute('SELECT plate,data FROM profile122')}
         sources=self.media86()
         extras=extras86() if 'verify' in globals() else {}
         mine=set(gate_config(verify)['own']) if 'verify' in globals() else set()
@@ -1299,6 +1353,13 @@ class Index:
             if not row['test']:row.update(extras.get(row['id'],{}))
             source=row.pop('_proof11',{})
             row['authors11']=provenance11(row,source)
+            if not row['test']:
+                fields=profiles.get(normalized_number(row.get('num')))
+                if fields:
+                    row['profile122']=list(fields)
+                    if 'note86' not in source:
+                        row['desc']=describe122(source.get('vehicle') or row,fields,row.get('desc') or '')
+                    row.update(fields)
             row.pop('numAuthor11',None)
             row.pop('descAuthor11',None)
             if self.filt=='late10' and row.get('grade10')!='late':continue
@@ -2022,6 +2083,7 @@ class Places:
         PRAGMA secure_delete=ON;
         CREATE TABLE IF NOT EXISTS moves10(num TEXT PRIMARY KEY, ts REAL, port TEXT, label TEXT);
         CREATE TABLE IF NOT EXISTS presence(id TEXT PRIMARY KEY, ts REAL, num TEXT, side TEXT, conflict INTEGER DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS profile122(plate TEXT PRIMARY KEY, rev TEXT, data TEXT, actor TEXT, changed REAL);
         CREATE TABLE IF NOT EXISTS corrections(id TEXT, test INTEGER, rev INTEGER, ts REAL, num TEXT, side TEXT, actor TEXT, original TEXT, PRIMARY KEY(id,test));
         CREATE TABLE IF NOT EXISTS audit(seq INTEGER PRIMARY KEY, id TEXT, test INTEGER, ts REAL, actor TEXT, old_num TEXT, new_num TEXT, old_side TEXT, new_side TEXT);
         """)
@@ -2075,6 +2137,8 @@ class Places:
             state=self.read(uid,test,raw)
             if req['op']=='form':
                 history=self.db.execute('SELECT ts,actor,old_num,new_num,old_side,new_side FROM audit WHERE id=? AND test=? ORDER BY seq DESC LIMIT 10',(uid,int(test))).fetchall()
+                if not test and normalized_number(state['num']):
+                    state['profile122']=profile122(self.db,state['num'])
                 return dict(**state,history=history)
             if not create and (req.get('rev')!=state['rev'] or req.get('stamp')!=state['stamp'] or req.get('previous')!=state['num']):
                 return dict(error='Posten har ändrats. Öppna den igen.')
@@ -2089,6 +2153,16 @@ class Places:
             if not test and active and side and req.get('confirm_move')!=active[0]:
                 return dict(confirm=active[0],error='Det finns en nyare eller annan placering för numret. Bekräfta att den ska ersättas.')
             actor=re.sub(r'[^a-zA-Z0-9ÅÄÖåäö ._-]','',str(req.get('actor','HA')))[:48] or 'HA'
+            if 'profile122' in req:
+                if test or create or not exists or p!=normalized_number(state['num']):return dict(error='invalidNum')
+                override=validate122(req['profile122'])
+                if override is None:return dict(error='v122bad')
+                if req.get('profileRev')!=profile122(self.db,p)['rev']:return dict(error='v122stale')
+                if override:
+                    self.db.execute('INSERT OR REPLACE INTO profile122 VALUES(?,?,?,?,?)',
+                        (p,uuid.uuid4().hex,json.dumps(override,ensure_ascii=False),actor,now))
+                else:self.db.execute('DELETE FROM profile122 WHERE plate=?',(p,))
+                if not side and not extras:return dict(saved=True,test=False,id=uid)
             z=side or state['side']
             self.db.execute('INSERT OR REPLACE INTO corrections VALUES(?,?,?,?,?,?,?,?)',(uid,int(test),state['rev']+1,now,p,z,actor,state['original']))
             self.db.execute('INSERT INTO audit(id,test,ts,actor,old_num,new_num,old_side,new_side) VALUES(?,?,?,?,?,?,?,?)',(uid,int(test),now,actor,state['num'],p,state['side'],z))
@@ -2145,7 +2219,7 @@ def edit_request(req):
         return reply
 
 SETTINGS=cfg
-# 0.12.1. All state is local. Source observations and human references are separate.
+# 0.12.2. All state is local. Source observations and human references are separate.
 from datetime import timedelta
 
 MIN_SCORE=float(SETTINGS.get("min_score",85))/100
@@ -2218,7 +2292,7 @@ class Policies:
                         self.rev+=1
                         self.current=draft
                 elif op!='read':raise ValueError("Okänd åtgärd.")
-                return dict(rev=self.rev,rules=self.current,movement=dict(motion_counts),ai=bool(OL),version='0.12.1')
+                return dict(rev=self.rev,rules=self.current,movement=dict(motion_counts),ai=bool(OL),version='0.12.2')
             except ValueError as exc:return dict(error=str(exc))
 
 def active_policy():
@@ -2275,6 +2349,7 @@ def note86(s):
     text=' '.join((car.get('description') or '').split())
     if not text or text.lower()=='unknown':
         text=' '.join(x for x in (car.get('make'),car.get('model')) if x and x.lower()!='unknown')
+    text=describe122(car,s.get('profile122'),text)
     return text if len(text)<=99 else text[:98].rstrip()+'…'
 
 def human86(s):
@@ -2622,6 +2697,7 @@ class Verifier:
         row=self.db.execute("SELECT data FROM verified WHERE id=?",(uid,)).fetchone()
         return json.loads(row[0]) if row else None
     def save(self,s,confirmed=False):
+        bind122(self,s)
         s['ver']=s.get('ver',0)+1
         data=json.dumps(s,ensure_ascii=False)
         uid,v=s['id'],s['ver']
@@ -2851,7 +2927,7 @@ class Verifier:
         offset=max(0,min(int(req.get('offset',0)),max(0,(len(subset)-1)//6*6)))
         for s in subset[offset:offset+6]:
             s['time']=datetime.fromtimestamp(s['ts'],SITE_TZ).strftime('%H:%M:%S')
-        return dict(version='0.12.1',day=day,stats=stats,backlog=backlog,pending=queued,
+        return dict(version='0.12.2',day=day,stats=stats,backlog=backlog,pending=queued,
                     available=sorted({datetime.fromtimestamp(t,SITE_TZ).date().isoformat() for t in dates},reverse=True),
                     witnesses=len(WITNESSES),minimum=self.p.policies.current['minimum']/100,policy_rev=self.p.policies.rev,offset=offset,count=len(subset),rows=subset[offset:offset+6])
 

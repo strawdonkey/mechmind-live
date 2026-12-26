@@ -608,5 +608,13 @@
   "v121reply": "Dernière réponse",
   "v121details": "Détails techniques",
   "v121expired": "Délai d’envoi dépassé",
-  "v121unknown": "Aucune réponse"
+  "v121unknown": "Aucune réponse",
+  "v122title": "Données du véhicule",
+  "v122help": "Utilisées pour les prochains passages de cette plaque. Les champs vides restent automatiques. La description ci-dessus concerne ce passage uniquement.",
+  "v122auto": "Automatique",
+  "v122clear": "Effacer les champs",
+  "v122switch": "Enregistrez la plaque puis rouvrez la fiche.",
+  "v122bad": "Vérifiez la marque, le modèle et la couleur.",
+  "v122stale": "Données modifiées. Rouvrez la fiche.",
+  "v122manual": "Données manuelles"
 }

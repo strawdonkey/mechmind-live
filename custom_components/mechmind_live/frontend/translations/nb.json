@@ -608,5 +608,13 @@
   "v121reply": "Siste svar",
   "v121details": "Teknisk informasjon",
   "v121expired": "Fristen for overføring er utløpt",
-  "v121unknown": "Ingen respons"
+  "v121unknown": "Ingen respons",
+  "v122title": "Kjøretøydata",
+  "v122help": "Lagres for dette registreringsnummeret og fremtidige passeringer. Tomme felt er automatiske. Beskrivelsen gjelder bare denne passeringen.",
+  "v122auto": "Automatisk",
+  "v122clear": "Tøm felt",
+  "v122switch": "Lagre nytt nummer og åpne igjen.",
+  "v122bad": "Kontroller merke, modell og farge.",
+  "v122stale": "Data endret. Åpne på nytt.",
+  "v122manual": "Manuelle data"
 }

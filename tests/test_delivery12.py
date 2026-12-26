@@ -190,3 +190,52 @@ class ReviewDelivery(unittest.TestCase):
         self.confirm()
         self.tick()
         self.assertEqual(len(self.c.messages),1)
+    def profile_form(self):
+        return self.w.edit_request(dict(op='form',id=self.uid,test=False))
+
+    def store_profile(self,form,values,**extra):
+        req=dict(op='correct',id=self.uid,test=False,previous=form['num'],num=form['num'],
+                 side='',rev=form['rev'],stamp=form['stamp'],ver86=form['ver86'],
+                 profile122=values,profileRev=form['profile122']['rev'])
+        req.update(extra)
+        return self.w.edit_request(req)
+
+    def test_profile_future(self):
+        self.confirm()
+        self.tick()
+        self.ack()
+        w=self.w
+        form=self.profile_form()
+        fields=dict(make='Example',model='Sample',color='red')
+        self.assertTrue(self.store_profile(form,fields)['saved'])
+        self.assertEqual(self.profile_form()['profile122']['fields'],fields)
+        self.assertIn('error',self.store_profile(form,{}))
+        self.assertEqual(w.index.search()['rows'][0]['model'],'Sample')
+        w.index.sel['model']='Sample'
+        self.assertEqual(w.index.search()['total'],1)
+        self.tick()
+        self.assertEqual(len(self.c.messages),1)
+        s=dict(prediction=self.num,vehicle=dict(make='Example',model='Old',color='blue',
+              description_language='en',description='A blue Example Old enters'))
+        w.bind122(self.v,s)
+        self.assertEqual(w.note86(s),'A red Example Sample enters')
+        self.assertEqual(s['vehicle']['model'],'Old')
+        s['vehicle']['description']='A blue Example Old exits'
+        self.assertEqual(w.note86(s),'A red Example Sample exits')
+        s['note86']='Manual text'
+        self.assertEqual(w.note86(s),'Manual text')
+        s['manual_edit']=dict(num='TTT999')
+        w.bind122(self.v,s)
+        self.assertNotIn('profile122',s)
+        self.assertTrue(self.store_profile(self.profile_form(),{})['saved'])
+        self.assertEqual(w.index.search()['total'],0)
+        self.assertEqual(self.profile_form()['profile122']['fields'],{})
+
+    def test_profile_guard(self):
+        self.confirm()
+        form=self.profile_form()
+        for bad in [dict(model='x'*49),dict(model='<>'),dict(note86='x'),dict(color='bad'),dict(num='TTT999')]:
+            self.assertIn('error',self.store_profile(form,bad))
+        for kw in [dict(num='TTT999'),dict(test=True),dict(profileRev='stale')]:
+            self.assertIn('error',self.store_profile(form,dict(model='Example'),**kw))
+        self.assertEqual(self.profile_form()['profile122']['fields'],{})

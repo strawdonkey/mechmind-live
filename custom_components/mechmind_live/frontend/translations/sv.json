@@ -608,5 +608,13 @@
   "v121reply": "Senaste svar",
   "v121details": "Teknisk information",
   "v121expired": "Tiden för överföring har gått ut",
-  "v121unknown": "Svar saknas"
+  "v121unknown": "Svar saknas",
+  "v122title": "Fordonsuppgifter",
+  "v122help": "Sparas för detta regnummer och används vid kommande passager. Tomma fält bestäms automatiskt. Beskrivningen ovan gäller bara denna passage.",
+  "v122auto": "Automatiskt",
+  "v122clear": "Rensa uppgifter",
+  "v122switch": "Spara det nya regnumret och öppna posten igen.",
+  "v122bad": "Kontrollera bilmärke, modell och färg.",
+  "v122stale": "Uppgifterna har ändrats. Öppna posten igen.",
+  "v122manual": "Manuella uppgifter"
 }

@@ -608,5 +608,13 @@
   "v121reply": "Viimeisin vastaus",
   "v121details": "Tekniset tiedot",
   "v121expired": "Siirtoaika päättyi",
-  "v121unknown": "Ei vastausta"
+  "v121unknown": "Ei vastausta",
+  "v122title": "Ajoneuvon tiedot",
+  "v122help": "Tallennetaan tälle rekisteritunnukselle tulevia ohituksia varten. Tyhjät kentät ovat automaattisia. Kuvaus koskee vain tätä ohitusta.",
+  "v122auto": "Automaattinen",
+  "v122clear": "Tyhjennä kentät",
+  "v122switch": "Tallenna uusi tunnus ja avaa uudelleen.",
+  "v122bad": "Tarkista merkki, malli ja väri.",
+  "v122stale": "Tiedot muuttuivat. Avaa uudelleen.",
+  "v122manual": "Käsin annetut tiedot"
 }

@@ -608,5 +608,13 @@
   "v121reply": "Seneste svar",
   "v121details": "Tekniske oplysninger",
   "v121expired": "Fristen for overførsel er udløbet",
-  "v121unknown": "Intet svar"
+  "v121unknown": "Intet svar",
+  "v122title": "Køretøjsdata",
+  "v122help": "Gemmes for denne nummerplade og kommende passager. Tomme felter er automatiske. Beskrivelsen gælder kun denne passage.",
+  "v122auto": "Automatisk",
+  "v122clear": "Ryd felter",
+  "v122switch": "Gem nyt nummer og åbn igen.",
+  "v122bad": "Kontrollér mærke, model og farve.",
+  "v122stale": "Data ændret. Åbn igen.",
+  "v122manual": "Manuelle oplysninger"
 }

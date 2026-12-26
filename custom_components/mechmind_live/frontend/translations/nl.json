@@ -608,5 +608,13 @@
   "v121reply": "Laatste antwoord",
   "v121details": "Technische details",
   "v121expired": "Verzendtermijn verstreken",
-  "v121unknown": "Geen antwoord"
+  "v121unknown": "Geen antwoord",
+  "v122title": "Voertuiggegevens",
+  "v122help": "Opgeslagen voor dit kenteken en toekomstige passages. Lege velden zijn automatisch. De beschrijving geldt alleen voor deze passage.",
+  "v122auto": "Automatisch",
+  "v122clear": "Velden wissen",
+  "v122switch": "Sla het nieuwe kenteken op en open opnieuw.",
+  "v122bad": "Controleer merk, model en kleur.",
+  "v122stale": "Gegevens gewijzigd. Open opnieuw.",
+  "v122manual": "Handmatige gegevens"
 }

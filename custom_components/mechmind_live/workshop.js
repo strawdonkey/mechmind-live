@@ -167,6 +167,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
         if(row.own)info.append(elem("span","badge",T("gBadge")));
         if(row.manual&&(row.test||row.original!==row.num))info.append(elem("small","",T("manualNumber")+" · "+T("original")+" "+(row.original||T("noneRead"))+(row.test&&row.assigned?" · "+T("test")+" "+({yard:T("yard"),shop:T("shop"),gone:T("gone")}[row.assigned]||"—"):"")));
         info.append(elem('div','quiet',this.by11(row)));
+        if(row.profile122?.length)info.append(elem('small','',T('v122manual')+' · '+row.profile122.map(k=>T(k)).join(', ')));
         if(!row.test && row.app12){
           const a=row.app12, state=a.state;
           const group=elem('div','');
@@ -436,6 +437,36 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
       }
 
 
+      let prefs122=null;
+      if(state.profile122&&!r?.test){
+        const group=elem('fieldset','fields'),entries={},saved=state.profile122.fields;
+        group.style.cssText='grid-column:1/-1;border:1px solid var(--divider-color);border-radius:8px;min-width:0;margin:3px 0;padding:12px';
+        group.append(elem('legend','',T('v122title')+' · '+state.num));
+        const help=elem('small','',T('v122help'));help.style.gridColumn='1/-1';group.append(help);
+        for(const k of ['make','model','color']){
+          const label=elem('label','',T(k)),f=elem(k==='color'?'select':'input');
+          entries[k]=f;f.setAttribute('aria-label',T(k));
+          if(k==='color'){
+            f.add(new Option(T('v122auto'),''));
+            for(const c of 'grey silver red blue white black yellow green brown orange beige purple pink gold'.split(' '))f.add(new Option(T(c),c));
+          }else{
+            f.maxLength=48;f.autocomplete='off';f.placeholder=r[k]&&r[k]!=='unknown'?r[k]:T('v122auto');
+          }
+          f.value=saved[k]||'';label.append(f);group.append(label);
+        }
+        group.append(button(T('v122clear'),()=>{for(const f of Object.values(entries))f.value=''}));
+        fields.append(group);
+        const same=()=>num.value.toUpperCase().replace(/[ -]/g,'')===state.num.toUpperCase().replace(/[ -]/g,'');
+        num.addEventListener('input',()=>{
+          group.disabled=!same();help.textContent=T(same()?'v122help':'v122switch');
+        });
+        prefs122=()=>{
+          if(!same())return {};
+          const data=Object.fromEntries(Object.entries(entries).map(([k,f])=>[k,f.value.trim()]));
+          if(Object.keys(entries).every(k=>(saved[k]||'')===data[k]))return {};
+          return {profile122:data,profileRev:state.profile122.rev};
+        };
+      }
       const status=elem('div','notice');status.setAttribute('role','status');
       let confirmMove='';
       const submit=button(T("save"),async()=>{
@@ -449,7 +480,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
             if(state.direction86!==direction86.value)extra86.direction86=direction86.value;else delete extra86.direction86;
             if(state.note86!==note86.value)extra86.note86=note86.value;else delete extra86.note86;
           }
-          const reply=await get(this.h,this.cfg.revision,r?'correct':'enroll',{...args,...extra86,previous:state.num,rev:state.rev,stamp:state.stamp,num:value,side:side.value,actor:this.h.user.name||'HA',confirm_move:confirmMove},45000);
+          const reply=await get(this.h,this.cfg.revision,r?'correct':'enroll',{...args,...extra86,...(prefs122?.()||{}),previous:state.num,rev:state.rev,stamp:state.stamp,num:value,side:side.value,actor:this.h.user.name||'HA',confirm_move:confirmMove},45000);
           if(!reply.saved){
             confirmMove=reply.confirm||'';submit.textContent=confirmMove?T("moveConfirm"):T("save");
             status.textContent=M.label(reply.error)||T("error");return;
@@ -658,7 +689,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
       `);
       this.shadowRoot.replaceChildren(css,main);
       const menu=elem("ha-menu-button");menu.hass=this.h;
-      title.append(elem("small","muted","MECHMIND LIVE  /  0.12.1"),elem("h2","",edit?T("configure"):f.name));
+      title.append(elem("small","muted","MECHMIND LIVE  /  0.12.2"),elem("h2","",edit?T("configure"):f.name));
       nav.append(menu,title);
       if(!edit || f.name)nav.append(button(edit?T("log"):T("settings"),()=>this.render(!edit)));
       main.append(nav);

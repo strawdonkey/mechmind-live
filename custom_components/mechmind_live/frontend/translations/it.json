@@ -608,5 +608,13 @@
   "v121reply": "Ultima risposta",
   "v121details": "Dettagli tecnici",
   "v121expired": "Tempo per l’invio scaduto",
-  "v121unknown": "Nessuna risposta"
+  "v121unknown": "Nessuna risposta",
+  "v122title": "Dati del veicolo",
+  "v122help": "Salvati per questa targa e per i passaggi futuri. I campi vuoti sono automatici. La descrizione riguarda solo questo passaggio.",
+  "v122auto": "Automatico",
+  "v122clear": "Svuota campi",
+  "v122switch": "Salva la nuova targa e riapri la voce.",
+  "v122bad": "Controlla marca, modello e colore.",
+  "v122stale": "Dati modificati. Riapri la voce.",
+  "v122manual": "Dati manuali"
 }

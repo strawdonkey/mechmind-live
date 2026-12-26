@@ -608,5 +608,13 @@
   "v121reply": "Letzte Antwort",
   "v121details": "Technische Details",
   "v121expired": "Übertragungsfrist abgelaufen",
-  "v121unknown": "Keine Antwort"
+  "v121unknown": "Keine Antwort",
+  "v122title": "Fahrzeugdaten",
+  "v122help": "Für dieses Kennzeichen und künftige Durchfahrten gespeichert. Leere Felder bleiben automatisch. Der Text oben gilt nur für diese Durchfahrt.",
+  "v122auto": "Automatisch",
+  "v122clear": "Daten leeren",
+  "v122switch": "Neues Kennzeichen speichern und erneut öffnen.",
+  "v122bad": "Marke, Modell und Farbe prüfen.",
+  "v122stale": "Daten geändert. Eintrag erneut öffnen.",
+  "v122manual": "Manuelle Angaben"
 }

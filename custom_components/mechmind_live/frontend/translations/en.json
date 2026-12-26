@@ -608,5 +608,13 @@
   "v121reply": "Last response",
   "v121details": "Technical details",
   "v121expired": "Transfer window expired",
-  "v121unknown": "No response"
+  "v121unknown": "No response",
+  "v122title": "Vehicle details",
+  "v122help": "Saved for this plate and used for future passages. Blank fields are automatic. The description above applies only to this passage.",
+  "v122auto": "Automatic",
+  "v122clear": "Clear details",
+  "v122switch": "Save the new plate and reopen the entry.",
+  "v122bad": "Check the make, model and colour.",
+  "v122stale": "Details changed. Reopen this entry.",
+  "v122manual": "Manual details"
 }
