@@ -265,7 +265,7 @@ class LanguageSettings extends HTMLElement {
       button,select{padding:10px 14px;min-height:44px;border-radius:9px;font:inherit;max-width:100%;border:1px solid var(--divider-color,#9995)}
       select{flex:1;min-width:145px;background:var(--card-background-color,#fff);color:inherit}button{background:#007965;color:white;cursor:pointer;font-weight:500}button:disabled{opacity:.55;cursor:default}
       @media(max-width:550px){main{padding:16px}section{padding:16px}button{width:100%}}
-    </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.17.0</small><h1>${M.html("language")}</h1>
+    </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.18.0</small><h1>${M.html("language")}</h1>
     <section><h2><label for="ui">${M.html("ui")}</label></h2><p>${M.html("reloadHint")}</p>
     <div class="line"><select id="ui"></select><button id="apply">${M.html("apply")}</button></div>
     <dl><div><dt>${M.html("fallback")}</dt><dd>English</dd></div><div><dt>${M.html("timezone")}</dt><dd id="tz"></dd></div>
@@ -756,12 +756,13 @@ customElements.define("mechmind-filter-audit",FilterAudit);
       this.fetching16=seq;
       const out=this.logBox;
       try{
-        const {events,rev}=await this.call('history');
+        const {events,rev,flags}=await this.call('history');
         if(seq!==this.run16)return;
-        if(rev!==this.data.rev){out.textContent=T('stale');return}
+        if(rev!==this.data.rev){this.live.replaceChildren();this.data.flags={live:false};out.textContent=T('stale');return}
+        this.data.flags=flags;this.status();
         if(!events.length){
           out.textContent=T('p16empty');
-          if(this.data.phones.some(p=>p.record)&&this.tested!==seq){
+          if(flags.match&&flags.record&&this.data.phones.some(p=>p.record)&&this.tested!==seq){
             const r=await this.h.callWS({type:'mechmind_live/rules',action:'read',example:{diagnostic:'movements16',offset:0}});
             if(seq!==this.run16)return;
             if(Array.isArray(r.rows))this.tested=seq;
@@ -771,6 +772,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
         }
         let moves=[],error=false;
         try{
+          if(flags.match){
           const cutoff=events.at(-1).ts-this.data.window*60;
           for(let offset=0;offset<=10000;offset+=40){
             const reply=await this.h.callWS({type:'mechmind_live/rules',action:'read',example:{diagnostic:'movements16',offset}});
@@ -778,11 +780,11 @@ customElements.define("mechmind-filter-audit",FilterAudit);
             if(!Array.isArray(reply.rows))throw Error();
             moves.push(...reply.rows);
             if(!reply.more||reply.until<cutoff)break;
-            if(offset===10000)error=true;
+            if(offset===10000)error=true;}
           }
         }catch{error=true}
         if(seq!==this.run16)return;
-        const area=mac=>mac?(this.data.aps.find(a=>a.mac===mac)?.area||'AP')+' · '+mac.slice(-5):T('p15away');
+        const area=mac=>mac==='home'?T('p15connected'):mac?(this.data.aps.find(a=>a.mac===mac)?.area||'AP')+' · '+mac.slice(-5):T('p15away');
         const time=ts=>new Intl.DateTimeFormat(M.lang,{timeZone:M.tz,day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(ts*1000);
         const fragment=document.createDocumentFragment();
         if(error)fragment.append(make('p',T('p16missing')));
@@ -791,7 +793,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
           if(!p)continue;
           const row=make('article'), matches=within16(e,moves,this.data.window);
           row.append(make('small',time(e.ts)+' · '+p.name),make('strong',area(e.src)+' → '+area(e.dst)));
-          if(!matches.length&&!error)row.append(make('small',T('p16no')));
+          if(flags.match&&!matches.length&&!error)row.append(make('small',T('p16no')));
           for(const [stamp,dir,num] of matches){
             const delta=Math.round(stamp-e.ts);
             row.append(make('div',[num,T('p16'+dir),time(stamp),(delta>0?'+':'')+delta+' s',p.plate===num?T('p16linked'):T('p16near')].join(' · ')));
@@ -820,7 +822,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
         button:disabled{opacity:.55;cursor:default}input[type=checkbox]{width:18px;min-height:18px;vertical-align:middle}
         footer{align-items:center}output{font-weight:500}form[aria-busy=true]{pointer-events:none;opacity:.7}
         @media(max-width:600px){main{padding:15px 10px 50px}label{flex-basis:100%}section{padding:12px}}
-      </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.17.0</small><header><h1></h1></header><div id="body"></div><output role="status"></output></main>`;
+      </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.18.0</small><header><h1></h1></header><div id="body"></div><output role="status"></output></main>`;
       this.body=this.r.querySelector('#body');this.note=this.r.querySelector('output');
       this.r.querySelector('h1').textContent=T('p15title');
       this.r.querySelector('header').append(this.button(T('reload'),()=>this.load()));
@@ -836,9 +838,10 @@ customElements.define("mechmind-filter-audit",FilterAudit);
       finally{this.busy=false}
     }
     status(){
+      if(!this.data.flags?.live){this.last=null;this.live.textContent=T('p18hidden');return}
       const items=this.data.phones.map(p=>{
         const s=this.data.choices.includes(p.entity)?this.h.states[p.entity]:null;
-        const online=s?.state==='home', mac=online?String(s.attributes.ap_mac||'').toLowerCase().replaceAll('-',':'):'';
+        const online=s?.state==='home', mac=online&&this.data.flags.area?String(s.attributes.ap_mac||'').toLowerCase().replaceAll('-',':'):'';
         const area=mac&&this.data.aps.find(a=>a.mac===mac)?.area;
         return [p.name,p.plate,online?'connected':s?.state==='not_home'?'away':'missing',mac,area,online?s.attributes.essid:''];
       });
@@ -848,7 +851,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
       for(const [name,plate,state,mac,area,ssid] of items){
         const box=make('article','',state==='connected'?'on':'');
         box.append(make('strong',[name,plate,T('p15'+state)].filter(Boolean).join(' · ')));
-        if(state==='connected'){
+        if(state==='connected'&&this.data.flags.area){
           box.append(make('div',area?T('p15likely')+' · '+area:T('p15unknown')));
           box.append(make('small',[ssid,mac?'AP '+mac:''].filter(Boolean).join(' · ')));
           if(!area&&mac)box.append(this.button(T('p15map'),()=>{
@@ -875,7 +878,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
       const log=make('section'),top=make('header');
       top.append(make('h2',T('p16log')),this.button(T('reload'),()=>this.refresh16()));
       this.logBox=make('div',T('loading'));this.logBox.style.cssText='max-height:450px;overflow:auto';
-      log.append(top,make('p',T('p16hint')),this.logBox);b.append(log);
+      log.append(top,make('p',T('p18tab')+' · '+this.data.flags.hours+' h · '+this.data.flags.limit+' · '+T('p18hint')),this.logBox);b.append(log);
       if(!this.parentElement?.hidden)this.openLog();
       const f=make('form'),list=make('datalist');list.id='v15';f.append(list);b.append(f);this.fleet(list);
       const section=k=>{const box=make('section');box.append(make('h2',T(k)));f.append(box);return box};
@@ -1068,6 +1071,246 @@ customElements.define("mechmind-filter-audit",FilterAudit);
     }
   }
   customElements.define('mechmind-contacts17',Contacts17);
+  class Privacy18 extends HTMLElement{
+    set hass(h){this.h=h}
+    ha(action,opts={}){return this.h.callWS({type:'mechmind_live/privacy18',action,...opts})}
+    worker(action,opts={},diagnostic='privacy18'){
+      return this.h.callWS({type:'mechmind_live/rules',action,example:{diagnostic,...opts}});
+    }
+    connectedCallback(){
+      if(this.shadowRoot)return;
+      const root=this.attachShadow({mode:'open'});
+      this.body=make('main');
+      root.append(make('style',`
+        :host{display:block;color:var(--primary-text-color);font:15px/1.48 system-ui}
+        *{box-sizing:border-box}main{max-width:1450px;padding:24px;margin:auto}
+        h1{font-size:25px;margin:0 auto 0 0}h2{font-size:19px;margin:0 0 10px}h3{font-size:15px}
+        small,p{color:var(--secondary-text-color);display:block;font-size:14px;overflow-wrap:anywhere}
+        p{margin:8px 0 14px}header,.bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+        .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+        section,dialog{background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:16px;padding:18px;color:inherit;margin:0 0 16px}
+        label{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--divider-color)}
+        label:has(textarea){display:block}button,input,textarea,select{border:1px solid var(--divider-color);background:var(--card-background-color);border-radius:8px;padding:9px;color:inherit;font:inherit;max-width:100%}
+        input[type=checkbox]{width:21px;height:21px;accent-color:var(--primary-color);flex:none}
+        input[type=number]{width:96px}textarea{display:block;resize:vertical;width:100%;margin-top:5px}
+        button{cursor:pointer;font-weight:550;font-size:14px;padding:10px 14px}
+        button:disabled{opacity:.55}.primary{background:var(--primary-color);color:var(--text-primary-color)}
+        .danger{color:var(--error-color)}.bar{margin-top:14px}output{display:block;font-weight:600;margin-top:8px}
+        .days label{display:block;text-align:center;border:0}.days input{display:block;margin:auto}
+        .days{display:flex;justify-content:space-between}details{margin-top:12px}summary{cursor:pointer;font-weight:600}
+        .tag{font-size:12px;letter-spacing:1px;color:var(--primary-color);font-weight:700;margin-bottom:8px}
+        .entries{max-height:270px;overflow:auto}dialog{margin:auto;max-width:min(94vw,480px)}dialog::backdrop{background:#0007}
+        @media(max-width:930px){.grid{grid-template-columns:minmax(0,1fr)}main{padding:12px}section{padding:13px}}
+      `),this.body);
+    }
+    async load(){
+      if(this.busy||!this.h?.user?.is_admin)return;
+      if(this.dirty&&this.body.childElementCount)return;
+      this.busy=true;this.body.textContent=T('loading');
+      try{
+        const data=await this.ha('read');
+        this.render(data);
+      }catch{this.body.textContent=T('offline')}finally{this.busy=false}
+    }
+    render(d){
+      const m=this.body,e=make,l=(sv,en)=>M.lang==='sv'?sv:en;
+      const group=(parent,cls='bar')=>{let div=e('div','',cls);parent.append(div);return div};
+      const card=(parent,title,tag='')=>{const box=e('section');parent.append(box);if(tag)box.append(e('div',tag,'tag'));box.append(e('h2',title));return box};
+      const note=(parent,text)=>parent.append(e('p',text));
+      const button=(box,text,fn,cls='')=>{
+        const b=e('button',text,cls);b.type='button';box.append(b);
+        b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{await fn()}catch(err){msg.textContent=err.message==='stale'?T('v122stale'):T('offline');msg.scrollIntoView({block:'nearest'})}finally{b.disabled=false}};
+        return b;
+      };
+      const field=(parent,title,value,type='checkbox',min=1,max=500)=>{
+        const lab=e('label',title),i=e(type==='textarea'?'textarea':'input');i.setAttribute('aria-label',title);
+        if(type!=='textarea')i.type=type;
+        if(type==='checkbox')i.checked=!!value;else i.value=value;
+        if(type==='number'){i.min=min;i.max=max;i.required=true}
+        if(type==='textarea'){i.rows=3;i.maxLength=3000}
+        if(type==='time')i.required=true;
+        lab.append(i);parent.append(lab);return i;
+      };
+      const download=(data,name)=>{
+        const link=e('a'),path=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+        link.href=path;link.download='mechmind-'+name+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(path),5000);
+      };
+      const validation=(r,target)=>{
+        if(!r.error)return true;
+        target.textContent=r.error==='owner18'?l('Kräver HA-ägaren.','HA owner required.'):r.error==='hold18'?l('Avsluta bevarandet först.','Release the hold first.'):r.error==='pending18'?l('Pågående behandling. Försök igen om några minuter.','Processing. Retry in a few minutes.'):T(r.error);return false;
+      };
+      const ask=message=>new Promise(resolve=>{
+        const dlg=e('dialog'),row=e('div','','bar');m.append(dlg);dlg.append(e('h2',T('p18tab')),e('p',message),row);
+        button(row,T('cancel'),()=>dlg.close());button(row,l('Bekräfta','Confirm'),()=>dlg.close('ok'),'primary');
+        dlg.onclose=()=>{resolve(dlg.returnValue==='ok');dlg.remove()};dlg.showModal();
+      });
+      const head=e('header'),msg=e('output');m.replaceChildren(head,msg);
+      head.append(e('h1',T('p18tab')));
+      button(head,T('reload'),async()=>{if(!this.dirty||await ask(l('Kasta osparade ändringar?','Discard unsaved changes?'))){this.dirty=false;await this.load()}});
+      note(m,l('Endast HA-administratörer · Lokala regler för MechMind Live. Ändringar i respektive del sparas separat.','HA administrators only · Local MechMind Live policies. Save each section separately.'));
+      const grid=group(m,'grid'),left=group(grid,''),right=group(grid,''),p=d.fields;
+      const haBox=card(left,l('Närvaro och positionering','Presence and positioning'),'HOME ASSISTANT');
+      const f={},rec={},days=[],docs={};
+      const form=e('form');form.onsubmit=ev=>ev.preventDefault();haBox.append(form);
+      form.oninput=()=>{this.hDirty=this.dirty=true;info.textContent=T('gDirty')};
+      const add=(k,text,type='checkbox',max)=>f[k]=field(form,text,p[k],type,1,max);
+      const summary=e('p');form.append(summary);
+      const describe=()=>summary.textContent=l(d.active+' valda för loggning · '+d.count+' sparade rörelser',d.active+' selected for recording · '+d.count+' stored movements');
+      describe();
+      note(form,l('Endast manuellt valda enheter. Okända telefoner registreras aldrig automatiskt. Lägg till telefoner under Närvaro & enheter.','Only manually selected devices. Unknown phones are never enrolled automatically. Add devices under Presence & devices.'));
+      add('live',l('Visa aktuell närvaro','Show current presence'));
+      add('area',l('Visa och registrera område / AP','Show and record area / AP'));
+      add('record',l('Tillåt rörelseloggning','Allow movement logging'));
+      add('match',l('Matcha mot fordonspassager','Match vehicle movements'));
+      add('window',T('p15window'),'number',30).value=d.window;
+      form.append(e('h3',l('Loggning per telefon','Recording by phone')));
+      for(const x of d.phones)rec[x.entity]=field(form,x.name+' · '+x.entity.replace('device_tracker.',''),x.record);
+      note(form,l('Huvudreglaget och telefonens reglage måste båda vara på. Avstängning raderar inte sparade rörelser.','Both the global switch and the phone switch must be on. Switching off does not erase stored history.'));
+      add('hours',l('Rörelser · timmar','Movement history · hours'),'number',72);
+      add('limit',l('Högsta antal rörelser','Maximum transitions'),'number',500);
+      add('work',l('Begränsa livevisning och insamling till arbetstid','Restrict live view and collection to work hours'));
+      const dayBox=group(form,'days');
+      for(let n=0;n<7;n++)days.push(field(dayBox,new Intl.DateTimeFormat(M.lang,{weekday:'short',timeZone:'UTC'}).format(Date.UTC(2024,0,n+1)),p.days.includes(n)));
+      add('start',l('Från','From'),'time');add('end',l('Till','Until'),'time');
+      note(form,(this.h.config?.time_zone||'')+' · '+l('Vid nattpass gäller startdagen.','Overnight shifts use the start day.'));
+      form.append(e('h3',l('Åtkomstlogg för administration','Administrative access log')));
+      add('ownerOnly',l('Endast HA-ägaren får göra loggutdrag och radera via denna flik','Only the HA owner can export and erase histories here')).disabled=!d.owner;
+      add('audit',l('Logga administratör och åtgärd','Log administrator and operation'));
+      add('auditDays',l('Åtkomstlogg · dygn','Audit log · days'),'number',365);
+      note(form,l('Högst 1 000 anrop till register, närvaro och integritet. Identiska anrop sammanförs i en minut. Omfattar inte alla visningar av kameror eller HA-paneler.','Up to 1,000 register, presence and privacy actions. Identical calls grouped for one minute. Excludes general HA and camera views.'));
+      const details=e('details');form.append(details);details.append(e('summary',l('Dokumentation och externa system','Documentation and external systems')));
+      note(details,l('Följande är planeringsvärden. Ändra faktiska inspelnings- och lagringstider i respektive system.','These are planning values. Change actual recording and retention in each external system.'));
+      f.cameraHours=field(details,l('Frigate · mål för video i timmar','Frigate · target video hours'),p.cameraHours,'number',1,8760);
+      const titles={
+        frigate:l('Frigate · kameror, zoner och gallring','Frigate · cameras, zones and deletion'),
+        unifi:'UniFi',recorder:'Home Assistant Recorder',backups:l('Säkerhetskopior','Backups'),
+        case:l('Aktiva ärenden · kriterier för avslut','Active cases · closure criteria'),
+        incident:l('Skador · bevarande och omprövning','Incident preservation and review'),
+        purpose:l('Ändamål och nödvändiga uppgifter','Purpose and necessary data'),
+        basis:l('Rättslig grund per ändamål','Legal basis per purpose'),
+        balance:l('Intresseavvägning · behov, alternativ och skydd','Balancing test · need, alternatives and safeguards'),
+        risk:l('Konsekvensbedömning · risker, åtgärder och beslut','Impact assessment · risks, measures and decision'),
+        contact:l('Personuppgiftsansvarig och kontakt','Controller and contact'),
+        notice:l('Kameraskylt · plats, syfte och länk till information','Camera notice · location, purpose and information link'),
+        staff:l('Personalinformation · åtkomst, lagring och rättigheter','Staff notice · access, retention and rights')
+      };
+      for(const [k,title] of Object.entries(titles))docs[k]=field(details,title,p.notes[k],'textarea');
+      button(details,l('Exportera underlag','Export documentation'),()=>download({cameraHours:f.cameraHours.value,notes:Object.fromEntries(Object.entries(docs).map(([k,i])=>[titles[k],i.value]))},'policy'));
+      const info=e('output'),keys=()=>({rev:d.rev,presenceRev:d.presenceRev});
+      button(group(form),l('Spara HA-inställningar','Save HA settings'),async()=>{
+        if(!form.reportValidity())return;
+        const fields=Object.fromEntries(Object.entries(f).map(([k,i])=>[k,i.type==='checkbox'?i.checked:i.type==='number'?+i.value:i.value]));
+        const window=fields.window;delete fields.window;
+        fields.days=days.flatMap((i,n)=>i.checked?[n]:[]);
+        fields.notes=Object.fromEntries(Object.entries(docs).map(([k,i])=>[k,i.value]));
+        const shorter=fields.hours<d.fields.hours||fields.limit<d.fields.limit||fields.auditDays<d.fields.auditDays;
+        if(shorter&&!await ask(l('Kortare lagring kan radera äldre rörelser eller åtkomstposter direkt. Fortsätt?','Shorter retention can erase movement or access records immediately. Continue?')))return;
+        const r=await this.ha('save',{...keys(),window,fields,record:Object.fromEntries(Object.entries(rec).map(([k,i])=>[k,i.checked])),confirm:shorter});
+        if(!validation(r,info))return;
+        Object.assign(d,r);describe();this.hDirty=false;this.dirty=!!this.wDirty;info.textContent=T('saved');this.saved();
+      },'primary');form.append(info);
+      const audit=e('details');haBox.append(audit);audit.append(e('summary',l('Senaste åtkomst vid inläsning','Access at last refresh')+' · '+d.access.length));
+      const list=group(audit,'entries');
+      for(const [ts,id,action,name] of d.access)list.append(e('small',new Date(ts*1000).toLocaleString(M.lang)+' · '+name+' · '+action));
+      const work=card(right,l('Fordonslogg och lokal media','Vehicle log and local media'),'AI WORKER');
+      const status=e('output',T('loading'));work.append(status);
+      this.worker('read').then(w=>{
+        if(w.version!=='0.18.0')throw Error();
+        const q=w.fields,inputs={},form=e('form');status.before(form);status.textContent='';
+        form.onsubmit=ev=>ev.preventDefault();form.oninput=()=>{this.wDirty=this.dirty=true;status.textContent=T('gDirty')};
+        inputs.enabled=field(form,l('Aktivera extra automatisk gallring','Enable additional automatic deletion'),q.enabled);
+        note(form,l('Avstängt behåller installationens tidigare gallring. Tider är maxgränser i timmar, högst '+w.max+' h. Kontroll var tionde minut.','Off keeps existing retention. Hour limits up to '+w.max+' h. Checked every ten minutes.'));
+        const labels={customer:l('Övriga med läst regnummer','Other readable plates'),delivery:l('Bud och leverantörer','Couriers and suppliers'),own:l('Övriga egna fordon','Other own vehicles'),unknown:l('Utan läsbart regnummer','No readable plate'),media:l('Lokala miniatyrer och AI-bilder','Local thumbnails and AI images'),filtered:l('Bortfiltrerade händelser','Filtered events')};
+        for(const [k,title] of Object.entries(labels))inputs[k]=field(form,title,q[k],'number',['media','unknown'].includes(k)?0:1,k==='filtered'?Math.min(w.max,48):w.max);
+        note(form,l('0 h ger gallring vid första kontroll efter fem minuters bearbetning. Aktuell placering och register sparas separat. En läsbar skylt innebär inte ett aktivt ärende.','0 h runs at the first check after five minutes of processing. Current locations and registers are separate. A readable plate does not imply an active ticket.'));
+        form.append(e('h3','MechMind App'));
+        inputs.app=field(form,l('Tillåt befintlig överföring av passager','Allow configured passage transfer'),q.app);
+        inputs.updates=field(form,l('Tillåt uppdateringar av skickade poster','Allow updates to sent entries'),q.updates);
+        note(form,l('Kräver befintlig anslutning. Egna fordon undantas alltid. Inga telefondata överförs.','Requires an existing connection. Own vehicles are always excluded. No phone data transferred.'));
+        const values=()=>Object.fromEntries(Object.entries(inputs).map(([k,i])=>[k,i.type==='checkbox'?i.checked:+i.value]));
+        const preview=async fields=>{
+          const r=await this.worker('preview',{fields,rev:w.rev});if(!validation(r,status))return '';
+          return l('Passager, enbart bilder, filtrerade','Passages, images only, filtered')+' · '+[r.events,r.images,r.filtered].join(' / ');
+        };
+        const bar=group(form);
+        button(bar,l('Förhandsgranska gallring','Preview deletion'),async()=>{if(form.reportValidity()){const result=await preview({...values(),enabled:true});if(result)status.textContent=result}});
+        button(bar,l('Spara fordonsregler','Save vehicle rules'),async()=>{
+          if(!form.reportValidity())return;
+          const fields=values(),result=await preview(fields);if(!result)return;
+          if(!await ask(result+'\n'+l('Spara dessa regler? Aktiv gallring kan radera befintliga poster permanent.','Save these rules? Active cleanup may permanently delete existing records.')))return;
+          const r=await this.worker('save',{fields,rev:w.rev,confirm:true});if(!validation(r,status))return;
+          w.rev=r.rev;this.wDirty=false;this.dirty=!!this.hDirty;status.textContent=T('saved');
+        },'primary');
+      }).catch(()=>status.textContent=T('offline')+' · AI Worker 0.18.0');
+      const rights=card(right,l('Utdrag och radering','Export and deletion'),'MECHMIND LIVE');
+      note(rights,l('Avser lokal rörelsehistorik eller fordonslogg. Register, aktuell placering, externa system och säkerhetskopior hanteras separat.','Local movement history or vehicle log only. Registers, current location, external systems and backups are separate.'));
+      const sel=e('select');sel.setAttribute('aria-label',T('p15phone'));sel.add(new Option(T('p15phone'),''));
+      for(const x of d.phones)sel.add(new Option(x.name,x.entity));
+      const report=e('output');rights.append(sel);
+      const radio=group(rights);
+      for(const erase of [false,true])button(radio,erase?l('Radera rörelser','Erase movements'):l('Exportera rörelser','Export movements'),async()=>{
+        if(!sel.value){report.textContent=T('invalid');return}
+        if(erase&&!await ask(l('Radera alla sparade förflyttningar för ','Erase all saved movements for ')+sel.selectedOptions[0].text+'?'))return;
+        const r=await this.ha(erase?'erase':'export',{...keys(),entity:sel.value,confirm:erase});
+        if(!validation(r,report))return;
+        if(!erase)download(r.events,'wifi');else{d.count-=r.count;describe();this.saved()}
+        report.textContent=T('p16log')+' · '+r.count;
+      },erase?'danger':'');
+      const plate=field(rights,T('plate'),'','text');plate.maxLength=24;
+      const vehicle=group(rights);
+      for(const erase of [false,true])button(vehicle,erase?l('Radera passager','Erase passages'):l('Exportera passager','Export passages'),async()=>{
+        const num=plate.value.trim().toUpperCase(),rows=[];let digest='';
+        if(!num){report.textContent=T('invalidNum');return}
+        for(;;){
+          const r=await this.worker('read',{plate:num,offset:rows.length},'subject18');
+          if(!validation(r,report))return;
+          if(!r.count){report.textContent=T('r13empty');return}
+          if(digest&&digest!==r.digest){report.textContent=T('v122stale');return}digest=r.digest;
+          if(erase){
+            if(!await ask(num+' · '+r.count+' · '+l('Radera dessa passager och lokala bilder permanent?','Permanently erase these passages and local images?')))return;
+            const x=await this.worker('save',{plate:num,digest,confirm:true},'subject18');
+            if(validation(x,report))report.textContent=T('saved')+' · '+x.count;
+            break;
+          }
+          if(!r.rows.length)throw Error('stale');rows.push(...r.rows);
+          if(rows.length>=r.count){download(rows,'vehicles');report.textContent=T('p16log')+' · '+rows.length;break}
+        }
+      },erase?'danger':'');
+      const holds=e('details');holds.append(e('summary',l('Undantag för aktivt ärende eller skada','Ticket and incident exceptions')));
+      note(holds,l('Välj en passage för att undanta den från extra gallring. Ordinarie maxgränser för logg och bilder gäller fortfarande. Frigate påverkas inte.','Exempt one passage from extra cleanup. Normal log and image limits still apply. Frigate is unaffected.'));
+      const pick=e('select');pick.setAttribute('aria-label',l('Passage','Passage'));
+      const duration=field(holds,l('Timmar från nu','Hours from now'),24,'number',1,8760);
+      let token='',reg='';
+      button(holds,l('Hämta passager','Load passages'),async()=>{
+        pick.replaceChildren();token='';reg=plate.value.trim().toUpperCase();
+        const w=await this.worker('read');duration.max=w.max;
+        do{
+          const r=await this.worker('read',{plate:reg,offset:pick.length},'subject18');
+          if(!validation(r,report))return;
+          if(token&&token!==r.digest)throw Error('stale');token=r.digest;
+          for(const row of r.rows){
+            const hold=row.hold?' · '+row.hold[0]+' → '+new Date(row.hold[1]*1000).toLocaleString(M.lang):'';
+            pick.add(new Option(row.plate+' · '+new Date(row.ts*1000).toLocaleString(M.lang)+hold,row.id));
+          }
+          if(!r.rows.length||pick.length>=r.count)break;
+        }while(true);
+        report.textContent=reg+' · '+pick.length;
+      });
+      holds.append(pick);
+      const opts=group(holds);
+      for(const [key,name] of [['case',l('Ärende','Ticket')],['incident',l('Skada','Incident')],['release',l('Avsluta undantag','Release')]]){
+        button(opts,name,async()=>{
+          if(!pick.value||!token||plate.value.trim().toUpperCase()!==reg){report.textContent=T('invalid');return}
+          if(key!=='release'&&!duration.reportValidity())return;
+          if(!await ask(name+' · '+pick.selectedOptions[0].text+'?'))return;
+          const r=await this.worker('save',{plate:reg,digest:token,event:pick.value,hold:key,hours:+duration.value,confirm:true},'subject18');
+          if(validation(r,report)){report.textContent=T('saved');pick.replaceChildren();token=''}
+        });
+      }
+      rights.append(holds,report);
+    }
+  }
+  customElements.define('mechmind-privacy18',Privacy18);
   class Admin extends HTMLElement{
     constructor(){
       super();
@@ -1096,6 +1339,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
         <button role="tab" data-key="portals"><ha-icon icon="mdi:cctv"></ha-icon>${M.html("ports10")}</button>
         <button role="tab" data-key="register"><ha-icon icon="mdi:car-multiple"></ha-icon>${M.html("p16vehicles")}</button>
         <button role="tab" data-key="contacts"><ha-icon icon="mdi:account-group"></ha-icon>${M.html("p17tab")}</button>
+        <button role="tab" data-key="privacy"><ha-icon icon="mdi:shield-lock-outline"></ha-icon>${M.html("p18tab")}</button>
         <button role="tab" data-key="presence"><ha-icon icon="mdi:wifi"></ha-icon>${M.html("p15title")}</button>
         <button role="tab" data-key="audit"><ha-icon icon="mdi:filter-check-outline"></ha-icon>${M.html("auTitle")}</button>
         <button role="tab" data-key="settings"><ha-icon icon="mdi:cog-outline"></ha-icon>${M.html("p16settings")}</button>
@@ -1111,7 +1355,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
     set hass(h){
       this.h=h;this.menu.hass=h;
       if(!h?.user?.is_admin)return;
-      if(!this.current)this.show(location.hash==="#contacts"?"contacts":location.hash==="#presence"?"presence":location.hash==="#fordonsregister"?"register":location.hash==="#portar"?"portals":location.hash==="#egna-fordon"?"gate":location.hash==="#connections"?"connections":location.hash==="#audit"?"audit":location.hash==="#settings"?"settings":this.localName==="mechmind-admin-rules"?"rules":"flow");
+      if(!this.current)this.show(location.hash==="#privacy"?"privacy":location.hash==="#contacts"?"contacts":location.hash==="#presence"?"presence":location.hash==="#fordonsregister"?"register":location.hash==="#portar"?"portals":location.hash==="#egna-fordon"?"gate":location.hash==="#connections"?"connections":location.hash==="#audit"?"audit":location.hash==="#settings"?"settings":this.localName==="mechmind-admin-rules"?"rules":"flow");
       for(const view of Object.values(this.views))for(const node of view.querySelectorAll("[data-part]"))node.hass=h;
     }
     async show(key){
@@ -1126,11 +1370,12 @@ customElements.define("mechmind-filter-audit",FilterAudit);
         view=this.views[group]=make("div");view.setAttribute("role","tabpanel");this.r.append(view);
         if(group==='register')view.className='columns16';
         try{
-          if(group==="flow"&&!customElements.get("mechmind-flow-editor8"))await import("/mechmind_live_assets/editor.js?v=0170");
-          if(group==="settings"&&!customElements.get("mechmind-workshop"))await import("/mechmind_live_assets/workshop.js?v=0170");
+          if(group==="flow"&&!customElements.get("mechmind-flow-editor8"))await import("/mechmind_live_assets/editor.js?v=0180");
+          if(group==="settings"&&!customElements.get("mechmind-workshop"))await import("/mechmind_live_assets/workshop.js?v=0180");
           for(const part of ({flow:['flow','sim'],register:['register','gate'],settings:['settings','connections']}[group]||[group])){
-            const node=make({contacts:"mechmind-contacts17",presence:"mechmind-presence15",portals:"mechmind-portals10",register:"mechmind-register13",gate:"mechmind-gate85",audit:"mechmind-filter-audit",flow:"mechmind-flow-editor8",sim:"mechmind-sim-panel",rules:"mechmind-rules",connections:"mechmind-workshop",settings:"mechmind-settings8"}[part]);
+            const node=make({privacy:"mechmind-privacy18",contacts:"mechmind-contacts17",presence:"mechmind-presence15",portals:"mechmind-portals10",register:"mechmind-register13",gate:"mechmind-gate85",audit:"mechmind-filter-audit",flow:"mechmind-flow-editor8",sim:"mechmind-sim-panel",rules:"mechmind-rules",connections:"mechmind-workshop",settings:"mechmind-settings8"}[part]);
             node.dataset.part=part;node.setAttribute("embedded","");view.append(node);node.hass=this.h;
+            if(part==='privacy')node.saved=()=>{const p=this.views.presence?.firstElementChild;if(p){p.privacyChanged=true;if(p.data)p.data.flags={live:false};p.live?.replaceChildren();p.logBox?.replaceChildren()}};
             if(part==='settings'){
               node.modified=()=>{const f=this.views.flow?.firstElementChild,r=this.views.rules?.firstElementChild;
                 return !!(f?.dirty||r?.busy||(r?.saved&&!r.el("save").disabled))};
@@ -1144,9 +1389,9 @@ customElements.define("mechmind-filter-audit",FilterAudit);
       if(group==='register')for(const v of view.children)v.load();
       if(group==='presence'){
         const v=view.firstElementChild;
-        if(!v.data)v.load();else v.openLog();
+        if(!v.data||v.privacyChanged){v.privacyChanged=false;v.load()}else v.openLog();
       }
-      if(group==='audit'||group==='contacts')view.firstElementChild?.load();
+      if(group==='privacy'||group==='audit'||group==='contacts')view.firstElementChild?.load();
       if(group==='flow'){
         view.querySelector('[data-part="sim"]')?.act("read");
         if(!view.querySelector(".door-test")){

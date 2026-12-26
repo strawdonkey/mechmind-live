@@ -702,5 +702,8 @@
   "p17find": "Hae nimellä, yrityksellä tai laitteella",
   "p17legacy": "Vapaa teksti",
   "p17info": "Valitse omistaja ja mahdollinen kuljettaja kohdassa Omat ajoneuvot. Muuta korjaamon nimi siellä.",
-  "p17fleet": "Valitse tai jätä tyhjäksi. Lisää nimiä kohdassa Henkilöt ja yritykset."
+  "p17fleet": "Valitse tai jätä tyhjäksi. Lisää nimiä kohdassa Henkilöt ja yritykset.",
+  "p18tab": "Tietosuoja ja säilytys",
+  "p18hidden": "Läsnäolo on piilotettu asetusten tai työajan vuoksi.",
+  "p18hint": "Ajoitus ei tunnista kuljettajaa."
 }

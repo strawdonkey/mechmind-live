@@ -702,5 +702,8 @@
   "p17find": "Cerca nome, azienda o dispositivo",
   "p17legacy": "Testo libero",
   "p17info": "Scegli proprietario ed eventuale conducente in Veicoli propri. Qui puoi cambiare il nome dell’officina.",
-  "p17fleet": "Seleziona o lascia vuoto. Aggiungi nomi in Persone e aziende."
+  "p17fleet": "Seleziona o lascia vuoto. Aggiungi nomi in Persone e aziende.",
+  "p18tab": "Privacy e conservazione",
+  "p18hidden": "Presenza nascosta dalle impostazioni o dagli orari.",
+  "p18hint": "La coincidenza temporale non identifica il conducente."
 }

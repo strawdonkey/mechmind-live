@@ -92,6 +92,15 @@ async def rules(hass, connection, msg):
     from homeassistant.components import mqtt
 
     base = "mechmind/live/workshop/v1"
+    diagnostic=msg.get("example",{}).get("diagnostic")
+    if diagnostic in ("people17","registry13","privacy18","subject18","movements16"):
+        log18(hass,connection,diagnostic+"."+msg["action"])
+    if diagnostic=="subject18" and hass.data[JOURNAL16].policy["ownerOnly"] and not connection.user.is_owner:
+        connection.send_result(msg["id"],{"error":"owner18"})
+        return
+    if diagnostic=="movements16" and not hass.data[JOURNAL16].policy["match"]:
+        connection.send_result(msg["id"],{"rows":[],"more":False,"until":0})
+        return
     nonce = secrets.token_hex(12)
     packet = {key: msg[key] for key in ("action", "rules", "rev", "example") if key in msg}
     packet["nonce"] = nonce
@@ -127,7 +136,7 @@ async def rules(hass, connection, msg):
             result = await done
         connection.send_result(msg["id"], result)
     except Exception:
-        connection.send_error(msg["id"], "offline", "Svar saknas. Läs in igen och kontrollera MQTT och worker 0.17.0.")
+        connection.send_error(msg["id"], "offline", "Svar saknas. Läs in igen och kontrollera MQTT och worker 0.18.0.")
     finally:
         if unsubscribe is not None:
             unsubscribe()
@@ -174,7 +183,7 @@ def simulator(hass, connection, msg):
 PRESENCE_KEY = "mechmind_live.presence"
 
 
-# 0.17.0: HA-private radio transitions. No phone data goes to MQTT or the worker.
+# 0.18.0: HA-private radio transitions. No phone data goes to MQTT or the worker.
 JOURNAL16 = PRESENCE_KEY + ".journal"
 MAX_AGE16 = 72 * 3600
 
@@ -198,6 +207,159 @@ def transition16(before, after):
     return (a, b)
 
 
+PRIV18 = "mechmind_live.privacy18"
+AUD18 = PRIV18 + ".access"
+NOTES18 = ("purpose", "basis", "balance", "risk", "notice", "staff", "contact",
+           "incident", "case", "frigate", "unifi", "recorder", "backups")
+
+
+def defaults18(existing=False):
+    return dict(live=existing, area=existing, record=existing, match=existing,
+                work=not existing, start="07:00", end="17:00", days=[0,1,2,3,4],
+                hours=72, limit=500, audit=False, ownerOnly=False, auditDays=7, cameraHours=72,
+                notes={k:"" for k in NOTES18})
+
+
+def validate18(raw):
+    import re
+    d = defaults18()
+    if not isinstance(raw,dict) or set(raw)!=set(d):
+        raise ValueError
+    for key in ("live","area","record","match","work","audit","ownerOnly"):
+        if type(raw[key]) is not bool:
+            raise ValueError
+    for key,high in (("hours",72),("limit",500),("auditDays",365),("cameraHours",8760)):
+        if type(raw[key]) is not int or not 1<=raw[key]<=high:
+            raise ValueError
+    for key in ("start","end"):
+        if not isinstance(raw[key],str) or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d",raw[key]):
+            raise ValueError
+    days=raw["days"]
+    if not isinstance(days,list) or len(days)>7 or any(type(i)!=int or not 0<=i<=6 for i in days):
+        raise ValueError
+    if raw["work"] and (not days or raw["start"]==raw["end"]):
+        raise ValueError
+    notes=raw["notes"]
+    if not isinstance(notes,dict) or set(notes)!=set(NOTES18) or any(
+        not isinstance(s,str) or len(s)>3000 for s in notes.values()):
+        raise ValueError
+    return dict(raw, days=sorted(set(days)))
+
+
+def shift18(p, local):
+    if not p["work"]:
+        return True
+    t,day=local.strftime("%H:%M"),local.weekday()
+    a,b=p["start"],p["end"]
+    if a<b:
+        return day in p["days"] and a<=t<b
+    return (t>=a and day in p["days"]) or (t<b and (day-1)%7 in p["days"])
+
+
+def flags18(j):
+    from homeassistant.util import dt
+    p=j.policy
+    return dict(live=p["live"] and shift18(p,dt.now()),area=p["area"],
+                match=p["match"],record=p["record"],hours=p["hours"],limit=p["limit"])
+
+
+@callback
+def log18(hass, connection, what):
+    import time
+    j=hass.data.get(JOURNAL16)
+    if not j or not j.policy["audit"]:
+        return
+    now=int(time.time())
+    user=connection.user
+    actor=user.id
+    if any(x[1]==actor and x[2]==what and now-x[0]<60 for x in j.access[-20:]):
+        return
+    j.access.append([now,actor,what,str(user.name or actor)[:64]])
+    j.trim_access(True)
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "mechmind_live/privacy18",
+    vol.Required("action"): vol.In(["read","save","export","erase"]),
+    vol.Optional("fields"): dict,
+    vol.Optional("rev"): int,
+    vol.Optional("presenceRev"): int,
+    vol.Optional("record"): dict,
+    vol.Optional("entity"): str,
+    vol.Optional("confirm"): bool,
+    vol.Optional("window"): int,
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def privacy18(hass, connection, msg):
+    from homeassistant.helpers import entity_registry as er
+    j=hass.data[JOURNAL16]
+    store, lock=hass.data[PRESENCE_KEY]
+    async with lock:
+        cfg=await store.async_load() or {"rev":0,"window":5,"phones":[],"aps":[]}
+        action=msg["action"]
+        def error(code):
+            connection.send_result(msg["id"],{"error":code})
+        if action!="read" and (msg.get("rev")!=j.pRev or msg.get("presenceRev")!=cfg["rev"]):
+            return error("v122stale")
+        if action in ("erase","export") and j.policy["ownerOnly"] and not connection.user.is_owner:
+            return error("owner18")
+        if action=="save":
+            try:
+                p=validate18(msg["fields"])
+                if p["ownerOnly"]!=j.policy["ownerOnly"] and not connection.user.is_owner:
+                    return error("owner18")
+                changes=msg["record"]
+                window=msg["window"]
+                if set(changes)!={x["entity"] for x in cfg["phones"]} or not 1<=window<=30:
+                    raise ValueError
+                phones=[]
+                for prev in cfg["phones"]:
+                    item=dict(prev)
+                    entity=item["entity"]
+                    if type(changes[entity]) is not bool:
+                        raise ValueError
+                    if changes[entity]:
+                        entry=er.async_get(hass).async_get(entity)
+                        if not entry or entry.platform!="unifi" or entry.disabled_by or (
+                            prev.get("binding") and prev["binding"]!=entry.id):
+                            raise ValueError
+                        item.update(record=True,binding=entry.id)
+                    else:
+                        item.pop("record",None)
+                    phones.append(item)
+                if (p["hours"]<j.policy["hours"] or p["limit"]<j.policy["limit"] or
+                    p["auditDays"]<j.policy["auditDays"]) and msg.get("confirm") is not True:
+                    return error("confirm18")
+            except (ValueError,KeyError,TypeError):
+                return error("invalid")
+            cfg=dict(cfg,phones=phones,window=window,rev=cfg["rev"]+1,privacy18=p,privacyRev=j.pRev+1)
+            await store.async_save(cfg)
+            j.policy=p
+            j.pRev+=1
+            j.configure(cfg)
+            j.trim()
+        if action in ("export","erase"):
+            phone=next((x for x in cfg["phones"] if x["entity"]==msg.get("entity")),None)
+            if not phone or not phone.get("binding"):
+                return error("invalid")
+            events=[r for r in j.rows if r["binding"]==phone["binding"]]
+            if action=="erase":
+                if msg.get("confirm") is not True:
+                    return error("confirm18")
+                j.rows=[r for r in j.rows if r["binding"]!=phone["binding"]]
+                j.flush()
+            log18(hass,connection,"radio."+action)
+            connection.send_result(msg["id"],dict(count=len(events),events=events if action=="export" else []))
+            return
+        log18(hass,connection,"privacy."+action)
+        j.trim_access()
+        connection.send_result(msg["id"],dict(rev=j.pRev,fields=j.policy,presenceRev=cfg["rev"],
+            window=cfg["window"],count=len(j.rows),owner=connection.user.is_owner,active=len(j.targets),saved=action=="save",
+            phones=[{k:v for k,v in x.items() if k!="binding"} for x in cfg["phones"]],
+            access=list(reversed(j.access))))
+
+
 class RadioJournal:
     """Track only explicitly enabled device trackers. No initial or restored state event."""
     def __init__(self, hass):
@@ -210,6 +372,10 @@ class RadioJournal:
     async def start(self, config):
         from datetime import timedelta
         from homeassistant.helpers.event import async_track_time_interval
+        self.policy=config.get("privacy18",defaults18(bool(config.get("phones"))))
+        self.pRev=config.get("privacyRev",0)
+        self.access_store=Store(self.hass,1,AUD18,private=True)
+        self.access=(await self.access_store.async_load() or {}).get("rows",[])
         self.rows = (await self.store.async_load() or {}).get("rows", [])
         self.trim()
         self.configure(config)
@@ -218,11 +384,23 @@ class RadioJournal:
     @callback
     def trim(self, *_):
         import time
-        cutoff = time.time() - MAX_AGE16
-        recent = [row for row in self.rows if row["ts"] >= cutoff][-500:]
+        p=getattr(self,"policy",{})
+        if hasattr(self,"access"):
+            self.trim_access()
+        cutoff = time.time() - p.get("hours",72)*3600
+        recent = [row for row in self.rows if row["ts"] >= cutoff][-p.get("limit",500):]
         if len(recent) != len(self.rows):
             self.rows = recent
             self.flush()
+
+    @callback
+    def trim_access(self, force=False):
+        import time
+        cutoff=time.time()-self.policy["auditDays"]*86400
+        rows=[r for r in self.access if r[0]>=cutoff][-1000:]
+        if force or len(rows)!=len(self.access):
+            self.access=rows
+            self.access_store.async_delay_save(lambda:{"rows":list(self.access)},2)
 
     @callback
     def flush(self):
@@ -235,20 +413,25 @@ class RadioJournal:
             self.off()
             self.off = None
         self.targets = {p["entity"]: p["binding"] for p in config.get("phones", [])
-                        if p.get("record") and p.get("binding")}
+                        if self.policy["record"] and p.get("record") and p.get("binding")}
         if self.targets:
             self.off = async_track_state_change_event(self.hass, list(self.targets), self.changed)
 
     @callback
     def changed(self, event):
         from homeassistant.helpers import entity_registry as er
-        if not self.hass.is_running:
+        from homeassistant.util import dt
+        if not self.hass.is_running or not shift18(self.policy,dt.as_local(event.time_fired)):
             return
         entity = event.data["entity_id"]
         entry = er.async_get(self.hass).async_get(entity)
         if not entry or entry.platform != "unifi" or self.targets.get(entity) != entry.id:
             return
         move = transition16(event.data.get("old_state"), event.data.get("new_state"))
+        if move and not self.policy["area"]:
+            if all(move):
+                return
+            move=tuple("home" if mac else "" for mac in move)
         if not move:
             return
         ts = event.time_fired.timestamp()
@@ -264,8 +447,11 @@ class RadioJournal:
         self.trim()
         names = {p["binding"]: p["entity"] for p in config.get("phones", [])
                  if p.get("binding") and self.targets.get(p["entity"]) == p["binding"]}
-        return [dict(ts=r["ts"], entity=names[r["binding"]], src=r["src"], dst=r["dst"])
-                for r in reversed(self.rows) if r["binding"] in names]
+        area=getattr(self,"policy",{}).get("area",True)
+        def label(value):
+            return value if area or not value else "home"
+        return [dict(ts=r["ts"], entity=names[r["binding"]], src=label(r["src"]), dst=label(r["dst"]))
+                for r in reversed(self.rows) if r["binding"] in names and (area or not (r["src"] and r["dst"]))]
 
 
 def clean_presence(data, allowed):
@@ -340,8 +526,9 @@ async def presence(hass, connection, msg):
         data = await store.async_load() or {"rev": 0, "window": 5, "phones": [], "aps": []}
         try:
             journal = hass.data[JOURNAL16]
+            log18(hass,connection,"presence."+msg["action"])
             if msg["action"] == "history":
-                connection.send_result(msg["id"], {"rev": data["rev"], "events": journal.history(data)})
+                connection.send_result(msg["id"], {"rev": data["rev"], "events": journal.history(data), "flags":flags18(journal)})
                 return
             if msg["action"] == "simulate":
                 result = simulate_presence(msg.get("kind"), msg.get("minutes"), data["window"], msg.get("assigned"))
@@ -361,10 +548,11 @@ async def presence(hass, connection, msg):
                     if fields.get("record") is True:
                         phone["record"] = True
                         phone["binding"] = registry.async_get(phone["entity"]).id
-                data = dict(saved, rev=data["rev"] + 1)
+                data = dict(saved, rev=data["rev"] + 1, privacy18=journal.policy,privacyRev=journal.pRev)
                 await store.async_save(data)
                 journal.configure(data)
-            public = dict(data, choices=choices)
+            public = dict(data, choices=choices,flags=flags18(journal))
+            public.pop("privacy18",None)
             public["phones"] = [{k: v for k, v in p.items() if k != "binding"} for p in data["phones"]]
             connection.send_result(msg["id"], public)
         except ValueError:
@@ -410,6 +598,7 @@ def change_devices17(data, person, devices, choices):
 @websocket_api.async_response
 async def devices17(hass, connection, msg):
     from homeassistant.helpers import entity_registry as er
+    log18(hass,connection,"devices."+msg["action"])
     store, lock = hass.data[DEVICES17]
     async with lock:
         data = await store.async_load() or {"rev": 0, "links": {}}
@@ -435,6 +624,7 @@ async def register(hass):
     hass.data[JOURNAL16] = RadioJournal(hass)
     await hass.data[JOURNAL16].start(await hass.data[PRESENCE_KEY][0].async_load() or {})
     hass.data[DEVICES17] = (Store(hass, 1, DEVICES17, private=True), asyncio.Lock())
+    websocket_api.async_register_command(hass, privacy18)
     websocket_api.async_register_command(hass, devices17)
     websocket_api.async_register_command(hass, presence)
     websocket_api.async_register_command(hass, simulator)
@@ -453,16 +643,16 @@ async def register(hass):
     await panel_custom.async_register_panel(
         hass, frontend_url_path="mechmind-live", webcomponent_name="mechmind-admin-8",
         sidebar_title="MechMind · Admin", sidebar_icon="mdi:tune-variant",
-        module_url="/mechmind_live_assets/bootstrap.js?v=0170", require_admin=True, embed_iframe=False,
+        module_url="/mechmind_live_assets/bootstrap.js?v=0180", require_admin=True, embed_iframe=False,
     )
     await panel_custom.async_register_panel(
         hass, frontend_url_path="mechmind-workshop", webcomponent_name="mechmind-workshop-8",
         sidebar_title="MechMind · Verkstad", sidebar_icon="mdi:garage-variant",
-        module_url="/mechmind_live_assets/bootstrap.js?v=0170", require_admin=True,
+        module_url="/mechmind_live_assets/bootstrap.js?v=0180", require_admin=True,
         embed_iframe=False,
     )
     await panel_custom.async_register_panel(
         hass, frontend_url_path="mechmind-regler", webcomponent_name="mechmind-rules-8",
-        module_url="/mechmind_live_assets/bootstrap.js?v=0170", require_admin=True,
+        module_url="/mechmind_live_assets/bootstrap.js?v=0180", require_admin=True,
         embed_iframe=False,
     )

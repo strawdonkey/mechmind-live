@@ -702,5 +702,8 @@
   "p17find": "Søg navn, firma eller enhed",
   "p17legacy": "Fritekst",
   "p17info": "Vælg ejer og eventuel fast chauffør under Egne køretøjer. Ret også værkstedets navn der.",
-  "p17fleet": "Vælg eller lad stå tomt. Tilføj navne under Personer og firmaer."
+  "p17fleet": "Vælg eller lad stå tomt. Tilføj navne under Personer og firmaer.",
+  "p18tab": "Privatliv og lagring",
+  "p18hidden": "Tilstedeværelse skjult af indstillinger eller arbejdstider.",
+  "p18hint": "Samtidighed identificerer ikke føreren."
 }

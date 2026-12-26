@@ -702,5 +702,8 @@
   "p17find": "Sök namn, företag eller enhet",
   "p17legacy": "Fritext",
   "p17info": "Välj ägare och eventuell fast chaufför under Egna fordon. Företagsnamnet för den egna verkstaden ändras där.",
-  "p17fleet": "Välj en registerpost eller lämna tomt. Lägg till nya namn under Personer & företag."
+  "p17fleet": "Välj en registerpost eller lämna tomt. Lägg till nya namn under Personer & företag.",
+  "p18tab": "Integritet & datalagring",
+  "p18hidden": "Närvaro visas inte med aktuella integritetsinställningar eller arbetstider.",
+  "p18hint": "Ett tidssamband visar inte vem som körde."
 }

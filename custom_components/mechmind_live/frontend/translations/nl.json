@@ -702,5 +702,8 @@
   "p17find": "Zoek naam, bedrijf of apparaat",
   "p17legacy": "Vrije tekst",
   "p17info": "Kies eigenaar en eventuele vaste bestuurder bij Eigen voertuigen. Wijzig daar ook de bedrijfsnaam.",
-  "p17fleet": "Kies een vermelding of laat leeg. Voeg namen toe bij Personen en bedrijven."
+  "p17fleet": "Kies een vermelding of laat leeg. Voeg namen toe bij Personen en bedrijven.",
+  "p18tab": "Privacy en opslag",
+  "p18hidden": "Aanwezigheid verborgen door instellingen of werktijden.",
+  "p18hint": "Een overeenkomst in tijd identificeert de bestuurder niet."
 }

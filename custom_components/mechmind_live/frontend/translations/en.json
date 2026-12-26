@@ -702,5 +702,8 @@
   "p17find": "Find a name, company or device",
   "p17legacy": "Free text",
   "p17info": "Choose an owner and optional dedicated driver under Own vehicles. Edit your workshop name there.",
-  "p17fleet": "Select a record or leave blank. Add names in People & companies."
+  "p17fleet": "Select a record or leave blank. Add names in People & companies.",
+  "p18tab": "Privacy & retention",
+  "p18hidden": "Live presence hidden by privacy settings or work hours.",
+  "p18hint": "A timing match does not identify a driver."
 }

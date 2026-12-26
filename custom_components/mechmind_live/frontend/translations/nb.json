@@ -702,5 +702,8 @@
   "p17find": "Søk navn, bedrift eller enhet",
   "p17legacy": "Fritekst",
   "p17info": "Velg eier og eventuell fast sjåfør under Egne kjøretøy. Endre verkstedets navn der.",
-  "p17fleet": "Velg eller la stå tomt. Legg til navn under Personer og bedrifter."
+  "p17fleet": "Velg eller la stå tomt. Legg til navn under Personer og bedrifter.",
+  "p18tab": "Personvern og lagring",
+  "p18hidden": "Nærvær skjult av innstillinger eller arbeidstid.",
+  "p18hint": "Tidssammenfall identifiserer ikke føreren."
 }

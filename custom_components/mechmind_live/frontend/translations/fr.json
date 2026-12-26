@@ -702,5 +702,8 @@
   "p17find": "Chercher un nom, une entreprise ou un appareil",
   "p17legacy": "Texte libre",
   "p17info": "Sélectionnez le propriétaire et le conducteur éventuel dans Mes véhicules. Modifiez le nom de votre atelier au même endroit.",
-  "p17fleet": "Choisissez une entrée ou laissez vide. Ajoutez les noms dans Personnes et entreprises."
+  "p17fleet": "Choisissez une entrée ou laissez vide. Ajoutez les noms dans Personnes et entreprises.",
+  "p18tab": "Confidentialité et conservation",
+  "p18hidden": "Présence masquée par les paramètres ou les horaires.",
+  "p18hint": "Une concordance horaire ne désigne pas le conducteur."
 }

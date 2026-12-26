@@ -2,10 +2,20 @@
 
 A local Home Assistant integration for workshops. It pairs a Frigate license plate reading with two zone observations from the same camera and track. One crossing produces one local Home Assistant event.
 
-**Experimental pilot · 0.17.0 · Apache 2.0**
+**Experimental pilot · 0.18.0 · Apache 2.0**
 The tracking logic has offline tests. The simulator and dashboard have been exercised in Home Assistant. Live verification with real camera traffic is pending. No MechMind account is required.
 
 [Kom igång på svenska](STARTA.md) · [Frigate MQTT](https://docs.frigate.video/integrations/mqtt/) · [License](LICENSE)
+
+## Privacy & retention in 0.18.0
+
+Upgrade the worker and HA integration together. Back up HA and worker storage before upgrading. Keep the existing volumes. Check the HA configuration, restart HA and reload the dashboard. Open **MechMind Admin → Privacy & retention**. The tab title is translated into all supported languages. The detailed controls use Swedish or English.
+
+- **Migration.** Existing Presence configurations with phones retain their previous permissions, 72 hours and 500 transitions. Recording still requires an individually enabled tracker. New installations start with live presence, area, logging, matching and audit disabled. Unknown phones are never enrolled automatically. A device in the directory does not enable logging.
+- **Home Assistant.** Set workdays, local time range (including overnight shifts), display and area, logging, matching, per-device logging switches, correlation window, retention and event cap. Optional admin audit covers the register, presence and privacy commands, grouped for one minute and capped at 1,000 entries. It excludes general camera views, other dashboards and direct broker access. HA admins can restrict these history exports and targeted erasure controls to the HA owner. Protect local MQTT requests and replies through broker permissions. Switching off a feature does not erase prior records. Changes that shorten HA history may trim immediately.
+- **Worker.** Extra pruning starts disabled. Run the preview and review counts before confirming. If enabled, cleanup checks every ten minutes. Zero hours applies after a five-minute processing grace period. Counts for media-only cleanup indicate eligible events, not files. Durations use passage start, subject to normal installation and storage limits. The four exclusive groups are unreadable plates, registered suppliers and couriers, other own vehicles and all remaining readable plates. The last group does not imply a customer relationship. Review filtered events separately. App permissions restrict the existing worker relay, never create a new connection and never lift own-vehicle exclusions. Disabling delivery is not a recall of data already transmitted or in flight.
+- **Local requests.** Export the selected tracker's movements or the selected plate's local event summaries as JSON. Erasure requires confirmation and leaves the directory, active location, other devices, independent systems and backups separate. Select a passage by plate for a time-limited exception to extra deletion. Exceptions cannot override normal storage limits. Preserve important evidence separately. The worker does not infer a ticket's lifecycle.
+- **Documentation.** Record purposes, basis, balancing, risks, notices, review rules, contacts and external retention targets locally. Export a working document for review. Configure actual video retention in Frigate, network history in UniFi and HA entity history in Recorder. Neither a policy document nor the settings alone establish legal compliance.
 
 ## People and companies in 0.17.0
 

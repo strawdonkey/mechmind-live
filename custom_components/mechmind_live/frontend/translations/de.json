@@ -702,5 +702,8 @@
   "p17find": "Name, Firma oder Gerät suchen",
   "p17legacy": "Freitext",
   "p17info": "Halter und optionalen Fahrer unter Eigene Fahrzeuge wählen. Dort auch den Werkstattnamen ändern.",
-  "p17fleet": "Eintrag wählen oder leer lassen. Namen unter Personen & Firmen hinzufügen."
+  "p17fleet": "Eintrag wählen oder leer lassen. Namen unter Personen & Firmen hinzufügen.",
+  "p18tab": "Datenschutz & Speicherung",
+  "p18hidden": "Anwesenheit durch Datenschutz oder Arbeitszeiten ausgeblendet.",
+  "p18hint": "Zeitliche Nähe identifiziert keinen Fahrer."
 }
