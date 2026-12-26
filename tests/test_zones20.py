@@ -36,6 +36,19 @@ class Zones(TestCase):
                 self.assertIsNone(w.passage19(dict(paths85=dict(path=self.points([(x,y) for x in xs]))),self.p))
         self.assertEqual(w.zones20(self.points([(65,20),(30,28),(30,48),(31,65),(32,76)]),self.p),('213',True))
 
+    def test_receding_outdoor_track_is_not_an_exit(self):
+        w=self.w
+        state=dict(paths85=dict(path=self.points([(30,48),(30,40),(35,30),(38,20)])))
+        self.assertIsNone(w.passage19(state,self.p))
+        self.assertEqual(state['reason85'],'gateOutside')
+        self.assertNotIn('proof85',state)
+        uid='1000000000-demo'
+        s=dict(self.s,id=uid,camera=w.CAM,time='00:00',ts=0,end=5,first=dict(dir='out',status='wait'))
+        w.call=lambda url:dict(id=uid,label='car',camera=w.CAM,data=dict(
+            path_data=[[[.3,y],i] for i,y in enumerate([.48,.40,.30,.20])]))
+        row=w.check19(s,self.p,w.DEFAULT_RULES)
+        self.assertEqual((row['dir'],row['candidate'],row['inside']),('outside','',False))
+
     def test_threshold_motion(self):
         for pts in [[(12,30),(16,44),(15,52)],[(15,59)],[(15,59),(16,60)],[(15,59),(15,51),(19,61)]]:
             self.assertFalse(self.w.zones20(self.points(pts),self.p)[1])

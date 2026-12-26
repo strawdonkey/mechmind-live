@@ -392,6 +392,14 @@ def passage19(st,p,prior=None,opened=False):
     pts=st['paths85'][proof['src']]
     zones,inside=zones20(pts,p)
     proof.update(zones20=zones[:32],indoor20=inside)
+    # A track starting near the threshold and receding into the yard
+    # supplies no indoor evidence. Only a configured indoor witness could
+    # corroborate such an exit. Never turn it into an automatic observation.
+    if not inside and not (p.get('pair') and proof['direction']=='out'
+            and any(c['side']=='shop' for c in p.get('cameras',[]))):
+        st.pop('proof85',None)
+        st['reason85']='gateOutside'
+        return
     # A missing doorway sample is permitted for a geometrically verified
     # crossing. A late track that never approaches the threshold is internal.
     if proof['grade']=='late' and all(y>p['y']+p['margin'] for x,y in pts.values()):
@@ -667,6 +675,11 @@ def check19(s,p,policy):
                candidate=route20(s) if proof else '',levels=result['levels19'])
     out.update(dir=s['dir'],status=result['status'],support=result['support19'],why=result['reasons'],
                plate=result['levels19']['plate'],score=round(s['score']*100,1))
+    if out.get('trace') and not proof:
+        if not out['inside']:out['dir']='outside'
+        elif not set(out['path']) & set('12'):out['dir']='res10_insideMove'
+        if out['dir']!='unknown':
+            out['why']=[r for r in out['why'] if r not in ('late10','unclear','repeat','badMotion')]
     return out
 
 testing19=threading.Lock()
