@@ -635,5 +635,14 @@
   "r13removeOwn": "Ta bort undantaget och uppgifterna om ägare och chaufför? Nya passager kan då skickas till MechMind App.",
   "r13empty": "Inga fordon att visa",
   "r13exists": "Regnumret finns redan i listan.",
-  "r13limit": "Du kan ha högst 60 egna fordon."
+  "r13limit": "Du kan ha högst 60 egna fordon.",
+  "r13supplier": "Leverantör",
+  "r13courier": "Budfirma",
+  "r13private": "Privatperson",
+  "r13friend": "Vän / besökare",
+  "p14role": "Fordonskategori",
+  "p14deliveries": "Endast leveranser",
+  "p14hide": "Dölj mekanikernas fordon",
+  "p14noNames": "Ingen ägare eller chaufför angiven",
+  "p14hint": "Loggen visar aktuella uppgifter från Egna fordon. Registrerad chaufför är inte en bekräftad förare för passagen."
 }

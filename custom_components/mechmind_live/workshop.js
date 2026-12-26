@@ -83,6 +83,9 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
   .receipt121{display:inline-block;max-width:100%;vertical-align:middle;overflow-wrap:anywhere}
   .receipt121 summary.badge{cursor:pointer;display:list-item;list-style-position:inside;text-align:start}
   .receipt121[open]{display:block}.receipt121 .quiet{padding:5px 8px;line-height:1.55}
+  .fields label.hide14{display:flex;flex-direction:row;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:var(--primary-text-color);align-self:end;min-height:39px}
+  .fields label.hide14 input{width:18px;height:18px;flex-shrink:0;accent-color:#078573}
+  .party14{display:flex;align-items:center;gap:4px 14px;flex-wrap:wrap;font-size:13px;border-inline-start:3px solid #129e8a;background:#129e8a12;border-radius:4px;padding:5px 8px;margin:6px 0}
   .badge{font-size:12px;line-height:1.6;color:var(--primary-text-color);background:var(--secondary-background-color);border-radius:5px;padding:2px 6px;display:inline-block}
   .plate{font-weight:700;letter-spacing:.6px;margin-right:5px}.desc{margin:6px 0 0;line-height:1.45;font-size:13px}
   dialog{width:min(1120px,96vw);max-width:96vw;max-height:92vh;overflow:auto;background:var(--card-background-color,#202327);color:var(--primary-text-color);border:1px solid var(--divider-color);border-radius:16px;padding:0;box-shadow:0 12px 76px #0006}
@@ -104,6 +107,47 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
   .qRow>div{flex:1;min-width:170px}.quality summary{cursor:pointer}.quality .heading{font-size:17px}
   @media(max-width:720px){.two{grid-template-columns:1fr;padding:12px}.entry{padding:10px;gap:9px}.thumb{width:28%}}
   `;
+  // Names are fetched through the admin-only, non-retained directory reply.
+  // Cache per HA user and worker generation, never in the log sensor or browser storage.
+  let cached14;
+  function directory14(h,stamp){
+    if(!h?.user?.is_admin || !stamp)return Promise.reject(Error('offline'));
+    const key=h.user.id+'-'+stamp;
+    if(cached14?.key===key)return cached14.task;
+    const task=(async()=>{
+      const rows=new Map();
+      for(let offset=0;offset<60;){
+        const result=await h.callWS({type:'mechmind_live/rules',action:'read',
+          example:{diagnostic:'registry13',scope:'fleet',offset}});
+        if(result.stamp14!==stamp||!Array.isArray(result.rows))throw Error('changed');
+        for(const row of result.rows)rows.set(row.plate,row);
+        offset+=result.rows.length;
+        if(offset>=result.total)return rows;
+        if(!result.rows.length)throw Error('incomplete');
+      }
+      throw Error('overflow');
+    })();
+    cached14={key,task};
+    task.catch(()=>{if(cached14?.task===task)cached14=undefined});
+    return task;
+  }
+  const categories14=['supplier','courier','mechanic','private','friend','company','delivery','other','unset'];
+  function showParty14(h,stamp,row,box){
+    const plate=String(row.num||'').replace(/[ -]/g,'').toUpperCase();
+    box.className='party14';
+    box.textContent=T('loading');
+    directory14(h,stamp).then(entries=>{
+      if(!box.isConnected)return;
+      const data=entries.get(plate);
+      if(!data)throw Error('missing');
+      box.replaceChildren(elem('strong','',T('r13'+data.category)));
+      for(const field of ['owner','driver']){
+        if(data[field])box.append(elem('span','',T('r13'+field)+' · '+data[field]));
+      }
+      if(!data.owner&&!data.driver)box.append(elem('span','',T('p14noNames')));
+      box.title=T('p14hint');
+    }).catch(()=>{if(box.isConnected)box.replaceChildren(button(T('reload'),()=>showParty14(h,stamp,row,box)))});
+  }
   class Card extends HTMLElement {
     constructor(){super();this.attachShadow({mode:"open"});this.seq=0;this.qSeq=0}
     setConfig(cfg){this.cfg=cfg;this.paint()}
@@ -116,7 +160,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
       const h=this.h,s=this.result,online=this.online;
       const places=this.cfg.mode==="places",rows=s?.attributes?.rows||[];
       const filters=this.cfg.mode==="filters";
-      const key=JSON.stringify([M.lang,h.user?.is_admin,places,online,places?null:filters?[s?.attributes?.choices,s?.attributes?.filters]:[s?.state,s?.attributes?.page,rows]]);
+      const key=JSON.stringify([M.lang,h.user?.is_admin,places,online,places?null:filters?[s?.attributes?.choices,s?.attributes?.filters]:[s?.state,s?.attributes?.page,s?.attributes?.filters?.stamp14,rows]]);
       if(this.key===key)return;
       if(this.editor?.open){
         this.editor.onclose=()=>{this.editor.remove();this.editor=null;this.key="";this.paint()};
@@ -164,7 +208,13 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
         if(row.num)info.append(elem("span","plate",row.num));
         info.append(elem("span","badge",M.label(row.status)),elem("div","desc",row.desc));
         if(row.door10)info.append(elem("small","",[row.door10,T('res10_'+row.grade10),row.support10,row.opened10?T('opened10'):'',row.prev10?T(row.prev10):''].filter(Boolean).join(" · ")));
-        if(row.own)info.append(elem("span","badge",T("gBadge")));
+        if(row.own){
+          info.append(elem("span","badge",T("gBadge")));
+          if(s?.attributes?.filters?.stamp14){
+            const party=elem('div');info.append(party);
+            showParty14(h,s.attributes.filters.stamp14,row,party);
+          }
+        }
         if(row.manual&&(row.test||row.original!==row.num))info.append(elem("small","",T("manualNumber")+" · "+T("original")+" "+(row.original||T("noneRead"))+(row.test&&row.assigned?" · "+T("test")+" "+({yard:T("yard"),shop:T("shop"),gone:T("gone")}[row.assigned]||"—"):"")));
         info.append(elem('div','quiet',this.by11(row)));
         if(row.profile122?.length)info.append(elem('small','',T('v122manual')+' · '+row.profile122.map(k=>T(k)).join(', ')));
@@ -223,7 +273,11 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
       const submit=async(key)=>{
         clearTimeout(this.delayed);
         const vals={};
-        for(const [k,e] of Object.entries(controls))vals[k]=e.value;
+        for(const [k,e] of Object.entries(controls))vals[k]=k==='hide14'?e.checked:e.value;
+        if(['hideOwn','testsOnly'].includes(vals.view)){
+          if(key==='view'){vals.owner14=vals.driver14=vals.role14='';vals.hide14=false}
+          else if(vals.role14||vals.owner14||vals.driver14||key==='hide14')vals.view='all';
+        }
         if(key==='make')vals.model='';
         if(key==='make'||key==='model')vals.color='';
         const clean=key==='reset';
@@ -245,6 +299,42 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
           c.onchange=()=>submit(key);
         }
         c.value=f[key]||'';controls[key]=c;label.append(c);fields.append(label);
+      }
+      if(f.stamp14){
+        const pick=(key,title)=>{
+          const label=elem('label','',T(title)),select=elem('select');
+          select.setAttribute('aria-label',T(title));select.add(new Option(T('all'),''));
+          select.onchange=()=>submit(key);
+          controls[key]=select;label.append(select);fields.append(label);return select;
+        };
+        const category=pick('role14','p14role');
+        category.add(new Option(T('p14deliveries'),'deliveries'));
+        for(const k of categories14)category.add(new Option(T('r13'+k),k));
+        category.value=f.role14||'';
+        for(const k of ['owner','driver']){
+          const id=k+'14',c=pick(id,'r13'+k);
+          c.disabled=true;
+          if(f[id]){c.add(new Option(T('loading'),f[id]));c.value=f[id]}
+        }
+        const label=elem('label','hide14'),hide=elem('input');
+        hide.type='checkbox';hide.checked=!!f.hide14;controls.hide14=hide;
+        label.append(hide,elem('span','',T('p14hide')));fields.append(label);
+        category.onchange=()=>{if(category.value==='mechanic')hide.checked=false;submit('role14')};
+        hide.onchange=()=>{if(hide.checked&&category.value==='mechanic')category.value='';submit('hide14')};
+        directory14(this.h,f.stamp14).then(rows=>{
+          if(!fields.isConnected)return;
+          for(const k of ['owner','driver']){
+            const id=k+'14',c=controls[id],names=new Map();
+            for(const r of rows.values())if(r[id]&&r[k])names.set(r[id],r[k]);
+            c.replaceChildren(new Option(T('all'),''));
+            for(const [v,name] of [...names].sort((a,b)=>a[1].localeCompare(b[1],M.lang)))c.add(new Option(name,v));
+            c.value=f[id]||'';c.disabled=!names.size;
+            if(!names.size)c.title=T('p14noNames');
+          }
+        }).catch(()=>{
+          if(fields.isConnected)status.replaceChildren(button(T('reload'),()=>{this.key='';this.paint()}));
+        });
+        box.append(elem('small','',T('p14hint')));
       }
       bar.append(status,button(T("clear"),()=>submit('reset')));
       box.append(fields,bar);root.append(box);
@@ -689,7 +779,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
       `);
       this.shadowRoot.replaceChildren(css,main);
       const menu=elem("ha-menu-button");menu.hass=this.h;
-      title.append(elem("small","muted","MECHMIND LIVE  /  0.13.0"),elem("h2","",edit?T("configure"):f.name));
+      title.append(elem("small","muted","MECHMIND LIVE  /  0.14.0"),elem("h2","",edit?T("configure"):f.name));
       nav.append(menu,title);
       if(!edit || f.name)nav.append(button(edit?T("log"):T("settings"),()=>this.render(!edit)));
       main.append(nav);

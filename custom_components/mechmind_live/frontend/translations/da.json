@@ -635,5 +635,14 @@
   "r13removeOwn": "Slet undtagelse, ejer og chauffør? Nye passager kan sendes til MechMind App.",
   "r13empty": "Ingen køretøjer",
   "r13exists": "Nummerpladen findes allerede.",
-  "r13limit": "Højst 60 egne køretøjer."
+  "r13limit": "Højst 60 egne køretøjer.",
+  "r13supplier": "Leverandør",
+  "r13courier": "Budfirma",
+  "r13private": "Privatperson",
+  "r13friend": "Ven / besøgende",
+  "p14role": "Køretøjskategori",
+  "p14deliveries": "Kun leverancer",
+  "p14hide": "Skjul mekanikernes køretøjer",
+  "p14noNames": "Ingen ejer eller chauffør angivet",
+  "p14hint": "Aktuelle data fra egne køretøjer. Chaufføren er ikke bekræftet for denne passage."
 }

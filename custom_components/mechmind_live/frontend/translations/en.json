@@ -635,5 +635,14 @@
   "r13removeOwn": "Remove the exclusion, owner and driver? Future passages may be sent to MechMind App.",
   "r13empty": "No vehicles to display",
   "r13exists": "Plate already listed.",
-  "r13limit": "Up to 60 own vehicles."
+  "r13limit": "Up to 60 own vehicles.",
+  "r13supplier": "Supplier",
+  "r13courier": "Courier",
+  "r13private": "Private individual",
+  "r13friend": "Friend / visitor",
+  "p14role": "Vehicle category",
+  "p14deliveries": "Deliveries only",
+  "p14hide": "Hide mechanics’ vehicles",
+  "p14noNames": "No owner or driver listed",
+  "p14hint": "Current details from Own vehicles. The listed driver is not verified for this passage."
 }

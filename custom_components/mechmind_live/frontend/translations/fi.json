@@ -635,5 +635,14 @@
   "r13removeOwn": "Poistetaanko poikkeus, omistaja ja kuljettaja? Uudet ohitukset voidaan lähettää MechMind Appiin.",
   "r13empty": "Ei ajoneuvoja",
   "r13exists": "Rekisteritunnus on jo luettelossa.",
-  "r13limit": "Enintään 60 omaa ajoneuvoa."
+  "r13limit": "Enintään 60 omaa ajoneuvoa.",
+  "r13supplier": "Toimittaja",
+  "r13courier": "Kuljetusliike",
+  "r13private": "Yksityishenkilö",
+  "r13friend": "Ystävä / vierailija",
+  "p14role": "Ajoneuvoluokka",
+  "p14deliveries": "Vain toimitukset",
+  "p14hide": "Piilota mekaanikkojen ajoneuvot",
+  "p14noNames": "Omistajaa tai kuljettajaa ei ole määritetty",
+  "p14hint": "Omien ajoneuvojen nykyiset tiedot. Kuljettajaa ei ole vahvistettu tälle ohitukselle."
 }

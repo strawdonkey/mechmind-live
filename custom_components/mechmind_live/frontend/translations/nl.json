@@ -635,5 +635,14 @@
   "r13removeOwn": "Uitsluiting, eigenaar en chauffeur verwijderen? Nieuwe passages kunnen naar MechMind App worden gestuurd.",
   "r13empty": "Geen voertuigen",
   "r13exists": "Kenteken bestaat al.",
-  "r13limit": "Maximaal 60 eigen voertuigen."
+  "r13limit": "Maximaal 60 eigen voertuigen.",
+  "r13supplier": "Leverancier",
+  "r13courier": "Koeriersdienst",
+  "r13private": "Particulier",
+  "r13friend": "Vriend / bezoeker",
+  "p14role": "Voertuigcategorie",
+  "p14deliveries": "Alleen leveringen",
+  "p14hide": "Voertuigen van monteurs verbergen",
+  "p14noNames": "Geen eigenaar of chauffeur opgegeven",
+  "p14hint": "Actuele gegevens van eigen voertuigen. De chauffeur is voor deze passage niet bevestigd."
 }

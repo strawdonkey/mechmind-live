@@ -635,5 +635,14 @@
   "r13removeOwn": "Rimuovere esclusione, proprietario e conducente? I prossimi passaggi potranno essere inviati a MechMind App.",
   "r13empty": "Nessun veicolo",
   "r13exists": "Targa già presente.",
-  "r13limit": "Massimo 60 veicoli propri."
+  "r13limit": "Massimo 60 veicoli propri.",
+  "r13supplier": "Fornitore",
+  "r13courier": "Corriere",
+  "r13private": "Privato",
+  "r13friend": "Amico / visitatore",
+  "p14role": "Categoria veicolo",
+  "p14deliveries": "Solo consegne",
+  "p14hide": "Nascondi i veicoli dei meccanici",
+  "p14noNames": "Nessun proprietario o conducente indicato",
+  "p14hint": "Dati attuali dei veicoli propri. Il conducente indicato non è verificato per questo passaggio."
 }

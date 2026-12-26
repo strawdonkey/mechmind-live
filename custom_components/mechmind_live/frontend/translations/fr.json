@@ -635,5 +635,14 @@
   "r13removeOwn": "Supprimer l’exclusion, le propriétaire et le conducteur ? Les prochains passages pourront être envoyés à MechMind App.",
   "r13empty": "Aucun véhicule",
   "r13exists": "Plaque déjà enregistrée.",
-  "r13limit": "60 véhicules internes maximum."
+  "r13limit": "60 véhicules internes maximum.",
+  "r13supplier": "Fournisseur",
+  "r13courier": "Transporteur",
+  "r13private": "Particulier",
+  "r13friend": "Ami / visiteur",
+  "p14role": "Catégorie du véhicule",
+  "p14deliveries": "Livraisons uniquement",
+  "p14hide": "Masquer les véhicules des mécaniciens",
+  "p14noNames": "Aucun propriétaire ou conducteur indiqué",
+  "p14hint": "Données actuelles des véhicules internes. Le conducteur indiqué n’est pas confirmé pour ce passage."
 }

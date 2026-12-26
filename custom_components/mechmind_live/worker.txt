@@ -308,7 +308,7 @@ def admin10(v,a,save):
             rev+=1
             v.db.execute("INSERT OR REPLACE INTO portals10 VALUES(1,?,?)",(rev,json.dumps(ports)))
         if i==len(ports):i=0
-        return dict(version='0.13.0',rev=rev,index=i,count=len(ports),port=ports[i],saved=save,
+        return dict(version='0.14.0',rev=rev,index=i,count=len(ports),port=ports[i],saved=save,
                     mode=SETTINGS.get('mode','gate'),limit=active_policy()['motion_pct'])
 
 def motion10(st,p,limit):
@@ -446,7 +446,7 @@ def simulate10(p):
     points=sorted(set(points),reverse=sign<0)
     other='yard' if sign==1 else 'shop'
     evidence=dict(cam='sim2',root=p['primary'],rev=1,side=other,at=98,plate='TST001',uid='synthetic')
-    return dict(simulated=True,version='0.13.0',direction='in' if sign==1 else 'out',
+    return dict(simulated=True,version='0.14.0',direction='in' if sign==1 else 'out',
         rows=[run(track([max(0,base-22),base-8,base+8,min(99,base+22)])),
               run(track(points)),run(track(points),records=[evidence]),
               run(track(points),records=[dict(evidence,plate='TST002')]),
@@ -1206,7 +1206,53 @@ def validate122(data):
     return out
 
 # Admin only. Names never enter vehicle events, profiles, sensors or the App relay.
-CATEGORIES13=('unset','mechanic','delivery','company','other')
+CATEGORIES13=('unset','supplier','courier','mechanic','private','friend','company','delivery','other')
+DELIVERIES14=('supplier','courier','delivery')
+
+def directory14(v):
+    """Opaque filter keys keep names out of sensor history and log/set topics."""
+    with v.lock:
+        g=gate_config(v)
+        old=getattr(v,'_fleet14',None)
+        if old and old['rev']==g['rev']:return old
+        records={p:(k,o,d) for p,k,o,d in v.db.execute('SELECT plate,category,owner,driver FROM fleet13')}
+        keys={}
+        def key(role,name):
+            if not name:return ''
+            pair=(role,unicodedata.normalize('NFC',name).casefold())
+            if pair not in keys:
+                keys[pair]=old['keys'].get(pair) if old else None
+                if not keys[pair]:keys[pair]=uuid.uuid4().hex
+            return keys[pair]
+        by_plate={}
+        for plate in sorted(g['own']):
+            k,o,d=records.get(plate,('unset','',''))
+            by_plate[plate]=dict(category=k,owner=o,driver=d,owner14=key('owner',o),driver14=key('driver',d))
+        v._fleet14=dict(rev=g['rev'],stamp=uuid.uuid4().hex,items=by_plate,keys=keys)
+        return v._fleet14
+
+def matches14(f,entry):
+    cat=entry.get('category','')
+    if f.get('hide14') and cat=='mechanic':return False
+    role=f.get('role14','')
+    if role=='deliveries':
+        if cat not in DELIVERIES14:return False
+    elif role and cat!=role:return False
+    return all(not f.get(k) or entry.get(k)==f[k] for k in ('owner14','driver14'))
+
+def selection14(obj):
+    role=obj.get('role14','')
+    if role not in ('','deliveries',*CATEGORIES13):return None
+    hide=obj.get('hide14',False)
+    if type(hide)!=bool:return None
+    result=dict(role14=role,hide14=hide)
+    for k in ('owner14','driver14'):
+        key=obj.get(k,'')
+        if not isinstance(key,str) or (key and not re.fullmatch('[a-f0-9]{32}',key)):return None
+        result[k]=key
+    return result
+
+
 
 def person13(value):
     if not isinstance(value,str) or len(value)>80 or any(unicodedata.category(c).startswith('C') for c in value):return None
@@ -1224,12 +1270,11 @@ def registry13(v,a,save):
             category=a.get('category','')
             if q is None or type(start)!=int or start<0 or category not in ('',*CATEGORIES13):return dict(error='invalid')
             if fleet:
-                details={p:(k,o,d) for p,k,o,d in v.db.execute('SELECT plate,category,owner,driver FROM fleet13')}
+                details=directory14(v)
                 def entries():
-                    for p in sorted(own):
-                        k,o,d=details.get(p,('unset','',''))
-                        if not category or k==category:
-                            yield dict(plate=p,category=k,owner=o,driver=d,rev=g['rev'])
+                    for p,item in details['items'].items():
+                        if not category or item['category']==category:
+                            yield dict(plate=p,rev=g['rev'],**item)
             else:
                 def entries():
                     for p,rev,raw in v.db.execute('SELECT plate,rev,data FROM profile122 ORDER BY plate'):
@@ -1247,7 +1292,7 @@ def registry13(v,a,save):
                     full=True
                     continue
                 rows.append(r)
-            return dict(rows=rows,offset=start,total=total,gateRev=g['rev'])
+            return dict(rows=rows,offset=start,total=total,gateRev=g['rev'],stamp14=details['stamp'] if fleet else '')
         op=a.get('operation')
         prev=normalized_number(a.get('previous'))
         plate=normalized_number(a.get('plate'))
@@ -1390,6 +1435,7 @@ class Index:
             self.db.execute('DELETE FROM source86 WHERE NOT EXISTS(SELECT 1 FROM events e WHERE e.id=source86.id AND e.test=source86.test)')
             self.db.execute('DELETE FROM mini86 WHERE ts<? OR (ts<? AND NOT EXISTS(SELECT 1 FROM events e WHERE e.id=mini86.id AND e.test=mini86.test))',(time.time()-(LOG_DAYS*86400),time.time()-7200))
     def reset(self):
+        self.people14=selection14({})
         self.sel=dict(make='',model='',color='',num='');self.q='';self.sort=SORT[0];self.filt=FILTERS[0];self.page=0
     def add(self,r,test):
         v=r['vehicle']
@@ -1425,7 +1471,10 @@ class Index:
                 profiles={p:json.loads(d) for p,d in locations.db.execute('SELECT plate,data FROM profile122')}
         sources=self.media86()
         extras=extras86() if 'verify' in globals() else {}
-        mine=set(gate_config(verify)['own']) if 'verify' in globals() else set()
+        directory=directory14(verify) if 'verify' in globals() else dict(stamp='',items={},keys={})
+        mine=directory['items']
+        for k in ('owner14','driver14'):
+            if self.people14[k] and self.people14[k] not in directory['keys'].values():self.people14[k]=''
         opts={k:{} for k in ('make','model','color')}
         for (raw,) in self.db.execute('SELECT record FROM events WHERE ts>=? ORDER BY ts DESC',(time.time()-LOG_DAYS*86400,)):
             row=json.loads(raw)
@@ -1451,6 +1500,8 @@ class Index:
             row.pop('descAuthor11',None)
             if self.filt=='late10' and row.get('grade10')!='late':continue
             row['own']=bool(not row['test'] and normalized_number(row.get('num')) in mine)
+            member=mine.get(normalized_number(row.get('num')), {}) if row['own'] else {}
+            if not matches14(self.people14,member):continue
             if self.filt=='hideOwn' and row['own'] or self.filt=='onlyOwn' and not row['own']:continue
             keep=True
             for key in ('make','model','color'):
@@ -1485,7 +1536,7 @@ class Index:
         checked={a[0] for a in self.db.execute("SELECT DISTINCT id FROM media11 WHERE slot IN ('15','45','120','restart') AND result!='error'")}
         ok={a[0] for a in self.db.execute("SELECT id FROM media11 WHERE slot='seen'")}
         ids={r['id'] for r in rows if not r['test']} & checked
-        return dict(stats11=dict(verified=len(ids & ok),checked=len(ids)),choices=dict(**opts,sort=SORT,view=FILTERS),filters=dict(**self.sel,sort=self.sort,view=self.filt,legacy=self.q),total=len(rows),page=self.page+1,pages=pages,rows=rows[self.page*PAGE:(self.page+1)*PAGE])
+        return dict(stats11=dict(verified=len(ids & ok),checked=len(ids)),choices=dict(**opts,sort=SORT,view=FILTERS),filters=dict(**self.sel,**self.people14,stamp14=directory['stamp'],sort=self.sort,view=self.filt,legacy=self.q),total=len(rows),page=self.page+1,pages=pages,rows=rows[self.page*PAGE:(self.page+1)*PAGE])
     def display(self,c,cmd='',value=''):
         with self.lock:
             if cmd in ('order','filter'):value=LEGACY.get(value,value)
@@ -1497,15 +1548,23 @@ class Index:
                 f['num']=re.sub('[^A-ZÄÖÜ0-9]','',f['num'].upper())[:10]
                 for key in ('sort','view'):
                     if isinstance(obj.get(key),str):obj[key]=LEGACY.get(obj[key],obj[key])
+                flags=selection14(obj)
+                if flags is None:return
+                if flags['role14'] or flags['owner14'] or flags['driver14']:
+                    if obj.get('view',self.filt) in ('testsOnly','hideOwn'):obj['view']=FILTERS[0]
+                self.people14=flags
                 if f['color']:f['color']=color_code(f['color'])
                 if obj.get('sort') in SORT:self.sort=obj['sort']
                 if obj.get('view') in FILTERS:self.filt=obj['view']
                 self.sel=f;self.q='';self.page=0
             if cmd=='query':
+                self.people14=selection14({})
                 self.sel=dict.fromkeys(self.sel,'')
                 self.q=re.sub(r'[^A-Za-z0-9ÅÄÖåäöéÉüÜ, .-]','',value)[:80].strip()
             if cmd=='order' and value in SORT:self.sort=value
-            if cmd=='filter' and value in FILTERS:self.filt=value
+            if cmd=='filter' and value in FILTERS:
+                if value in ('testsOnly','hideOwn'):self.people14=selection14({})
+                self.filt=value
             if cmd=='reset':self.reset()
             if cmd in ('query','order','filter'):self.page=0
             if cmd=='next':self.page+=1
@@ -2312,7 +2371,7 @@ def edit_request(req):
         return reply
 
 SETTINGS=cfg
-# 0.13.0. All state is local. Source observations and human references are separate.
+# 0.14.0. All state is local. Source observations and human references are separate.
 from datetime import timedelta
 
 MIN_SCORE=float(SETTINGS.get("min_score",85))/100
@@ -2385,7 +2444,7 @@ class Policies:
                         self.rev+=1
                         self.current=draft
                 elif op!='read':raise ValueError("Okänd åtgärd.")
-                return dict(rev=self.rev,rules=self.current,movement=dict(motion_counts),ai=bool(OL),version='0.13.0')
+                return dict(rev=self.rev,rules=self.current,movement=dict(motion_counts),ai=bool(OL),version='0.14.0')
             except ValueError as exc:return dict(error=str(exc))
 
 def active_policy():
@@ -3020,7 +3079,7 @@ class Verifier:
         offset=max(0,min(int(req.get('offset',0)),max(0,(len(subset)-1)//6*6)))
         for s in subset[offset:offset+6]:
             s['time']=datetime.fromtimestamp(s['ts'],SITE_TZ).strftime('%H:%M:%S')
-        return dict(version='0.13.0',day=day,stats=stats,backlog=backlog,pending=queued,
+        return dict(version='0.14.0',day=day,stats=stats,backlog=backlog,pending=queued,
                     available=sorted({datetime.fromtimestamp(t,SITE_TZ).date().isoformat() for t in dates},reverse=True),
                     witnesses=len(WITNESSES),minimum=self.p.policies.current['minimum']/100,policy_rev=self.p.policies.rev,offset=offset,count=len(subset),rows=subset[offset:offset+6])
 

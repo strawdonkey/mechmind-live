@@ -635,5 +635,14 @@
   "r13removeOwn": "Ausnahme, Halter und Fahrer entfernen? Neue Durchfahrten können an MechMind App gesendet werden.",
   "r13empty": "Keine Fahrzeuge",
   "r13exists": "Kennzeichen bereits vorhanden.",
-  "r13limit": "Maximal 60 eigene Fahrzeuge."
+  "r13limit": "Maximal 60 eigene Fahrzeuge.",
+  "r13supplier": "Lieferant",
+  "r13courier": "Kurierdienst",
+  "r13private": "Privatperson",
+  "r13friend": "Freund / Besucher",
+  "p14role": "Fahrzeugkategorie",
+  "p14deliveries": "Nur Lieferungen",
+  "p14hide": "Fahrzeuge von Mechanikern ausblenden",
+  "p14noNames": "Kein Halter oder Fahrer angegeben",
+  "p14hint": "Aktuelle Angaben aus Eigene Fahrzeuge. Der Fahrer ist für diese Durchfahrt nicht bestätigt."
 }
