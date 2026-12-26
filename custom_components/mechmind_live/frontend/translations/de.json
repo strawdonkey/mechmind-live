@@ -531,7 +531,7 @@
   "siteHelp10": "Use one main camera per doorway. Areas label the two sides. Additional doors are local only.",
   "camHelp10": "Add cameras covering one side or a lift. Use unique camera IDs and name each lift. Only the first main camera uses AI and the optional app relay.",
   "boundary10": "Measure from the top left. The yellow band marks the doorway. Late detection requires movement away from the boundary.",
-  "lateHint10": "Probable passages stay local until confirmed. A contact alone cannot confirm a crossing. Use 0 for the shared movement threshold.",
+  "lateHint10": "1–2 außen, 3–4 innen. Gelb markiert die Schwelle. Bei unklarer Richtung sind Bewegung in 3 oder 4 und ein eindeutiges Kennzeichen nötig. 0 nutzt den gemeinsamen Grenzwert.",
   "window10": "Camera matching window (s)",
   "min10": "Minimum movement %",
   "signal10": "Door sensor via MQTT (optional)",
@@ -710,7 +710,7 @@
   "p19go": "Durchfahrten prüfen",
   "p19intro": "Die letzten sechs Durchfahrten des Tages. Keine Änderungen oder Übertragung an die App.",
   "p19still": "Kamerabild anzeigen",
-  "p19split": "Grenze C/D",
+  "p19split": "Links / rechts",
   "p19adaptive": "Adaptive Kennzeichenprüfung",
   "p19one": "Frigate + ein passendes Bild desselben Fahrzeugs",
   "p19two": "Zwei separate Frigate-Lesungen",
@@ -723,5 +723,9 @@
   "p19candidate": "Vorschlag",
   "p19car": "Fahrzeug",
   "p19path": "Spur",
-  "p19busy": "Test läuft"
+  "p19busy": "Test läuft",
+  "p20draft": "Ungespeicherte Grenzen testen",
+  "p20weak": "Eine abweichende KI-Lesung",
+  "p20plan": "Vorgeschlagene Übertragung",
+  "p20geometry": "Testgrenzen"
 }

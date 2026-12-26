@@ -531,7 +531,7 @@
   "siteHelp10": "Use one main camera per doorway. Areas label the two sides. Additional doors are local only.",
   "camHelp10": "Add cameras covering one side or a lift. Use unique camera IDs and name each lift. Only the first main camera uses AI and the optional app relay.",
   "boundary10": "Measure from the top left. The yellow band marks the doorway. Late detection requires movement away from the boundary.",
-  "lateHint10": "Probable passages stay local until confirmed. A contact alone cannot confirm a crossing. Use 0 for the shared movement threshold.",
+  "lateHint10": "1–2 ute, 3–4 inne. Gult markerer terskelen. Ved usikker retning kreves bevegelse i 3 eller 4 og et tydelig skilt. 0 bruker felles bevegelsesgrense.",
   "window10": "Camera matching window (s)",
   "min10": "Minimum movement %",
   "signal10": "Door sensor via MQTT (optional)",
@@ -710,7 +710,7 @@
   "p19go": "Test passeringer",
   "p19intro": "De seks siste passeringene på valgt dato. Ingen endringer eller sending til appen.",
   "p19still": "Vis kamerabilde",
-  "p19split": "Grense C/D",
+  "p19split": "Venstre / høyre",
   "p19adaptive": "Adaptiv skiltkontroll",
   "p19one": "Frigate + ett samsvarende bilde av samme kjøretøy",
   "p19two": "To separate Frigate-avlesninger",
@@ -723,5 +723,9 @@
   "p19candidate": "Forslag",
   "p19car": "Kjøretøy",
   "p19path": "Spor",
-  "p19busy": "Test pågår"
+  "p19busy": "Test pågår",
+  "p20draft": "Test ulagrede grenser",
+  "p20weak": "Én avvikende KI-avlesning",
+  "p20plan": "Foreslått overføring",
+  "p20geometry": "Testgrenser"
 }

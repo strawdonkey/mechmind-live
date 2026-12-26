@@ -531,7 +531,7 @@
   "siteHelp10": "Use one main camera per doorway. Areas label the two sides. Additional doors are local only.",
   "camHelp10": "Add cameras covering one side or a lift. Use unique camera IDs and name each lift. Only the first main camera uses AI and the optional app relay.",
   "boundary10": "Measure from the top left. The yellow band marks the doorway. Late detection requires movement away from the boundary.",
-  "lateHint10": "Probable passages stay local until confirmed. A contact alone cannot confirm a crossing. Use 0 for the shared movement threshold.",
+  "lateHint10": "1–2 dehors, 3–4 dedans. Le seuil est en jaune. Si le sens est incertain, il faut un mouvement en 3 ou 4 et une plaque claire. 0 utilise le seuil commun.",
   "window10": "Camera matching window (s)",
   "min10": "Minimum movement %",
   "signal10": "Door sensor via MQTT (optional)",
@@ -710,7 +710,7 @@
   "p19go": "Tester les passages",
   "p19intro": "Les six derniers passages du jour choisi. Aucun changement ni envoi à l’application.",
   "p19still": "Afficher la caméra",
-  "p19split": "Limite C/D",
+  "p19split": "Gauche / droite",
   "p19adaptive": "Vérification adaptative",
   "p19one": "Frigate + une image concordante du même véhicule",
   "p19two": "Deux lectures Frigate distinctes",
@@ -723,5 +723,9 @@
   "p19candidate": "Proposition",
   "p19car": "Véhicule",
   "p19path": "Trajectoire",
-  "p19busy": "Test en cours"
+  "p19busy": "Test en cours",
+  "p20draft": "Tester les limites non enregistrées",
+  "p20weak": "Une lecture IA différente",
+  "p20plan": "Envoi proposé",
+  "p20geometry": "Limites de test"
 }

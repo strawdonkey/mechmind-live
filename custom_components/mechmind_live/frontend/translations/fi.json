@@ -531,7 +531,7 @@
   "siteHelp10": "Use one main camera per doorway. Areas label the two sides. Additional doors are local only.",
   "camHelp10": "Add cameras covering one side or a lift. Use unique camera IDs and name each lift. Only the first main camera uses AI and the optional app relay.",
   "boundary10": "Measure from the top left. The yellow band marks the doorway. Late detection requires movement away from the boundary.",
-  "lateHint10": "Probable passages stay local until confirmed. A contact alone cannot confirm a crossing. Use 0 for the shared movement threshold.",
+  "lateHint10": "1–2 ulkona, 3–4 sisällä. Keltainen merkitsee kynnystä. Epävarma kulkusuunta edellyttää liikettä alueella 3 tai 4 sekä selkeää rekisteritunnusta. 0 käyttää yhteistä rajaa.",
   "window10": "Camera matching window (s)",
   "min10": "Minimum movement %",
   "signal10": "Door sensor via MQTT (optional)",
@@ -710,7 +710,7 @@
   "p19go": "Testaa kulut",
   "p19intro": "Valitun päivän kuusi viimeistä kulkua. Ei muutoksia eikä lähetystä sovellukseen.",
   "p19still": "Näytä kamerakuva",
-  "p19split": "C/D-raja",
+  "p19split": "Vasen / oikea",
   "p19adaptive": "Mukautuva rekisterikilven tarkistus",
   "p19one": "Frigate + yksi vastaava kuva samasta ajoneuvosta",
   "p19two": "Kaksi erillistä Frigate-lukemaa",
@@ -723,5 +723,9 @@
   "p19candidate": "Ehdotus",
   "p19car": "Ajoneuvo",
   "p19path": "Reitti",
-  "p19busy": "Testi käynnissä"
+  "p19busy": "Testi käynnissä",
+  "p20draft": "Testaa tallentamattomat rajat",
+  "p20weak": "Yksi poikkeava tekoälytulkinta",
+  "p20plan": "Ehdotettu lähetys",
+  "p20geometry": "Testirajat"
 }

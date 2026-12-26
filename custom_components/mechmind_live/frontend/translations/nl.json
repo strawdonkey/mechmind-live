@@ -531,7 +531,7 @@
   "siteHelp10": "Use one main camera per doorway. Areas label the two sides. Additional doors are local only.",
   "camHelp10": "Add cameras covering one side or a lift. Use unique camera IDs and name each lift. Only the first main camera uses AI and the optional app relay.",
   "boundary10": "Measure from the top left. The yellow band marks the doorway. Late detection requires movement away from the boundary.",
-  "lateHint10": "Probable passages stay local until confirmed. A contact alone cannot confirm a crossing. Use 0 for the shared movement threshold.",
+  "lateHint10": "1–2 buiten, 3–4 binnen. Geel markeert de drempel. Bij onzekere richting zijn beweging in 3 of 4 en een duidelijk kenteken nodig. 0 gebruikt de algemene drempel.",
   "window10": "Camera matching window (s)",
   "min10": "Minimum movement %",
   "signal10": "Door sensor via MQTT (optional)",
@@ -710,7 +710,7 @@
   "p19go": "Test passages",
   "p19intro": "De laatste zes passages op de gekozen dag. Geen wijzigingen of verzending naar de app.",
   "p19still": "Camerabeeld tonen",
-  "p19split": "Grens C/D",
+  "p19split": "Links / rechts",
   "p19adaptive": "Adaptieve kentekencontrole",
   "p19one": "Frigate + één overeenkomend beeld van hetzelfde voertuig",
   "p19two": "Twee afzonderlijke Frigate-lezingen",
@@ -723,5 +723,9 @@
   "p19candidate": "Voorstel",
   "p19car": "Voertuig",
   "p19path": "Spoor",
-  "p19busy": "Test loopt"
+  "p19busy": "Test loopt",
+  "p20draft": "Niet-opgeslagen grenzen testen",
+  "p20weak": "Eén afwijkende AI-lezing",
+  "p20plan": "Voorgestelde verzending",
+  "p20geometry": "Testgrenzen"
 }

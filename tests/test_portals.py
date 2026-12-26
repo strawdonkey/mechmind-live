@@ -44,15 +44,15 @@ class PassageTests(unittest.TestCase):
         w.verify.done(e['id'])
         return r
 
-    def test_late_no_transfer(self):
+    def test_late_indoor_observation_only(self):
         w=self.w
         uid=self.car(w.CAM,[53,61,72])
         r=self.finish()
         self.assertEqual(r["status"],"wait")
         self.assertEqual(w.index.search()["rows"][0]["grade10"],"late")
         self.assertEqual(w.locations.report()["active"],[])
-        self.assertEqual(w.verify.db.execute("SELECT COUNT(*) FROM app_delivery").fetchone()[0],0)
-        self.assertEqual(w.check_delivery(w.verify,dict(id=uid),False)['state'],'review10')
+        self.assertEqual(w.verify.db.execute("SELECT id,direction,kind,state FROM app_delivery").fetchall(),
+                         [(uid,'unknown','detected','queued')])
 
     def test_paired_entry_only_once(self):
         w=self.w
@@ -93,7 +93,7 @@ class PassageTests(unittest.TestCase):
         self.save(dict(self.port,strict=True))
         self.car(w.CAM,[52,61,69],16)
         self.assertTrue(w.jobs.empty())
-        self.car(w.CAM,[25,45,68],22)
+        self.car(w.CAM,[25,45,58,68],22)
         self.assertEqual(self.finish()['portal10']['grade'],'cross')
         self.save(self.port)
         self.car(w.CAM,[54,61,70],31)

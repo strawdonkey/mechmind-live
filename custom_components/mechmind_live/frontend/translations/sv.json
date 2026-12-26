@@ -531,7 +531,7 @@
   "siteHelp10": "Ange en huvudkamera per port. Områdena namnger de två sidorna. Extra portar loggas bara lokalt.",
   "camHelp10": "Lägg till kameror som täcker ena sidan eller en lyft. Använd unika kamera-ID:n och namnge varje lyft. Bara första huvudkameran använder AI och eventuell appkoppling.",
   "boundary10": "Mät från bildens övre vänstra hörn. Gult visar porten. Sen upptäckt kräver rörelse från gränsen och vidare in eller ut.",
-  "lateHint10": "Sannolika passager stannar lokalt tills de bekräftas. En portsensor räcker aldrig som bekräftelse. Ange 0 för den gemensamma rörelsegränsen.",
+  "lateHint10": "1–2 ute, 3–4 inne. Gult är portens toleranszon. En osäker passage kan skickas som observation bara vid rörelse i 3 eller 4 och ett tydligt regnummer. 0 använder gemensam rörelsegräns.",
   "window10": "Tidsfönster för matchning (s)",
   "min10": "Minsta rörelse i %",
   "signal10": "Portsensor via MQTT (valfri)",
@@ -710,7 +710,7 @@
   "p19go": "Testa passager",
   "p19intro": "De sex senaste passagerna på valt datum. Testet ändrar inga loggar och skickar inget till appen.",
   "p19still": "Visa kamerabild",
-  "p19split": "Gräns C/D",
+  "p19split": "Vänster / höger",
   "p19adaptive": "Adaptiv skyltkontroll",
   "p19one": "Frigate + en matchande bild av samma fordon",
   "p19two": "Två separata Frigate-avläsningar",
@@ -723,5 +723,9 @@
   "p19candidate": "Förslag",
   "p19car": "Fordon",
   "p19path": "Spår",
-  "p19busy": "Test pågår"
+  "p19busy": "Test pågår",
+  "p20draft": "Testa osparade gränser",
+  "p20weak": "En avvikande AI-avläsning",
+  "p20plan": "Föreslagen överföring",
+  "p20geometry": "Testgränser"
 }

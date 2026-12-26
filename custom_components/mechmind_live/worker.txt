@@ -312,7 +312,7 @@ def admin10(v,a,save):
             rev+=1
             v.db.execute("INSERT OR REPLACE INTO portals10 VALUES(1,?,?)",(rev,json.dumps(ports)))
         if i==len(ports):i=0
-        return dict(version='0.19.0',rev=rev,index=i,count=len(ports),port=ports[i],saved=save,
+        return dict(version='0.20.0',rev=rev,index=i,count=len(ports),port=ports[i],saved=save,
                     mode=SETTINGS.get('mode','gate'),limit=active_policy()['motion_pct'])
 
 def hit19(st,num,t,score):
@@ -364,7 +364,57 @@ def edge19(st,p,limit):
                             travel=round(yy-y,1),continued=True,edge19=True)
 
 
+def zones20(pts,p):
+    """1/2 outside and 3/4 inside. The threshold itself casts no vote."""
+    route=''
+    last=[]
+    moving=False
+    for t,(x,y) in sorted(pts.items()):
+        inner=y>=p['y']+p['margin']
+        if not inner:last=[]
+        if not inner and y>p['y']-p['margin']:continue
+        z=str(1+2*inner+(x>=p.get('split19',50)))
+        if not route.endswith(z):route+=z
+        if inner:
+            if last and (t-last[-1][0]>4 or max(abs(x-last[-1][1]),abs(y-last[-1][2]))>42):
+                last=[]
+            last=[q for q in last if t-q[0]<=6]
+            # Require displacement on one continuous track, not a single box
+            # dipping across the threshold, or two points on different cars.
+            if any(t-u>=.15 and max(abs(x-a),abs(y-b))>=3 for u,a,b in last):moving=True
+            last.append((t,x,y))
+    return route,moving
+
+
 def passage19(st,p,prior=None,opened=False):
+    proof=crossing20(st,p,prior,opened)
+    if not proof:return
+    pts=st['paths85'][proof['src']]
+    zones,inside=zones20(pts,p)
+    proof.update(zones20=zones[:32],indoor20=inside)
+    # A missing doorway sample is permitted for a geometrically verified
+    # crossing. A late track that never approaches the threshold is internal.
+    if proof['grade']=='late' and all(y>p['y']+p['margin'] for x,y in pts.values()):
+        st['reason85']='insideMove'
+        return
+    return proof
+
+
+def route20(s):
+    """Candidate for automatic relay. Independent of delivery, ownership and consent."""
+    g=s.get('portal10') or {}
+    if not g or 'indoor20' not in g:return None
+    if not g['indoor20'] and g.get('grade')!='pair':return ''
+    if (s.get('duplicate') or s['policy'].get('manual') or s.get('unreadable')
+        or s.get('identity')!='trusted' or not s.get('lpr')
+        or not re.fullmatch('[A-Z]{3}[0-9]{2}[A-Z0-9]',s['lpr'])):return ''
+    if s['levels19']['direction']=='ok' and g.get('grade') in ('cross','pair'):
+        return {'in':'entered','out':'exited'}.get(s['dir'],'')
+    if g['indoor20'] and g.get('grade') in ('cross','late','pair'):return 'detected'
+    return ''
+
+
+def crossing20(st,p,prior=None,opened=False):
     st.pop('proof85',None)
     st.pop('boxes85',None)
     tracks=st.get('paths85',{})
@@ -428,7 +478,8 @@ def levels19(s,plateOK,conflict):
     model=car.get('model') or car.get('modell')
     return dict(plate='conflict' if conflict else 'ok' if plateOK else 'wait',
                 direction='conflict' if s.get('motion_conflict') else 'wait'
-                if s.get('dir') not in SIDES or s.get('portal10',{}).get('grade')=='late' or s.get('repeat') else 'ok',
+                if s.get('dir') not in SIDES or s.get('portal10',{}).get('grade')=='late' or s.get('repeat')
+                or (s.get('portal10',{}).get('indoor20') is False and s['portal10'].get('grade')!='pair') else 'ok',
                 vehicle='candidate' if any(x and x!='unknown' for x in (make,model)) else 'missing',
                 description='candidate' if text and text!='unknown' else 'missing')
 
@@ -564,7 +615,7 @@ def photo19(v,arg):
     for size in (800,640,480,320):
         h,w=im.shape[:2]
         ok,b=cv2.imencode('.jpg',cv2.resize(im,(size,max(1,int(size*h/w)))),[cv2.IMWRITE_JPEG_QUALITY,70])
-        if ok and len(b)<58000:return dict(version='0.19.0',photo=base64.b64encode(b).decode())
+        if ok and len(b)<58000:return dict(version='0.20.0',photo=base64.b64encode(b).decode())
     return dict(error='size')
 
 def check19(s,p,policy):
@@ -575,6 +626,7 @@ def check19(s,p,policy):
     s.update(policy=policy,dir=orig)
     prev=s.get('portal10') or {}
     st=dict(seq=[],best=s.get('lpr'),points=[],scores={},dry19=True,media={})
+    proof=None
     out=dict(time=s['time'],num=s.get('lpr') or '',original=orig,manual=ref.get('direction',''),
              mode='saved',old=s['first']['status'],points=0,path='',prior=len(s['ocr']))
     if re.fullmatch(ID_PATTERN,uid) and s['camera']==CAM and p['primary']==CAM:
@@ -588,7 +640,11 @@ def check19(s,p,policy):
         except Exception:out['error']='event'
     if out['points']>=3:
         proof=passage19(st,p,prev.get('previous'),prev.get('opened',False))
-        out.update(path=path19(st['paths85']['path'],p)[:24],mode='track')
+        pts=st['paths85']['path']
+        zones,inside=zones20(pts,p)
+        out.update(path=zones[:24],mode='track',inside=inside,
+                   trace=[[round(x),round(y)] for _,(x,y) in sorted(pts.items())])
+        s.update(portal10={},motion_conflict=False)
         if proof:
             s.update(dir=proof['direction'],portal10=proof,motion_conflict=proof.get('conflict19',False))
             if prev.get('grade')=='pair' and prev.get('direction')==proof['direction']:proof['grade']='pair'
@@ -596,7 +652,7 @@ def check19(s,p,policy):
             s['dir']='unknown'
         st['moved']=(proof or prev).get('at') or (s['ts']+s['end'])/2
         event=dict(id=uid,start_time=s['ts'],end_time=s['end'],camera=CAM,snapshot=dict(frame_time=st['moved']))
-        if OL:
+        if OL and proof and (inside or proof.get('grade')=='cross'):
             try:
                 r=analyse(event,st,True)
                 reads=r['reads']
@@ -606,6 +662,9 @@ def check19(s,p,policy):
             except Exception:
                 out['error']='ai' if st['media'].get('video') else 'media'
     result=verdict(s)
+    s.update(result)
+    out.update(level=result['levels19']['direction'],weak=result['weak20'],
+               candidate=route20(s) if proof else '',levels=result['levels19'])
     out.update(dir=s['dir'],status=result['status'],support=result['support19'],why=result['reasons'],
                plate=result['levels19']['plate'],score=round(s['score']*100,1))
     return out
@@ -620,14 +679,26 @@ def diagnostic19(v,a,action):
         if latest19 and time.monotonic()>latest19['expires']:latest19.clear()
         if action=='preview' and not latest19.get('busy'):
             records=v.dashboard(dict(day=day,mode='all'))['rows']
-            p=portals10(v)[1][0]
+            rev,ports=portals10(v)
+            p=ports[0]
+            draft=a.get('geometry')
+            if draft is not None:
+                if type(draft)!=dict or set(draft)!={'left','right','y','margin','split19','reverse'} or a.get('revision')!=rev:
+                    return dict(error='stale')
+                try:p=validate10(dict(p,**draft),True)
+                except (KeyError,ValueError,TypeError):return dict(error='invalid')
+            geometry={k:p[k] for k in ('left','right','y','margin','reverse')}
+            geometry['split19']=p.get('split19',50)
             rules=dict(v.p.policies.current)
-            latest19.update(day=day,expires=time.monotonic()+1800,busy=True,rows=[],count=len(records))
+            latest19.update(day=day,geometry=geometry,draft=draft is not None,expires=time.monotonic()+1800,busy=True,rows=[],count=len(records))
             token=latest19['rows']
             def runner():
                 try:
                     for s in reversed(records):
-                        try:row=check19(s,p,rules)
+                        try:
+                            row=check19(s,p,rules)
+                            if is_own(v,s,row.get('num','')):row.update(candidate='',own=True)
+                            if s.get('camera')!=CAM or not eligible18(v):row['candidate']=''
                         except Exception:row=dict(time=s['time'],error='failed')
                         with testing19:
                             if latest19.get('rows') is not token:return
@@ -638,7 +709,7 @@ def diagnostic19(v,a,action):
                             latest19.update(busy=False,expires=time.monotonic()+600)
             threading.Thread(target=runner,daemon=True,name='preview19').start()
         if latest19.get('day')!=day:return dict(error='busy') if latest19.get('busy') else dict(rows=[],count=0,busy=False)
-        return dict(version='0.19.0',rows=list(latest19['rows']),count=latest19['count'],busy=latest19['busy'])
+        return dict(version='0.20.0',geometry=latest19['geometry'],draft=latest19['draft'],rows=list(latest19['rows']),count=latest19['count'],busy=latest19['busy'])
 
 
 def motion10(st,p,limit):
@@ -777,7 +848,7 @@ def simulate10(p):
     points=sorted(set(points),reverse=sign<0)
     other='yard' if sign==1 else 'shop'
     evidence=dict(cam='sim2',root=p['primary'],rev=1,side=other,at=98,plate='TST001',uid='synthetic')
-    return dict(simulated=True,version='0.19.0',direction='in' if sign==1 else 'out',
+    return dict(simulated=True,version='0.20.0',direction='in' if sign==1 else 'out',
         rows=[run(track([max(0,base-22),base-8,base+8,min(99,base+22)])),
               run(track(points)),run(track(points),records=[evidence]),
               run(track(points),records=[dict(evidence,plate='TST002')]),
@@ -981,8 +1052,8 @@ def recover11(uid,manual=False,rev=None):
     st=dict(seq=[],best=None,points=[],scores={})
     track85(st,dict(path_data=path),r['start'],r['end'],p)
     limit=p['minimum'] or active_policy()['motion_pct']
-    proof=gate85(st,p,limit)
-    if not proof and not manual:proof=diagonal11(st,p,limit)
+    proof=gate85(st,p,limit) if manual else passage19(st,p)
+    if proof and proof.get('grade')=='late':proof['diagonal11']=True
     r['track11']=trace11(path,r)
     if not proof and not manual:
         with verify.lock,verify.db:
@@ -1638,7 +1709,7 @@ def privacy18(v,idx,a,action):
     with idx.lock,v.lock:
         rev,p=retention18(v)
         cap=LOG_DAYS*24
-        out=dict(rev=rev,fields=p,max=cap,version='0.19.0')
+        out=dict(rev=rev,fields=p,max=cap,version='0.20.0')
         if action=='read':return out
         if a.get('rev')!=rev:return dict(error='v122stale')
         q=a.get("fields")
@@ -2985,7 +3056,7 @@ def edit_request(req):
         return reply
 
 SETTINGS=cfg
-# 0.19.0. All state is local. Source observations and human references are separate.
+# 0.20.0. All state is local. Source observations and human references are separate.
 from datetime import timedelta
 
 MIN_SCORE=float(SETTINGS.get("min_score",85))/100
@@ -3059,7 +3130,7 @@ class Policies:
                         self.rev+=1
                         self.current=draft
                 elif op!='read':raise ValueError("Okänd åtgärd.")
-                return dict(rev=self.rev,rules=self.current,movement=dict(motion_counts),ai=bool(OL),version='0.19.0')
+                return dict(rev=self.rev,rules=self.current,movement=dict(motion_counts),ai=bool(OL),version='0.20.0')
             except ValueError as exc:return dict(error=str(exc))
 
 def active_policy():
@@ -3082,12 +3153,20 @@ def verdict(s):
     policy=s.get('policy',DEFAULT_RULES)
     allowed_format=permitted(f,policy)
     strong=bool(allowed_format and s['score']>=policy['minimum']/100)
+    # A single contrary crop cannot outvote one very strong, unique LPR.
+    # Retain the raw crop and flag it for inspection without confirming it.
+    weak20=bool(strong and policy.get('adaptive19') and s.get('portal10',{}).get('zones20')
+        and s['score']>=policy.get('multi19',98)/100 and set(s['plates'])=={f}
+        and len(s['ocr'])==1 and s['ocr'][0]!=f and not s.get('unreadable'))
+    if weak20:numbers={f}
     identity='conflict' if len(numbers)>1 else 'trusted' if strong else 'candidate' if numbers else 'unknown'
     direct=s['dir'] in SIDES
     support=confidence19(s,policy)
     supported=support!='none'
     reasons=[]
-    if s.get('portal10',{}).get('grade')=='late':reasons.append('late10')
+    gate=s.get('portal10') or {}
+    if gate.get('grade')=='late':reasons.append('late10')
+    elif gate.get('indoor20') is False and gate.get('grade')!='pair':reasons.append('unclear')
     if identity=='conflict':reasons.append("different")
     if not direct:reasons.append("unclear")
     if s.get('motion_conflict'):reasons.append("badMotion")
@@ -3102,7 +3181,7 @@ def verdict(s):
     if s.get("unreadable"):reasons.append("invisible")
     conflict=identity=='conflict' or s.get('motion_conflict') or s.get('unreadable')
     status='conflict' if conflict else 'auto' if not reasons else 'wait' if numbers else 'seen'
-    return dict(status=status,identity=identity,support19=support,levels19=levels19(s,strong and supported,identity=='conflict' or s.get('unreadable')),direction_ok=direct and not s.get('motion_conflict'),
+    return dict(status=status,identity=identity,weak20=weak20,support19=support,levels19=levels19(s,strong and supported,identity=='conflict' or s.get('unreadable')),direction_ok=direct and not s.get('motion_conflict'),
                 placement=SIDES.get(s['dir']) if status=='auto' else None,
                 reasons=reasons,prediction=f or s['ai'] or '')
 
@@ -3132,6 +3211,11 @@ def frame86(v,s,original):
     if not d and s.get('status')=='auto' and not v.db.execute('SELECT 1 FROM manual85 WHERE id=?',(uid,)).fetchone():
         d=s['dir']
     kind={'in':'entered','out':'exited','unknown':'detected'}.get(d,original['kind'])
+    if not human86(s):
+        plan=route20(s)
+        if plan=='':return None
+        if plan:kind=plan
+    if kind=='detected' and not (s.get('portal10') or {}).get('indoor20'):return None
     desc=note86(s)
     if not desc and 'note86' not in s:
         desc=original['description'] if kind==original['kind'] else {'entered':'Infart','exited':'Utfart','detected':'Observation'}[kind]
@@ -3296,7 +3380,8 @@ def relay_stage(v,s,confirmed=False):
     if existing and existing[0]=='accepted':
         sync86(v,s)
         return
-    if s['status'] in ('skip','reject') or (s.get('status')!='manual' and s.get('portal10') and
+    plan=route20(s) if s.get('status')!='manual' else None
+    if s['status'] in ('skip','reject') or plan=='' or (plan is None and s.get('status')!='manual' and s.get('portal10') and
             (s['portal10']['grade']=='late' or s.get('repeat') or s.get('duplicate') or s.get('status')=='conflict')):
         v.db.execute("UPDATE app_delivery SET state='local' WHERE id=? AND state='queued'",(uid,))
         return
@@ -3323,10 +3408,16 @@ def relay_stage(v,s,confirmed=False):
     status=s['status']
     valid=(status in ('auto','manual') or 'direction86' in s) and dr in ('in','out')
     kind={'in':'entered','out':'exited'}[dr] if valid else 'detected'
+    if plan:
+        kind=plan
+        dr={'entered':'in','exited':'out','detected':'unknown'}[kind]
+    if kind=='detected' and not (s.get('portal10') or {}).get('indoor20'):
+        v.db.execute("UPDATE app_delivery SET state='local' WHERE id=? AND state='queued'",(uid,))
+        return
     shadow=bool(s.get('duplicate'))
     state='queued'
     if is_own(v,s,num):state='own'
-    elif (status in ('skip','reject') or (status!='manual' and s.get('motion_conflict')) or not re.fullmatch('[A-Z]{3}[0-9]{2}[A-Z0-9]',num)
+    elif (status in ('skip','reject') or (kind!='detected' and status!='manual' and s.get('motion_conflict')) or not re.fullmatch('[A-Z]{3}[0-9]{2}[A-Z0-9]',num)
         or not permitted(num,s['policy']) or (s.get('manual_edit') and not existing)
         or (status!='manual' and (s.get('unreadable') or s.get('identity')=='conflict'))):
         state='local'
@@ -3406,6 +3497,9 @@ def _tick12(c):
             verify.db.execute("UPDATE app_delivery SET state='own',num='' WHERE id=?",(uid,))
             return
         current=verify.read(uid)
+        if kind=='detected' and not ((current or {}).get('portal10') or {}).get('indoor20'):
+            verify.db.execute("UPDATE app_delivery SET state='local' WHERE id=?",(uid,))
+            return
         if not current or current['status'] in ('skip','reject') or (human86(current).get('num') or num)!=num:
             verify.db.execute("UPDATE app_delivery SET state='local' WHERE id=?",(uid,))
             return
@@ -3705,7 +3799,7 @@ class Verifier:
         offset=max(0,min(int(req.get('offset',0)),max(0,(len(subset)-1)//6*6)))
         for s in subset[offset:offset+6]:
             s['time']=datetime.fromtimestamp(s['ts'],SITE_TZ).strftime('%H:%M:%S')
-        return dict(version='0.19.0',day=day,stats=stats,backlog=backlog,pending=queued,
+        return dict(version='0.20.0',day=day,stats=stats,backlog=backlog,pending=queued,
                     available=sorted({datetime.fromtimestamp(t,SITE_TZ).date().isoformat() for t in dates},reverse=True),
                     witnesses=len(WITNESSES),minimum=self.p.policies.current['minimum']/100,policy_rev=self.p.policies.rev,offset=offset,count=len(subset),rows=subset[offset:offset+6])
 

@@ -268,7 +268,7 @@ class LanguageSettings extends HTMLElement {
       button,select{padding:10px 14px;min-height:44px;border-radius:9px;font:inherit;max-width:100%;border:1px solid var(--divider-color,#9995)}
       select{flex:1;min-width:145px;background:var(--card-background-color,#fff);color:inherit}button{background:#007965;color:white;cursor:pointer;font-weight:500}button:disabled{opacity:.55;cursor:default}
       @media(max-width:550px){main{padding:16px}section{padding:16px}button{width:100%}}
-    </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.19.0</small><h1>${M.html("language")}</h1>
+    </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.20.0</small><h1>${M.html("language")}</h1>
     <section><h2><label for="ui">${M.html("ui")}</label></h2><p>${M.html("reloadHint")}</p>
     <div class="line"><select id="ui"></select><button id="apply">${M.html("apply")}</button></div>
     <dl><div><dt>${M.html("fallback")}</dt><dd>English</dd></div><div><dt>${M.html("timezone")}</dt><dd id="tz"></dd></div>
@@ -535,23 +535,14 @@ customElements.define("mechmind-filter-audit",FilterAudit);
       };
       const overlay19=()=>{
         if(canvas.hidden)return;
-        const c=canvas.getContext('2d'),w=canvas.width/100,h=canvas.height/100;
-        const area=(x,y,r,b,letter,color)=>{
-          if(p.reverse)[y,b]=[100-b,100-y];
-          c.fillStyle=color;c.fillRect(x*w,y*h,(r-x)*w,(b-y)*h);
-          c.strokeStyle='white';c.lineWidth=1;c.strokeRect(x*w,y*h,(r-x)*w,(b-y)*h);
-          c.font='bold 17px sans-serif';c.textAlign='center';c.textBaseline='middle';
-          c.fillStyle='#102236';c.fillRect((x+r)*w/2-13,(y+b)*h/2-12,26,24);
-          c.fillStyle='white';c.fillText(letter,(x+r)*w/2,(y+b)*h/2)
-        };
-        c.drawImage(pic,0,0);
-        area(0,0,100,p.y-p.margin,'A','#3a95ff42');
-        area(p.left,p.y-p.margin,p.right,p.y+p.margin,'B','#ffb9007a');
-        area(0,p.y+p.margin,p.split19,100,'C','#00b69242');
-        area(p.split19,p.y+p.margin,100,100,'D','#b175ff4a')
+        canvas.getContext('2d').drawImage(pic,0,0);
+        plot20(canvas,p)
       };
+      const scheme=make('canvas');
+      scheme.width=640;scheme.height=224;scheme.style.cssText='display:block;width:100%;height:100%;background:#102236';
+      chart.replaceChildren(scheme);
       const draw=()=>{
-        overlay19();top.textContent=p.reverse?p.destination:p.origin;bottom.textContent=p.reverse?p.origin:p.destination;
+        overlay19();plot20(scheme,p);
         const y=p.reverse?100-p.y:p.y;zone.style.top=y+'%';Object.assign(mark.style,{left:p.left+'%',width:(p.right-p.left)+'%',top:(y-p.margin)+'%',height:2*p.margin+'%'});
         refs.late.disabled=p.strict;refs.pair.disabled=p.strict||!p.late
       };draw();
@@ -578,7 +569,12 @@ customElements.define("mechmind-filter-audit",FilterAudit);
             results.prepend(make('small',T('simNote10')+' · '+T(r.direction)+' · '+r.rows.length))
           }catch(e){this.error(e)}finally{run.disabled=false}
         });
-        sim.append(make('h3',T('sim')),make('p',T('simHint10')),run,results);main.append(sim)
+        sim.append(make('h3',T('sim')),make('p',T('simHint10')),run,results);main.append(sim);
+        if(!i){
+          const replay=make('mechmind-replay19');
+          replay.getDraft=()=>({revision:d.rev,geometry:Object.fromEntries(['left','right','y','margin','split19','reverse'].map(k=>[k,p[k]]))});
+          main.append(replay);replay.hass=this.h
+        }
       }
     }
   }
@@ -866,7 +862,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
         button:disabled{opacity:.55;cursor:default}input[type=checkbox]{width:18px;min-height:18px;vertical-align:middle}
         footer{align-items:center}output{font-weight:500}form[aria-busy=true]{pointer-events:none;opacity:.7}
         @media(max-width:600px){main{padding:15px 10px 50px}label{flex-basis:100%}section{padding:12px}}
-      </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.19.0</small><header><h1></h1></header><div id="body"></div><output role="status"></output></main>`;
+      </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.20.0</small><header><h1></h1></header><div id="body"></div><output role="status"></output></main>`;
       this.body=this.r.querySelector('#body');this.note=this.r.querySelector('output');
       this.r.querySelector('h1').textContent=T('p15title');
       this.r.querySelector('header').append(this.button(T('reload'),()=>this.load()));
@@ -1259,7 +1255,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
       const work=card(right,l('Fordonslogg och lokal media','Vehicle log and local media'),'AI WORKER');
       const status=e('output',T('loading'));work.append(status);
       this.worker('read').then(w=>{
-        if(w.version!=='0.19.0')throw Error();
+        if(w.version!=='0.20.0')throw Error();
         const q=w.fields,inputs={},form=e('form');status.before(form);status.textContent='';
         form.onsubmit=ev=>ev.preventDefault();form.oninput=()=>{this.wDirty=this.dirty=true;status.textContent=T('gDirty')};
         inputs.enabled=field(form,l('Aktivera extra automatisk gallring','Enable additional automatic deletion'),q.enabled);
@@ -1285,7 +1281,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
           const r=await this.worker('save',{fields,rev:w.rev,confirm:true});if(!validation(r,status))return;
           w.rev=r.rev;this.wDirty=false;this.dirty=!!this.hDirty;status.textContent=T('saved');
         },'primary');
-      }).catch(()=>status.textContent=T('offline')+' · AI Worker 0.19.0');
+      }).catch(()=>status.textContent=T('offline')+' · AI Worker 0.20.0');
       const rights=card(right,l('Utdrag och radering','Export and deletion'),'MECHMIND LIVE');
       note(rights,l('Avser lokal rörelsehistorik eller fordonslogg. Register, aktuell placering, externa system och säkerhetskopior hanteras separat.','Local movement history or vehicle log only. Registers, current location, external systems and backups are separate.'));
       const sel=e('select');sel.setAttribute('aria-label',T('p15phone'));sel.add(new Option(T('p15phone'),''));
@@ -1355,6 +1351,29 @@ customElements.define("mechmind-filter-audit",FilterAudit);
     }
   }
   customElements.define('mechmind-privacy18',Privacy18);
+  function plot20(canvas,p,trace=[]){
+    const c=canvas.getContext('2d'),w=canvas.width/100,h=canvas.height/100;
+    const Y=y=>(p.reverse?100-y:y)*h;
+    const area=(x,y,r,b,letter,color)=>{
+      c.fillStyle=color;c.fillRect(x*w,Y(y),(r-x)*w,Y(b)-Y(y));
+      c.strokeStyle='#ffffffaa';c.lineWidth=1;c.strokeRect(x*w,Y(y),(r-x)*w,Y(b)-Y(y));
+      if(!letter)return;
+      c.font='bold 17px sans-serif';c.textAlign='center';c.textBaseline='middle';
+      c.fillStyle='#102236';c.fillRect((x+r)*w/2-12,Y((y+b)/2)-12,24,24);
+      c.fillStyle='white';c.fillText(letter,(x+r)*w/2,Y((y+b)/2))
+    };
+    const x=p.split19,low=p.y-p.margin,high=p.y+p.margin;
+    area(0,0,x,low,'1','#3a95ff48');area(x,0,100,low,'2','#3a95ff62');
+    area(p.left,low,p.right,high,'','#ffb90088');
+    area(0,high,x,100,'3','#00b6924a');area(x,high,100,100,'4','#00b69262');
+    if(!trace.length)return;
+    c.lineWidth=3;c.strokeStyle='#ffcb53';c.beginPath();
+    trace.forEach(([a,b])=>c.lineTo(w*a,Y(b)));c.stroke();
+    trace.forEach(([a,b],i)=>{
+      c.fillStyle=i===0?'#62ff97':i===trace.length-1?'#ff7156':'#fff';
+      c.beginPath();c.arc(a*w,Y(b),i===0||i===trace.length-1?6:2.5,0,2*Math.PI);c.fill()
+    })
+  }
   class Replay19 extends HTMLElement{
     constructor(){
       super();
@@ -1365,11 +1384,12 @@ customElements.define("mechmind-filter-audit",FilterAudit);
       this.day=make('input');this.day.type='date';this.go=make('button',T('p19go'));
       this.note=make('span');this.note.setAttribute('role','status');
       this.rows=make('div');head.append(this.day,this.go,this.note);
-      main.append(make('h2',T('p19tab')+' · 0.19.0'),make('p',T('p19intro')),head,this.rows);root.append(style,main);
+      main.append(make('h2',T('p19tab')+' · 0.20.0'),make('p',T('p19intro')),head,this.rows);root.append(style,main);
       this.go.onclick=()=>this.run('preview');this.day.onchange=()=>this.run('read');
     }
     set hass(h){
       this.h=h;if(this.started)return;this.started=true;
+      if(this.getDraft)this.go.textContent=T('p20draft');
       this.day.value=new Intl.DateTimeFormat('sv-SE',{timeZone:h.config.time_zone}).format(new Date());
       this.run('read')
     }
@@ -1378,25 +1398,36 @@ customElements.define("mechmind-filter-audit",FilterAudit);
       clearTimeout(this.timer);this.go.disabled=this.day.disabled=true;
       this.note.textContent=T('waiting');
       try{
-        const r=await this.h.callWS({type:'mechmind_live/rules',action,example:{diagnostic:'recheck19',day:this.day.value}});
+        const r=await this.h.callWS({type:'mechmind_live/rules',action,example:{diagnostic:'recheck19',day:this.day.value,...(action==='preview'&&this.getDraft?this.getDraft():{})}});
         if(!Array.isArray(r.rows))throw Error(r.error);
         this.rows.replaceChildren();
         const dir=d=>d?T(d==='unknown'?'unclear':d):'—';
         const state=s=>T(({auto:'verified',wait:'prelim',seen:'observed',conflict:'mismatch',ok:'verified'})[s]||'unknown');
+        const p=r.geometry;
+        if(p)this.rows.append(make('p',(r.draft?T('p20geometry'):T('gGate'))+' · '+p.y+' % ± '+p.margin+' · '+p.left+'–'+p.right+' % · '+T('p19split')+' '+p.split19+' %'));
         for(const row of r.rows){
           const line=make('article'),col=(title,value,sub)=>{
             const x=make('div');x.append(make('small',title),make('b',value),make('small',sub));line.append(x)
           };
           col(row.time,row.num||'–','Frigate · '+(row.score??'–')+' %');
           col(T('p19old'),dir(row.original)+' · '+state(row.old),row.manual?T('manual')+' · '+dir(row.manual):'');
-          col(T('p19new'),dir(row.dir)+' · '+state(row.status),(row.why||[]).map(M.label).join(' · '));
+          col(T('p19new'),dir(row.dir)+' · '+state(row.level||row.status),(row.why||[]).filter(k=>['unclear','badMotion','repeat','late10'].includes(k)).map(M.label).join(' · '));
           col(T('p19path')+' · '+(row.points||0),[...(row.path||'')].join(' → ')||'—',({saved:T('p19saved'),track:T('p19track'),clip:T('clip'),interval:T('clip')+' · Δt'})[row.mode]||T('offline'));
           col(T('plate')+' · '+state(row.plate),row.frames!=null?'Ollama · '+row.reads.length+'/'+row.frames:T('p19none'),row.reads?.join(' · ')||({ai:'Ollama',media:T('clip'),event:'Frigate',failed:T('offline')})[row.error]||'');
+          if(row.weak)line.lastElementChild.append(make('small',T('p20weak')));
+          if(row.levels)col(T('p19car')+' / '+T('gEdit'),T(row.levels.vehicle==='missing'?'p19missing':'p19candidate')+' / '+T(row.levels.description==='missing'?'p19missing':'p19candidate'),(row.why||[]).filter(k=>!['unclear','badMotion','repeat','late10'].includes(k)).map(M.label).join(' · '));
+          if(row.trace?.length&&p){
+            const map=make('canvas');map.width=384;map.height=216;
+            map.style.cssText='background:#102236;border-radius:8px;width:100%;max-width:380px;grid-column:span 1';
+            plot20(map,p,row.trace);line.append(map);
+            const label={entered:T('in'),exited:T('out'),detected:T('observed')+' (seen)'}[row.candidate]||T('local');
+            col(T('p20plan'),label,row.own?T('v12own'):row.inside?'3 / 4 · '+T('inside'):T('outside'))
+          }
           this.rows.append(line)
         }
         this.note.textContent=(r.busy?T('p19busy')+' · ':'')+r.rows.length+' / '+r.count;
         if(r.busy){this.timer=setTimeout(()=>this.run('read'),3500);return}
-      }catch(e){this.note.textContent=e.message==='busy'?T('p19busy'):T('offline')}
+      }catch(e){this.note.textContent=e.message==='busy'?T('p19busy'):['invalid','stale'].includes(e.message)?T('reload'):T('offline')}
       this.go.disabled=this.day.disabled=false
     }
   }
@@ -1461,8 +1492,8 @@ customElements.define("mechmind-filter-audit",FilterAudit);
         view=this.views[group]=make("div");view.setAttribute("role","tabpanel");this.r.append(view);
         if(group==='register')view.className='columns16';
         try{
-          if(group==="flow"&&!customElements.get("mechmind-flow-editor8"))await import("/mechmind_live_assets/editor.js?v=0190");
-          if(group==="settings"&&!customElements.get("mechmind-workshop"))await import("/mechmind_live_assets/workshop.js?v=0190");
+          if(group==="flow"&&!customElements.get("mechmind-flow-editor8"))await import("/mechmind_live_assets/editor.js?v=0200");
+          if(group==="settings"&&!customElements.get("mechmind-workshop"))await import("/mechmind_live_assets/workshop.js?v=0200");
           for(const part of ({flow:['flow','sim'],register:['register','gate'],settings:['settings','connections']}[group]||[group])){
             const node=make({replay:"mechmind-replay19",privacy:"mechmind-privacy18",contacts:"mechmind-contacts17",presence:"mechmind-presence15",portals:"mechmind-portals10",register:"mechmind-register13",gate:"mechmind-gate85",audit:"mechmind-filter-audit",flow:"mechmind-flow-editor8",sim:"mechmind-sim-panel",rules:"mechmind-rules",connections:"mechmind-workshop",settings:"mechmind-settings8"}[part]);
             node.dataset.part=part;node.setAttribute("embedded","");view.append(node);node.hass=this.h;

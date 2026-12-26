@@ -419,6 +419,10 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
         const number=ref?.num||row.manual_edit?.num||row.prediction||T("plateUnknown");
         left.append(elem("strong","plate",number),elem("span","badge",states5()[row.status]),
           elem("small","",row.time+" · "+(directions5()[actual19]||T("unknown"))+(actual19!==row.dir?" · "+T("p19old")+" "+directions5()[row.dir]:"")+(!ref&&row.reasons.length?" · "+row.reasons.map(M.label).join(" · "):"")));
+        if(!ref&&row.levels19){
+          const level=v=>T(v==='ok'?'verified':v==='conflict'?'mismatch':'prelim');
+          left.append(elem('small','',T('plate')+' · '+level(row.levels19.plate)+'  /  '+T('direction')+' · '+level(row.levels19.direction)+(row.weak20?' · '+T('p20weak'):'')))
+        }
         line.append(left,button(T("review"),()=>this.judge5(row)));host.append(line);
       }
       if(d.count>6){
@@ -444,7 +448,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
         const tags={plate:"plate",direction:"direction",vehicle:"p19car",description:"gEdit"};
         const labels={ok:"verified",conflict:"mismatch",wait:"prelim",missing:"p19missing",candidate:"p19candidate"};
         for(const [k,v] of Object.entries(row.levels19))details.append(elem("div","",T(tags[k])+" · "+T(labels[v])));
-        if(row.portal10?.path19)details.append(elem("small","",T("p19path")+" · "+[...row.portal10.path19].join(" → ")))
+        if(row.portal10?.path19)details.append(elem("small","",T("p19path")+" · "+[...(row.portal10.zones20||row.portal10.path19)].join(" → ")))
       }
       const clip=button(T("clip"),()=>this.open({id:row.id,test:false,time:row.time,make:v.make||v.fabrikat||T("unknown"),model:v.model||v.modell||T("unknown"),color:v.color||v.farg||"",num:row.prediction,dir:directions5()[row.direction86||row.review?.direction||row.dir],status:states5()[row.status],desc:v.description||v.beskrivning||""}));
       const form=elem("div","fields"),num=elem("input"),dir=elem("select"),apply=elem("input");
@@ -787,7 +791,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
       `);
       this.shadowRoot.replaceChildren(css,main);
       const menu=elem("ha-menu-button");menu.hass=this.h;
-      title.append(elem("small","muted","MECHMIND LIVE  /  0.19.0"),elem("h2","",edit?T("configure"):f.name));
+      title.append(elem("small","muted","MECHMIND LIVE  /  0.20.0"),elem("h2","",edit?T("configure"):f.name));
       nav.append(menu,title);
       if(!edit || f.name)nav.append(button(edit?T("log"):T("settings"),()=>this.render(!edit)));
       main.append(nav);

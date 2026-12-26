@@ -35,15 +35,11 @@ class MediaTests(TestCase):
         self.assertIsNone(w.assess10(st,dict(p,late=False)))
         self.assertIsNone(w.assess10(st,dict(p,left=50)))
 
-    def test_delayed_diagonal_one_job(self):
+    def test_delayed_interior_only_is_not_a_second_passage(self):
         w=self.w
         self.audit()
         with patch.object(w,'call',return_value=dict(self.ev,data=dict(path_data=self.path[1:]))):
-            self.assertTrue(w.recover11(self.uid)['queued'])
-            self.assertIn('error',w.recover11(self.uid))
-        _,state,_=w.jobs.get_nowait()
-        self.assertEqual(state['proof85']['grade'],'late')
-        self.assertTrue(state['proof85']['diagonal11'])
+            self.assertEqual(w.recover11(self.uid)['error'],'no_cross')
         self.assertTrue(w.jobs.empty())
 
     def test_origins(self):

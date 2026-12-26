@@ -2,10 +2,20 @@
 
 A local Home Assistant integration for workshops. It pairs a Frigate license plate reading with two zone observations from the same camera and track. One crossing produces one local Home Assistant event.
 
-**Experimental pilot · 0.19.0 · Apache 2.0**
+**Experimental pilot · 0.20.0 · Apache 2.0**
 The tracking logic has offline tests. The simulator and dashboard have been exercised in Home Assistant. Live verification with real camera traffic is pending. No MechMind account is required.
 
 [Kom igång på svenska](STARTA.md) · [Frigate MQTT](https://docs.frigate.video/integrations/mqtt/) · [License](LICENSE)
+
+## Four-zone gate checks in 0.20.0
+
+Upgrade HA and the AI Worker together. Keep the existing volumes and back up your installation first. No Frigate zone or database migration is needed. Use **gate** mode for the four-zone classifier.
+
+- **Ports & cameras** shows 1 and 2 outside, 3 and 4 inside. Set the horizontal threshold at the physical doorway. Adjust the opening edges, the tolerance band and the vertical divider on the still image. Reverse flips the indoor side. The yellow band casts no zone vote.
+- Crossing the opening from either outside zone to either inside zone indicates entry. The reverse indicates exit. Sideways motion alone on either side generates no passage. An interior-only diagonal beyond the band is ignored. Late tracks starting near the threshold can still produce a provisional observation.
+- With app sync enabled, a unique Swedish Frigate reading above the configured minimum can be relayed even when local verification is pending. A clear crossing uses `entered` or `exited`. Uncertain direction uses the existing observation event `detected` (seen). This requires two tracking points in 3 or 4 on one continuous track, separated by at least 150 ms and 3 percentage points on either axis. Outdoor motion, isolated points and purely lateral moves cannot generate an observation. A matching second camera can confirm a direction. An observation does not assign a location. Updates reuse the event ID and time.
+- Manual-only mode, unresolved plate conflicts, rejected records, own vehicles and duplicate filters still apply. In adaptive mode a single dissenting OCR result against one strong Frigate plate meeting the two-read score threshold is flagged separately. It supplies no confirmation. Multiple dissenting readings remain a conflict.
+- **Replay** displays the track, original and manual decisions, direction evidence, plate evidence, and proposed event before delivery checks. A green dot starts a track and a red dot ends it. The primary port can test unsaved geometry against up to six records for a selected day. Actual deliveries also depend on consent, connectivity, time, prior receipts and duplicate suppression. Replay sends nothing to the app and makes no permanent changes.
 
 ## Passage checks in 0.19.0
 

@@ -531,7 +531,7 @@
   "siteHelp10": "Use one main camera per doorway. Areas label the two sides. Additional doors are local only.",
   "camHelp10": "Add cameras covering one side or a lift. Use unique camera IDs and name each lift. Only the first main camera uses AI and the optional app relay.",
   "boundary10": "Measure from the top left. The yellow band marks the doorway. Late detection requires movement away from the boundary.",
-  "lateHint10": "Probable passages stay local until confirmed. A contact alone cannot confirm a crossing. Use 0 for the shared movement threshold.",
+  "lateHint10": "1–2 fuori, 3–4 dentro. La soglia è gialla. Con direzione incerta servono movimento in 3 o 4 e una targa chiara. 0 usa la soglia comune.",
   "window10": "Camera matching window (s)",
   "min10": "Minimum movement %",
   "signal10": "Door sensor via MQTT (optional)",
@@ -710,7 +710,7 @@
   "p19go": "Prova passaggi",
   "p19intro": "Ultimi sei passaggi del giorno selezionato. Nessuna modifica o invio all’app.",
   "p19still": "Mostra immagine",
-  "p19split": "Limite C/D",
+  "p19split": "Sinistra / destra",
   "p19adaptive": "Controllo targa adattivo",
   "p19one": "Frigate + un fotogramma corrispondente dello stesso veicolo",
   "p19two": "Due letture Frigate distinte",
@@ -723,5 +723,9 @@
   "p19candidate": "Proposta",
   "p19car": "Veicolo",
   "p19path": "Traccia",
-  "p19busy": "Test in corso"
+  "p19busy": "Test in corso",
+  "p20draft": "Prova limiti non salvati",
+  "p20weak": "Una lettura IA diversa",
+  "p20plan": "Invio proposto",
+  "p20geometry": "Limiti di prova"
 }

@@ -531,7 +531,7 @@
   "siteHelp10": "Use one main camera per doorway. Areas label the two sides. Additional doors are local only.",
   "camHelp10": "Add cameras covering one side or a lift. Use unique camera IDs and name each lift. Only the first main camera uses AI and the optional app relay.",
   "boundary10": "Measure from the top left. The yellow band marks the doorway. Late detection requires movement away from the boundary.",
-  "lateHint10": "Probable passages stay local until confirmed. A contact alone cannot confirm a crossing. Use 0 for the shared movement threshold.",
+  "lateHint10": "1–2 outside, 3–4 inside. Yellow marks the threshold. Uncertain crossings require motion in 3 or 4 and a clear plate for observation. Use 0 for shared motion settings.",
   "window10": "Camera matching window (s)",
   "min10": "Minimum movement %",
   "signal10": "Door sensor via MQTT (optional)",
@@ -710,7 +710,7 @@
   "p19go": "Test passages",
   "p19intro": "The six latest passages on the selected date. No changes to logs or delivery to the app.",
   "p19still": "Show camera image",
-  "p19split": "C/D boundary",
+  "p19split": "Left / right",
   "p19adaptive": "Adaptive plate checks",
   "p19one": "Frigate + one matching frame of the same vehicle",
   "p19two": "Two separate Frigate readings",
@@ -723,5 +723,9 @@
   "p19candidate": "Candidate",
   "p19car": "Vehicle",
   "p19path": "Track",
-  "p19busy": "Test in progress"
+  "p19busy": "Test in progress",
+  "p20draft": "Test unsaved boundaries",
+  "p20weak": "One differing AI reading",
+  "p20plan": "Proposed transfer",
+  "p20geometry": "Test boundaries"
 }
