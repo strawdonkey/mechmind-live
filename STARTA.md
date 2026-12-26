@@ -1,4 +1,4 @@
-# MechMind Live 0.11.0
+# MechMind Live 0.12.0
 
 [English installation guide — Home Assistant, Frigate, MQTT and optional local AI](INSTALL.md)
 

@@ -265,7 +265,7 @@ class LanguageSettings extends HTMLElement {
       button,select{padding:10px 14px;min-height:44px;border-radius:9px;font:inherit;max-width:100%;border:1px solid var(--divider-color,#9995)}
       select{flex:1;min-width:145px;background:var(--card-background-color,#fff);color:inherit}button{background:#007965;color:white;cursor:pointer;font-weight:500}button:disabled{opacity:.55;cursor:default}
       @media(max-width:550px){main{padding:16px}section{padding:16px}button{width:100%}}
-    </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.11.0</small><h1>${M.html("language")}</h1>
+    </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.12.0</small><h1>${M.html("language")}</h1>
     <section><h2><label for="ui">${M.html("ui")}</label></h2><p>${M.html("reloadHint")}</p>
     <div class="line"><select id="ui"></select><button id="apply">${M.html("apply")}</button></div>
     <dl><div><dt>${M.html("fallback")}</dt><dd>English</dd></div><div><dt>${M.html("timezone")}</dt><dd id="tz"></dd></div>
@@ -667,8 +667,8 @@ customElements.define("mechmind-filter-audit",FilterAudit);
       if(!view){
         view=this.views[key]=make("div");view.setAttribute("role","tabpanel");this.r.append(view);
         try{
-          if(key==="flow"&&!customElements.get("mechmind-flow-editor8"))await import("/mechmind_live_assets/editor.js?v=0110");
-          if(key==="connections"&&!customElements.get("mechmind-workshop"))await import("/mechmind_live_assets/workshop.js?v=0110");
+          if(key==="flow"&&!customElements.get("mechmind-flow-editor8"))await import("/mechmind_live_assets/editor.js?v=0120");
+          if(key==="connections"&&!customElements.get("mechmind-workshop"))await import("/mechmind_live_assets/workshop.js?v=0120");
           const node=make({portals:"mechmind-portals10",gate:"mechmind-gate85",audit:"mechmind-filter-audit",flow:"mechmind-flow-editor8",sim:"mechmind-sim-panel",rules:"mechmind-rules",connections:"mechmind-workshop",settings:"mechmind-settings8"}[key]);
           node.setAttribute("embedded","");view.append(node);node.hass=this.h;
           if(key==="settings"){

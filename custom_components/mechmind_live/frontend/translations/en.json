@@ -588,5 +588,13 @@
   "v11checks": "Video checks",
   "v11play": "Playback",
   "v11track": "Track",
-  "v11total": "Verified video among checked events"
+  "v11total": "Verified video among checked events",
+  "v12accepted": "Delivered",
+  "v12review10": "Awaiting review",
+  "v12ai12": "Awaiting AI",
+  "v12local": "Local only",
+  "v12error": "Delivery error",
+  "v12own": "Own vehicle",
+  "v12duplicate": "Duplicate",
+  "v12hint": "Confirming a plate and direction can send this passage to MechMind App when sync is enabled. Own vehicles and duplicates are excluded."
 }

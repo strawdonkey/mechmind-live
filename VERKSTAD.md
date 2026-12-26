@@ -1,8 +1,16 @@
-# MechMind Live 0.11.0 · Verkstad
+# MechMind Live 0.12.0 · Verkstad
 
 [English installation guide — from a camera to your first logged passage](INSTALL.md)
 
 **Pilot för en verkstad per MQTT-broker.** Den nya adminpanelen **MechMind · Verkstad** har en lokal företagsprofil och en fordonslogg. Flödesredigeraren och simulatorn fungerar separat. Deras kartor ändrar ännu inte workerns två zoner.
+
+## Nytt i 0.12.0
+
+Fordonsloggen visar överföringsstatus på varje skarp rad. **Överförd** betyder att appens API har svarat med HTTP 2xx. **Svar saknas** betyder att utfallet är okänt. Kontrollera mottagarens logg innan du gör något mer. **Väntar på AI** avser en väntande lokal omanalys. En redan mottagen leverans kan senare uppdateras med samma händelse-ID.
+
+Välj **Granska** direkt på en väntande rad eller öppna **Verifiering** och välj händelsens datum. Kontrollera skylt och riktning innan du väljer **Bekräfta uppgifter**. En ny bekräftelse av In eller Ut kan automatiskt köa en första överföring av en passage från huvudkameran inom 24 timmar, även om den har återförts från Bortfiltrerat. Detta kräver aktiverad appsynk, godkänt svenskt nummer och en fungerande överföringsautomation. Spärrar för egna fordon och dubbletter gäller fortfarande. Enbart ändrad placering startar ingen sådan överföring.
+
+Uppgraderingen skickar inga historiska poster i efterhand. Behåll volymen och byt både HA-komponent och worker. Kontrollera att tidigare kvittenser finns kvar.
 
 ## Nytt i 0.11.0
 
@@ -16,7 +24,7 @@ Regnummer och beskrivning har egna källor. En bock efter Ollama betyder att mod
 
 Vid portläge med sen upptäckt aktiverad kan ett sammanhängande fordonsspår börja högst 20 procentenheter innanför linjen, i öppningens bredd. Den utökade regeln kräver minst fyra punkter, minst 20 procentenheters rörelse inåt och fortsatt rörelse till motsatt nedre bildhalva inom tio sekunder. Den följer vald horisontell riktning. Enbart rörelse i sidled räcker inte. Strikt läge kräver fortfarande en passage över linjen. En sannolik passage kan analyseras för identifiering men behöver granskas om ingen andra kamera bekräftar den.
 
-För utvalda bortfiltrerade rörelser kontrollerar workern också Frigates slutspår på den primära kameran. I **Bortfiltrerat** kan administratören se tillgängliga spårpunkter och bekräfta en missad inkörning lokalt inom 24 timmar. Detta kräver en kvarvarande Frigate-händelse på rätt kamera. Posten får samma id och tid. En sådan efterregistrering skickas inte automatiskt till appen och flyttar inte bilen på kartan. Den ursprungliga filterorsaken ligger kvar.
+För utvalda bortfiltrerade rörelser kontrollerar workern också Frigates slutspår på den primära kameran. I **Bortfiltrerat** kan administratören se tillgängliga spårpunkter och bekräfta en missad inkörning lokalt inom 24 timmar. Detta kräver en kvarvarande Frigate-händelse på rätt kamera. Posten får samma id och tid. Själva återföringen görs lokalt. En efterföljande granskning kan skicka passagen till appen från och med 0.12.0. Den ursprungliga filterorsaken ligger kvar.
 
 ### Video och 404
 
@@ -100,7 +108,7 @@ Vid ändring sparar du profilen på nytt och uppdaterar **samma stack** med den 
 
 ## Regler för passager
 
-Öppna **MechMind · Admin → Regler** i sidomenyn som administratör. Uppdatera både HA-komponenten och workern till 0.11.0 och behåll datavolymen. Låt bara Home Assistants betrodda konto publicera på `mechmind/live/workshop/v1/rules/request` via brokerbehörigheter. Ge bara workern skrivrätt på svarskanalen. HA kontrollerar adminbehörighet även på serversidan. Den kontrollen gäller inte direkt åtkomst till MQTT. Använd separata konton. Svar och kommandon har retain avstängt.
+Öppna **MechMind · Admin → Regler** i sidomenyn som administratör. Uppdatera både HA-komponenten och workern till 0.12.0 och behåll datavolymen. Låt bara Home Assistants betrodda konto publicera på `mechmind/live/workshop/v1/rules/request` via brokerbehörigheter. Ge bara workern skrivrätt på svarskanalen. HA kontrollerar adminbehörighet även på serversidan. Den kontrollen gäller inte direkt åtkomst till MQTT. Använd separata konton. Svar och kommandon har retain avstängt.
 
 1. Välj önskade skyltformat. Vid uppgradering behålls gamla val. Franska, italienska och tyska förval samt egna mallar är inaktiva tills ni väljer dem. Ange upp till 12 egna mallar med en per rad. Använd A för A–Z och 9 för en siffra 0–9. Varje mall ska bestå av 3–10 tecken och innehålla båda typerna. Exempelvis matchar AA-9999 regnumret AB-1234. Mellanslag och bindestreck tas bort. Ta bort en rad för att sluta använda mallen.
    - Frankrike (SIV) och Italien matchar samma normaliserade form AA999AA.

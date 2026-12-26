@@ -588,5 +588,13 @@
   "v11checks": "Videocontroles",
   "v11play": "Afspelen",
   "v11track": "Traject",
-  "v11total": "Video voor gecontroleerde gebeurtenissen"
+  "v11total": "Video voor gecontroleerde gebeurtenissen",
+  "v12accepted": "Verzonden",
+  "v12review10": "Wacht op controle",
+  "v12ai12": "Wacht op AI",
+  "v12local": "Alleen lokaal",
+  "v12error": "Verzendfout",
+  "v12own": "Eigen voertuig",
+  "v12duplicate": "Dubbel",
+  "v12hint": "Als synchronisatie actief is, kan het bevestigen van kenteken en richting de passage naar MechMind App sturen. Eigen voertuigen en dubbele meldingen zijn uitgesloten."
 }

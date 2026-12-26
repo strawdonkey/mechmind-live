@@ -588,5 +588,13 @@
   "v11checks": "Videotarkistukset",
   "v11play": "Toisto",
   "v11track": "Reitti",
-  "v11total": "Vahvistettu video tarkistetuista"
+  "v11total": "Vahvistettu video tarkistetuista",
+  "v12accepted": "Lähetetty",
+  "v12review10": "Odottaa tarkistusta",
+  "v12ai12": "Odottaa tekoälyä",
+  "v12local": "Vain paikallinen",
+  "v12error": "Lähetysvirhe",
+  "v12own": "Oma ajoneuvo",
+  "v12duplicate": "Kaksoiskappale",
+  "v12hint": "Kun synkronointi on käytössä, rekisteritunnuksen ja suunnan vahvistaminen voi lähettää tapahtuman MechMind Appiin. Omia ajoneuvoja ja kaksoiskappaleita ei lähetetä."
 }

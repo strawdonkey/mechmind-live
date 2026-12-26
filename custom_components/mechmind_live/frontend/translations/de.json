@@ -588,5 +588,13 @@
   "v11checks": "Videoprüfungen",
   "v11play": "Wiedergabe",
   "v11track": "Spur",
-  "v11total": "Video bei geprüften Ereignissen"
+  "v11total": "Video bei geprüften Ereignissen",
+  "v12accepted": "Übertragen",
+  "v12review10": "Prüfung ausstehend",
+  "v12ai12": "KI ausstehend",
+  "v12local": "Nur lokal",
+  "v12error": "Übertragungsfehler",
+  "v12own": "Eigenes Fahrzeug",
+  "v12duplicate": "Duplikat",
+  "v12hint": "Bei aktiver Synchronisierung kann die Bestätigung von Kennzeichen und Richtung den Vorgang an MechMind App senden. Eigene Fahrzeuge und Duplikate sind ausgeschlossen."
 }

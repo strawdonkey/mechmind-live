@@ -137,6 +137,29 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
         if(row.own)info.append(elem("span","badge",T("gBadge")));
         if(row.manual&&(row.test||row.original!==row.num))info.append(elem("small","",T("manualNumber")+" · "+T("original")+" "+(row.original||T("noneRead"))+(row.test&&row.assigned?" · "+T("test")+" "+({yard:T("yard"),shop:T("shop"),gone:T("gone")}[row.assigned]||"—"):"")));
         info.append(elem('div','quiet',this.by11(row)));
+        if(!row.test && row.app12){
+          const a=row.app12, state=a.state;
+          const stateKey=['accepted','review10','ai12','local','error','own','duplicate'].includes(state)?'v12'+state:'app'+state;
+          const tint=({accepted:'#219653',review10:'#d99715',ai12:'#318ce7',error:'#d54040',unknown:'#d54040',attempt:'#318ce7',queued:'#318ce7'})[state]||'#888';
+          const group=elem('div',''), tag=elem('span','badge','MechMind App · '+(a.update?T('gUpdate')+' · ':'')+T(stateKey)+(a.code?' · HTTP '+a.code:''));
+          tag.style.borderInlineStart='4px solid '+tint;
+          tag.setAttribute('role','status');
+          group.append(tag);
+          if(state==='review10'&&this.h.user?.is_admin){
+            const more=button(T('review'),async()=>{
+              more.disabled=true;
+              try{
+                const reply=await this.h.callWS({type:'mechmind_live/rules',action:'read',example:{diagnostic:'review12',id:row.id}});
+                if(!reply.row||reply.row.id!==row.id)throw Error();
+                this.judge5({...reply.row,time:M.date(row.ts)});
+              }catch{more.textContent=T('offline')}
+              finally{more.disabled=false}
+            });
+            more.style.marginInlineStart='8px';
+            group.append(more);
+          }
+          info.append(group);
+        }
         if(row.authors11?.recovered)info.append(elem('small','badge',T('v11recovered')));
         const m=row.media11;
         if(m?.state && m.state!=='unknown')info.append(elem('div','quiet',T('v11'+m.state)+' · '+M.date(m.at,true)));
@@ -324,7 +347,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
         finally{for(const b of tools.children)b.disabled=false}
       };
       tools.append(button(T("confirm"),()=>submit("manual"),"save"),button(T("skip"),()=>submit("skip")),button(T("notCrossing"),()=>submit("reject")));
-      body.append(details,clip,elem("p","quiet",T("gVerify")),elem("p","quiet",T("initial")+" "+(row.first.prediction||T("unknown"))+" · "+T("checkRef")),form,box,msg,tools);
+      body.append(details,clip,elem("p","quiet",T("v12hint")),elem("p","quiet",T("initial")+" "+(row.first.prediction||T("unknown"))+" · "+T("checkRef")),form,box,msg,tools);
       if(row.review)body.append(elem("small","",T("reviewed")+" "+row.review.actor+" · "+M.date(row.review.at)));
       dlg.append(hdr,body);this.shadowRoot.append(dlg);dlg.showModal();
     }
@@ -452,7 +475,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
           try{
             const data=await this.h.callWS({type:'mechmind_live/rules',action:payload?'save':'read',example:{diagnostic:'send85',id:r.id,...payload}});
             if(!data.state)throw Error();
-            status.textContent=(data.update?T("gUpdate")+" · ":"")+T('app'+data.state)+(data.code?' · HTTP '+data.code:'')+(['in','out'].includes(data.direction)&&data.state!=='eligible'?' · '+T(data.direction):'');
+            status.textContent=(data.update?T("gUpdate")+" · ":"")+T(data.state==='accepted'?'v12accepted':'app'+data.state)+(data.code?' · HTTP '+data.code:'')+(['in','out'].includes(data.direction)&&data.state!=='eligible'?' · '+T(data.direction):'');
             if(data.state==='eligible'&&r.num===data.plate){
               const sel=elem('select');sel.setAttribute('aria-label',T('gDir'));
               sel.add(new Option(T('gDir'),''));sel.add(new Option(T('in'),'in'));sel.add(new Option(T('out'),'out'));
@@ -609,7 +632,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
       `);
       this.shadowRoot.replaceChildren(css,main);
       const menu=elem("ha-menu-button");menu.hass=this.h;
-      title.append(elem("small","muted","MECHMIND LIVE  /  0.11.0"),elem("h2","",edit?T("configure"):f.name));
+      title.append(elem("small","muted","MECHMIND LIVE  /  0.12.0"),elem("h2","",edit?T("configure"):f.name));
       nav.append(menu,title);
       if(!edit || f.name)nav.append(button(edit?T("log"):T("settings"),()=>this.render(!edit)));
       main.append(nav);

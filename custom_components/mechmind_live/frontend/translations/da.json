@@ -588,5 +588,13 @@
   "v11checks": "Videokontroller",
   "v11play": "Afspilning",
   "v11track": "Spor",
-  "v11total": "Video blandt kontrollerede hændelser"
+  "v11total": "Video blandt kontrollerede hændelser",
+  "v12accepted": "Overført",
+  "v12review10": "Afventer gennemgang",
+  "v12ai12": "Afventer AI",
+  "v12local": "Kun lokalt",
+  "v12error": "Overførselsfejl",
+  "v12own": "Eget køretøj",
+  "v12duplicate": "Dublet",
+  "v12hint": "Når synkronisering er aktiv, kan bekræftelse af nummerplade og retning sende passagen til MechMind App. Egne køretøjer og dubletter undtages."
 }

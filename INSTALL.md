@@ -1,6 +1,6 @@
 # MechMind Live installation guide
 
-**Home Assistant workshop pilot · 0.11.0 · English**
+**Home Assistant workshop pilot · 0.12.0 · English**
 
 Start with one camera and one door. The first milestone is a vehicle entering and leaving the workshop, with one entry and one exit in the Home Assistant vehicle log. Add local AI after this works. You can complete the installation without a MechMind App account.
 
@@ -53,7 +53,7 @@ Install [Docker Engine and Compose](https://docs.docker.com/engine/install/ubunt
 
 ## 3. Install MechMind Live
 
-1. On the [pilot branch](https://github.com/strawdonkey/mechmind-live/tree/pilot/workshop-0.4.0), select **Code → Download ZIP** and extract it. For the exact version described here, use the [0.11.0 source snapshot](https://github.com/strawdonkey/mechmind-live/tree/6738ca95592fde1f4a90e505e683e045c1d1425e).
+1. On the [pilot branch](https://github.com/strawdonkey/mechmind-live/tree/pilot/workshop-0.4.0), select **Code → Download ZIP** and extract it. Update the integration and worker from the same commit.
 2. Copy the complete [mechmind_live folder](custom_components/mechmind_live/) into the Home Assistant configuration directory. The final path should be `/config/custom_components/mechmind_live/manifest.json`. Check that `worker.txt` is next to it.
 3. Restart Home Assistant. Open **Settings → Devices & services → Add integration → MechMind Live**. On a new installation, select **Flow simulator · 9 test cameras** to load the panels and try sample data.
 4. Sign in as a Home Assistant administrator. Open **MechMind · Verkstad** in the sidebar. This is the workshop panel, even with the interface set to English. Use **MechMind · Admin → Settings** to choose a language.
@@ -123,6 +123,12 @@ In **MechMind · Admin → Doors & cameras**, set the door line across the actua
 | A qualifying car has no readable plate | Inspect the log and **Filtered out**. Missing identification and rejected movement are different outcomes |
 
 Open **Vehicle log** and click a thumbnail. Check direction, plate source, description source and video. **Test latest vehicle clip** uses an existing completed clip and marks its result as a test. It does not verify a live crossing.
+
+### Review and delivery
+
+The app relay is optional and disabled by default. [Set up the relay](VERKSTAD.md#valfri-mechmind-app) before enabling it. An operator can recover a missed entry locally under **Filtered out**. In the vehicle log, choose **Review** on a pending row, check the plate and select the direction. Confirming an entry or exit with app sync enabled can queue delivery for an eligible primary-camera event less than 24 hours old. Moving a vehicle on the location board alone does not approve delivery. Own vehicles and duplicates remain excluded. Updates use the original event ID.
+
+A successful HTTP response indicates API acceptance. Check the recipient log by plate, time, camera and direction when validating a new installation. A missing receipt is an uncertain outcome. Avoid resending blindly. Upgrading does not automatically export older records.
 
 ## 7. Add local AI when ready
 

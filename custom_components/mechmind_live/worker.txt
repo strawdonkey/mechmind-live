@@ -304,7 +304,7 @@ def admin10(v,a,save):
             rev+=1
             v.db.execute("INSERT OR REPLACE INTO portals10 VALUES(1,?,?)",(rev,json.dumps(ports)))
         if i==len(ports):i=0
-        return dict(version='0.11.0',rev=rev,index=i,count=len(ports),port=ports[i],saved=save,
+        return dict(version='0.12.0',rev=rev,index=i,count=len(ports),port=ports[i],saved=save,
                     mode=SETTINGS.get('mode','gate'),limit=active_policy()['motion_pct'])
 
 def motion10(st,p,limit):
@@ -442,7 +442,7 @@ def simulate10(p):
     points=sorted(set(points),reverse=sign<0)
     other='yard' if sign==1 else 'shop'
     evidence=dict(cam='sim2',root=p['primary'],rev=1,side=other,at=98,plate='TST001',uid='synthetic')
-    return dict(simulated=True,version='0.11.0',direction='in' if sign==1 else 'out',
+    return dict(simulated=True,version='0.12.0',direction='in' if sign==1 else 'out',
         rows=[run(track([max(0,base-22),base-8,base+8,min(99,base+22)])),
               run(track(points)),run(track(points),records=[evidence]),
               run(track(points),records=[dict(evidence,plate='TST002')]),
@@ -527,6 +527,44 @@ def gate85(st,config=None,threshold=None):
     st['reason85']='insideMove' if continued else 'gateInside' if any_inside and not any_outside else 'gateOutside' if any_outside and not any_inside else 'gateMiss' if best else 'sparse'
 
 
+# Keep the acknowledgement and any subsequent correction separate. A missing
+# receipt must never become permission for a fresh initial delivery.
+changed12=threading.Event()
+def delivery12(v,uid):
+    record=v.db.execute("""SELECT a.state,a.code,a.direction,m.state,m.code
+        FROM app_delivery a LEFT JOIN mirror86 m ON a.id=m.id WHERE a.id=?""",(uid,)).fetchone()
+    if not record:return None
+    state,code,direction,update,update_code=record
+    if state=='accepted' and update and update!='accepted':
+        return dict(state=update,code=update_code if update=='error' else 0,direction=direction,update=True)
+    return dict(state=state,code=code,direction=direction)
+
+def log_status12(v,uid):
+    if not cfg.get('sync_app'):return dict(state='disabled')
+    with v.lock:
+        sent=delivery12(v,uid)
+        if sent and sent['state']!='local':return sent
+        s=v.read(uid)
+        if not s or s.get('camera')!=CAM:return dict(state='local')
+        if is_own(v,s):return dict(state='own')
+        if s.get('duplicate'):return dict(state='duplicate')
+        if s['status'] in ('skip','reject'):return dict(state='local')
+        if v.db.execute('SELECT 1 FROM late86 WHERE id=? AND due>=?',(uid,time.time()-900)).fetchone():
+            return dict(state='ai12')
+        if not time.time()-86400<s['ts']<=time.time()+30:return dict(state='expired')
+        if s['status'] in ('seen','conflict','wait') or (s.get('portal10',{}).get('grade')=='late' and s['status']!='manual'):
+            return dict(state='review10')
+        return dict(state='local')
+
+def review12(v,uid):
+    if not isinstance(uid,str) or not re.fullmatch(ID_PATTERN,uid):return dict(error='id')
+    with v.lock:
+        s=v.read(uid)
+        if not s:return dict(error='absent')
+        keys=('id','ver','status','prediction','plates','ocr','seq','dir','direction86','witness','reasons',
+              'camera','vehicle','review','manual_edit','first')
+        return dict(row={k:s[k] for k in keys if k in s})
+
 def check_delivery(v,a,save):
     if not cfg.get("sync_app"):return dict(state="disabled")
     uid=a.get('id')
@@ -534,14 +572,12 @@ def check_delivery(v,a,save):
     with v.lock,v.db:
         s=v.read(uid)
         if not s or s['camera']!=CAM:return dict(state='absent')
-        if s.get('portal10',{}).get('grade')=='late' and s['status']!='manual':return dict(state='review10')
+        existing=delivery12(v,uid)
+        if existing and existing['state']!='local':return existing
         num=(s.get('review') or {}).get('num') or s.get('prediction') or ''
-        existing=v.db.execute("SELECT state,code,direction FROM app_delivery WHERE id=?",(uid,)).fetchone()
-        if existing and existing[0]=='accepted':
-            m=v.db.execute("SELECT state,code FROM mirror86 WHERE id=?",(uid,)).fetchone()
-            if m and m[0]!='accepted':return dict(state=m[0],code=m[1],direction=existing[2],update=True)
-        if existing and existing[0]!='local':return dict(state=existing[0],code=existing[1],direction=existing[2])
         if is_own(v,s,num):return dict(state='own')
+        if s.get('duplicate'):return dict(state='duplicate')
+        if s.get('portal10',{}).get('grade')=='late' and s['status']!='manual':return dict(state='review10')
         now=time.time()
         if not now-86400<s['ts']<=now+30:return dict(state='expired')
         if not permitted(num,active_policy()) or not re.fullmatch('[A-Z]{3}[0-9]{2}[0-9A-Z]',num) or s.get('manual_edit') or s.get('duplicate') or s['status'] in ('skip','reject') or s['identity']=='conflict':
@@ -555,6 +591,7 @@ def check_delivery(v,a,save):
         kind='entered' if dr=='in' else 'exited'
         v.db.execute('INSERT OR REPLACE INTO manual85 VALUES(?,?,?)',(uid,now,s['ts']))
         v.db.execute("INSERT OR REPLACE INTO app_delivery VALUES(?,?,?,?,?,'queued',?,0,0)",(uid,s['end'],num,dr,kind,uuid.uuid4().hex))
+        changed12.set()
         return dict(state='queued')
 
 
@@ -1280,7 +1317,9 @@ class Index:
         for k in opts:
             if self.sel[k] and self.sel[k] not in opts[k]:opts[k].append(self.sel[k])
         for result in rows[self.page*PAGE:(self.page+1)*PAGE]:
-            if not result.get('test'):result['media11']=summary11(result['id'],result.get('source86',{}))
+            if not result.get('test'):
+                result['media11']=summary11(result['id'],result.get('source86',{}))
+                if 'verify' in globals():result['app12']=log_status12(verify,result['id'])
         checked={a[0] for a in self.db.execute("SELECT DISTINCT id FROM media11 WHERE slot IN ('15','45','120','restart') AND result!='error'")}
         ok={a[0] for a in self.db.execute("SELECT id FROM media11 WHERE slot='seen'")}
         ids={r['id'] for r in rows if not r['test']} & checked
@@ -1858,6 +1897,8 @@ def transmit(c,req):
                 output(reply)
                 if reply.get('saved'):index.display(c)
                 return
+            if isinstance(arg,dict) and arg.get('diagnostic')=='review12':
+                output(review12(verify,arg.get('id')));return
             if isinstance(arg,dict) and arg.get('diagnostic')=='recover11':
                 if req.get('action')!='save' or arg.get('direction')!='in' or type(arg.get('rev'))!=int:
                     output(dict(error='invalid'));return
@@ -2090,7 +2131,7 @@ def edit_request(req):
         return reply
 
 SETTINGS=cfg
-# 0.11.0. All state is local. Source observations and human references are separate.
+# 0.12.0. All state is local. Source observations and human references are separate.
 from datetime import timedelta
 
 MIN_SCORE=float(SETTINGS.get("min_score",85))/100
@@ -2163,7 +2204,7 @@ class Policies:
                         self.rev+=1
                         self.current=draft
                 elif op!='read':raise ValueError("Okänd åtgärd.")
-                return dict(rev=self.rev,rules=self.current,movement=dict(motion_counts),ai=bool(OL),version='0.11.0')
+                return dict(rev=self.rev,rules=self.current,movement=dict(motion_counts),ai=bool(OL),version='0.12.0')
             except ValueError as exc:return dict(error=str(exc))
 
 def active_policy():
@@ -2386,26 +2427,34 @@ def late86(c):
 
 
 
-def relay_stage(v,s):
-    if s.get('recovered11')=='operator':return
+def relay_stage(v,s,confirmed=False):
     if not cfg.get("sync_app"):return
     uid=s['id']
-    if s.get('portal10') and s.get('status')!='manual' and (s['portal10']['grade']=='late' or s.get('repeat') or s.get('duplicate') or s.get('status')=='conflict'):
-        v.db.execute("UPDATE app_delivery SET state='local' WHERE id=? AND state='queued'",(uid,))
-        return
     manual=s.get('review') or {}
     existing=v.db.execute("SELECT state FROM app_delivery WHERE id=?",(uid,)).fetchone()
     if existing and existing[0]=='accepted':
         sync86(v,s)
         return
+    if s['status'] in ('skip','reject') or (s.get('status')!='manual' and s.get('portal10') and
+            (s['portal10']['grade']=='late' or s.get('repeat') or s.get('duplicate') or s.get('status')=='conflict')):
+        v.db.execute("UPDATE app_delivery SET state='local' WHERE id=? AND state='queued'",(uid,))
+        return
+    # Only a new explicit review can initiate a recovered delivery. Saving a
+    # placement, restarting the worker or finishing AI work is not consent.
+    approved=bool(confirmed and s['status']=='manual' and manual.get('direction') in SIDES and manual.get('num'))
+    if s.get('recovered11')=='operator' and not approved:return
     if existing and existing[0] not in ('queued','local'):return
-    if existing and v.db.execute('SELECT 1 FROM manual85 WHERE id=?',(uid,)).fetchone():
+    if existing and not approved and v.db.execute('SELECT 1 FROM manual85 WHERE id=?',(uid,)).fetchone():
         if is_own(v,s):v.db.execute("UPDATE app_delivery SET num='',state='own' WHERE id=?",(uid,))
         return
     if not existing and not s.get('motion_proof'):return
     if s.get('camera')!=CAM or not re.fullmatch(ID_PATTERN,uid):return
     when=s['end']
-    if not time.time()-3600<when<=time.time()+30:return
+    now=time.time()
+    if confirmed and not approved:return
+    if approved:
+        if not now-86400<s['ts']<=when<=now+30:return
+    elif not now-3600<when<=now+30:return
     num=human86(s).get('num') or s.get('prediction') or ''
     dr=s.get('direction86') or manual.get('direction') or s.get('dir') or 'unknown'
     status=s['status']
@@ -2426,6 +2475,8 @@ def relay_stage(v,s):
             AND state IN ('queued','attempt','accepted','unknown','error') LIMIT 1""",
             (uid,num,when,s['policy']['duplicate'],dr,dr)).fetchone()
         if prev:state='duplicate'
+    if approved and state=='queued':
+        v.db.execute("INSERT OR REPLACE INTO manual85 VALUES(?,?,?)",(uid,now,s['ts']))
     v.db.execute("INSERT OR REPLACE INTO app_delivery VALUES(?,?,?,?,?,?,?,0,0)",
         (uid,when,num if state=='queued' else '',dr,kind,state,uuid.uuid4().hex))
 def relay_ack(obj):
@@ -2437,6 +2488,7 @@ def relay_ack(obj):
         relay_ping['pong']=time.time()
         return
     if type(status)!=int or not 0<=status<=599:return
+    changed12.set()
     with verify.lock,verify.db:
         if ack86(verify,token,status):return
         target=verify.db.execute("SELECT id FROM app_delivery WHERE token=? AND state IN ('attempt','unknown')",(token,)).fetchone()
@@ -2447,6 +2499,12 @@ def relay_ack(obj):
             s=verify.read(target[0])
             if s:sync86(verify,s)
 def relay_tick(c):
+    with verify.lock:before=verify.db.total_changes
+    try:return _tick12(c)
+    finally:
+        if verify.db.total_changes!=before:changed12.set()
+
+def _tick12(c):
     if not cfg.get("sync_app"):return
     now=time.time()
     if not c.is_connected():return
@@ -2539,13 +2597,13 @@ class Verifier:
     def read(self,uid):
         row=self.db.execute("SELECT data FROM verified WHERE id=?",(uid,)).fetchone()
         return json.loads(row[0]) if row else None
-    def save(self,s):
+    def save(self,s,confirmed=False):
         s['ver']=s.get('ver',0)+1
         data=json.dumps(s,ensure_ascii=False)
         uid,v=s['id'],s['ver']
         self.db.execute('INSERT OR REPLACE INTO verified VALUES(?,?,?,?)',(uid,s['ts'],v,data))
         self.db.execute('INSERT INTO revisions VALUES(?,?,?,?)',(uid,v,time.time(),data))
-        relay_stage(self,s)
+        relay_stage(self,s,confirmed)
         self.db.execute('INSERT OR REPLACE INTO local_outbox VALUES(?,?,?)',(uid,v,time.time()))
     def stage(self,item,state):
         # Persist only the fields used for analysis, never raw MQTT packets.
@@ -2712,7 +2770,7 @@ class Verifier:
             if action=='manual':s['human_correction']=prev['rev']+1
             if action=='reject':
                 self.db.execute("UPDATE presence SET side='past' WHERE id=? AND ts<=?",(uid,s['end']))
-            self.save(s)
+            self.save(s,confirmed=action=='manual')
             return dict(saved=True,ver=s['ver'])
     def manual_edit(self,uid,num,side,extras=None):
         with self.lock:
@@ -2769,7 +2827,7 @@ class Verifier:
         offset=max(0,min(int(req.get('offset',0)),max(0,(len(subset)-1)//6*6)))
         for s in subset[offset:offset+6]:
             s['time']=datetime.fromtimestamp(s['ts'],SITE_TZ).strftime('%H:%M:%S')
-        return dict(version='0.11.0',day=day,stats=stats,backlog=backlog,pending=queued,
+        return dict(version='0.12.0',day=day,stats=stats,backlog=backlog,pending=queued,
                     available=sorted({datetime.fromtimestamp(t,SITE_TZ).date().isoformat() for t in dates},reverse=True),
                     witnesses=len(WITNESSES),minimum=self.p.policies.current['minimum']/100,policy_rev=self.p.policies.rev,offset=offset,count=len(subset),rows=subset[offset:offset+6])
 
@@ -2922,7 +2980,11 @@ def run(test=False):
                 except Exception as e: logerr('prune',e)
                 last=time.monotonic()
             verify.pump()
-            try:relay_tick(c)
+            try:
+                relay_tick(c)
+                if c.is_connected() and changed12.is_set():
+                    changed12.clear()
+                    index.display(c)
             except Exception as exc:logerr('relay',exc)
             if c.is_connected():
                 with open('/tmp/mqtt-ok','w') as f: f.write('ok')

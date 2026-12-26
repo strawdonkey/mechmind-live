@@ -6,7 +6,7 @@ A local Home Assistant integration for workshops. Track vehicle movements with F
 
 Start with one camera and one door. The guide covers Home Assistant, MQTT, Frigate, the worker, Portainer and optional local AI.
 
-**Experimental pilot · 0.11.0 · Apache 2.0**
+**Experimental pilot · 0.12.0 · Apache 2.0**
 The tracking logic has offline tests. The simulator and dashboard have been exercised in Home Assistant. Live verification with real camera traffic is pending. No MechMind account is required.
 
 [Kom igång på svenska](STARTA.md) · [Frigate MQTT](https://docs.frigate.video/integrations/mqtt/) · [License](LICENSE)
@@ -19,6 +19,10 @@ The tracking logic has offline tests. The simulator and dashboard have been exer
 ## Doors and cameras in 0.10.0
 
 Configure one primary track source per door and up to 20 cameras total in gate mode. A late track that starts just beyond the line stays local for review. A matching moving vehicle on the correct side of the same doorway can confirm it. The optional [contact blueprint](examples/door_contact.yaml) supplies context only. Each saved door includes eight isolated simulations. Only the first door uses Ollama and optional CRM delivery. Additional doors use Frigate locally. See [setup and limits](VERKSTAD.md).
+
+## Reviewing a passage in 0.12.0
+
+The vehicle log now shows delivery status on each live row. When app sync is enabled, confirming the plate and direction of a recent recovered passage can queue delivery under the original event ID. Updating only its location does not confirm the passage. See [review and delivery](INSTALL.md#review-and-delivery).
 
 ## Workshop setup
 
@@ -38,7 +42,7 @@ Open **MechMind · Admin** for Flöden (map and drafts), Simulator (existing dem
 
 ## Admin rules
 
-**MechMind · Admin → Regler** lets an HA administrator preview and save plate formats, minimum scores, AI consensus, duplicate windows, reminders and manual review policy for the optional local worker. Update both components to 0.11.0. Restrict publish access to the rules topic to Home Assistant at the broker before use. See [policy setup](VERKSTAD.md#regler-för-passager).
+**MechMind · Admin → Regler** lets an HA administrator preview and save plate formats, minimum scores, AI consensus, duplicate windows, reminders and manual review policy for the optional local worker. Update both components to 0.12.0. Restrict publish access to the rules topic to Home Assistant at the broker before use. See [policy setup](VERKSTAD.md#regler-för-passager).
 
 ## Local verification pilot
 
