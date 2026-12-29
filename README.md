@@ -2,10 +2,23 @@
 
 A local Home Assistant integration for workshops. It pairs a Frigate license plate reading with two zone observations from the same camera and track. One crossing produces one local Home Assistant event.
 
-**Experimental pilot · 0.23.0 · Apache 2.0**
+**Experimental pilot · 0.24.0 · Apache 2.0**
 The tracking logic has offline tests. The simulator and dashboard have been exercised in Home Assistant. Live verification with real camera traffic is pending. No MechMind account is required.
 
 [Kom igång på svenska](STARTA.md) · [Frigate MQTT](https://docs.frigate.video/integrations/mqtt/) · [License](LICENSE)
+
+## Area monitoring in 0.24.0
+
+Upgrade HA and the worker together. The monitoring module is test-only. It starts with no selected cameras or phones. The upgrade does not enable recording, change Frigate, or arm alarms.
+
+1. Open **MechMind Admin → Monitoring**. Run the eight examples without hardware. The simulator tests the draft thresholds using synthetic observations. It separately shows whether the example clock is inside the schedule. Toggle staff presence in the draft and compare the two ordinary person cases. The critical example keeps its priority. Reload to discard the draft. No example runs inference or writes to a log.
+2. To pilot an approved area later, configure tracking in Frigate first. Add one exact Frigate camera ID and zone ID per row, set sensitivity and verify both systems use the same local time zone. The worker accepts up to 64 camera/zone pairs. Enable test logging only for the intended areas and hours. The weekend switch covers all of Saturday and Sunday. Overnight periods cross midnight.
+3. Optional staff presence requires pre-registered UniFi phones, explicit selection and existing privacy settings allowing live presence and matching at that time. The selection stays in HA. The local broker receives a non-retained aggregate status every 25 seconds while enabled and scheduled. The worker expires it after 65 seconds. Unknown or uncertain status never reduces priority. Device presence is a hint, not proof of staff identity. A critical zone always wins.
+4. Optional Ollama analysis requires an approved local endpoint and suitable recordings. The worker reads tracked car and person updates and samples ordered frames from at most the last 12 seconds of an eligible observation. Full frames can include the surroundings. Use suitable framing and privacy masks. A zone controls triggering, not image cropping. The model receives an action vocabulary and the previous action. It receives no phone data. The worker keeps a short action history and discards temporary frames. Thresholds are evaluated on Frigate updates, so sparse events, unavailable recordings or a busy worker can delay or prevent inference. Existing plate jobs have queue priority. A model failure does not lower a rule-based warning.
+5. In **MechMind Live → Monitoring events**, expand the journal and rate each priority. The assessment shows the highest priority reached. A later escalation reopens review. The log counts separate Frigate tracks per camera, not unique visitors. Separate views are not merged here. The ratio covers rated observations in the retained log only. Check missed activity separately against the source footage. Short visits, repeated tracks and footage with missing analysis deserve a manual sample.
+6. Retention in this journal is 72 hours by default, configurable from 1 to 168 hours with a 1,000-row cap. Reducing the period prunes older rows. Frigate and existing log policies are separate. Review local access, retention, notice and workplace privacy requirements before enabling live sources.
+
+No notification recipients or live alerts are active in this version. The monitoring pipeline cannot publish vehicle visits, issue gate commands or send app notifications. Existing vehicle processing continues independently. Opening the original video requires a valid Frigate session at the configured address.
 
 ## Direction and clip only in 0.23.0
 

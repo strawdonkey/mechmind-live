@@ -93,7 +93,7 @@ async def rules(hass, connection, msg):
 
     base = "mechmind/live/workshop/v1"
     diagnostic=msg.get("example",{}).get("diagnostic")
-    if diagnostic in ("people17","registry13","privacy18","subject18","movements16","photo19","recheck19"):
+    if diagnostic in ("watch24","people17","registry13","privacy18","subject18","movements16","photo19","recheck19"):
         log18(hass,connection,diagnostic+"."+msg["action"])
     if diagnostic=="subject18" and hass.data[JOURNAL16].policy["ownerOnly"] and not connection.user.is_owner:
         connection.send_result(msg["id"],{"error":"owner18"})
@@ -109,8 +109,26 @@ async def rules(hass, connection, msg):
         connection.send_error(msg["id"], "no_profile", "Skapa först en profil under Verkstad.")
         return
     packet["revision"] = profile_data["revision"]
+    if diagnostic=="watch24":
+        from homeassistant.helpers import entity_registry as er
+        journal=hass.data[JOURNAL16]
+        packet["example"]=dict(packet["example"])
+        arg24=packet["example"]
+        selected=arg24.pop("devices",[])
+        bindings={}
+        for entity in journal.phones24:
+            entry=er.async_get(hass).async_get(entity)
+            if entry and entry.platform=="unifi" and entry.disabled_by is None:
+                bindings[entity]=entry.id
+        if (type(selected)!=list or len(selected)>60 or
+            any(type(x)!=str or x not in bindings for x in selected)):
+            connection.send_result(msg["id"],{"error":"invalid"})
+            return
+        if arg24.get("mode")=="config" and msg["action"]=="save" and arg24.get("fields",{}).get("staff") and not selected:
+            connection.send_result(msg["id"],{"error":"needStaff"})
+            return
     wire = json.dumps(packet, ensure_ascii=False)
-    if len(wire.encode()) > 2200:
+    if len(wire.encode()) > (16384 if diagnostic=="watch24" else 2200):
         connection.send_error(msg["id"], "invalid", "För stora indata.")
         return
     done = asyncio.get_running_loop().create_future()
@@ -134,9 +152,22 @@ async def rules(hass, connection, msg):
             unsubscribe = await mqtt.async_subscribe(hass, f"{base}/media/reply/{nonce}", receive, qos=1)
             await mqtt.async_publish(hass, f"{base}/rules/request", wire, qos=0, retain=False)
             result = await done
+        if diagnostic=="watch24" and arg24.get("mode")=="config" and not result.get("error"):
+            if result.get("saved") and msg["action"]=="save":
+                p=result["fields"]
+                w=dict(rev=result["rev"],active=p["enabled"] and p["staff"],
+                    devices={k:bindings[k] for k in selected if p["staff"]},
+                    start=p["start"],end=p["end"],weekend=p["weekend"])
+                if w["rev"]>journal.watch24.get("rev",-1):
+                    journal.watch24=w
+                    await journal.store24.async_save(w)
+                    await journal.pulse24()
+            result["choices"]=sorted(bindings)
+            result["devices"]=[k for k,v in journal.watch24.get("devices",{}).items() if bindings.get(k)==v]
+            result["privacy"]=bool(journal.policy["live"] and journal.policy["match"])
         connection.send_result(msg["id"], result)
     except Exception:
-        connection.send_error(msg["id"], "offline", "Svar saknas. Läs in igen och kontrollera MQTT och worker 0.23.0.")
+        connection.send_error(msg["id"], "offline", "Svar saknas. Läs in igen och kontrollera MQTT och worker 0.24.0.")
     finally:
         if unsubscribe is not None:
             unsubscribe()
@@ -183,7 +214,7 @@ def simulator(hass, connection, msg):
 PRESENCE_KEY = "mechmind_live.presence"
 
 
-# 0.23.0: HA-private radio transitions. No phone data goes to MQTT or the worker.
+# 0.24.0: HA-private radio transitions. No phone data goes to MQTT or the worker.
 JOURNAL16 = PRESENCE_KEY + ".journal"
 MAX_AGE16 = 72 * 3600
 
@@ -378,7 +409,10 @@ class RadioJournal:
         self.access=(await self.access_store.async_load() or {}).get("rows",[])
         self.rows = (await self.store.async_load() or {}).get("rows", [])
         self.trim()
+        self.store24=Store(self.hass,1,JOURNAL16+".watch24",private=True)
+        self.watch24=await self.store24.async_load() or {}
         self.configure(config)
+        async_track_time_interval(self.hass,self.pulse24,timedelta(seconds=25))
         async_track_time_interval(self.hass, self.trim, timedelta(minutes=10))
 
     @callback
@@ -406,8 +440,43 @@ class RadioJournal:
     def flush(self):
         self.store.async_delay_save(lambda: {"rows": list(self.rows)}, 2)
 
+    async def pulse24(self, *_):
+        # Only an aggregate, only when explicitly selected. No retained MQTT state.
+        from homeassistant.components import mqtt
+        from homeassistant.helpers import entity_registry as er
+        from homeassistant.util import dt
+        import json
+        w=self.watch24
+        now=dt.now()
+        if not w.get("active") or not w.get("devices") or not self.hass.is_running:
+            return
+        clock=now.strftime("%H:%M")
+        a,b=w['start'],w['end']
+        if not ((w['weekend'] and now.weekday()>=5) or (a<=clock<b if a<b else clock>=a or clock<b)):
+            return
+        if not self.policy["live"] or not self.policy["match"] or not shift18(self.policy,now):
+            return
+        registry=er.async_get(self.hass)
+        states=[]
+        for key,binding in w["devices"].items():
+            entry=registry.async_get(key)
+            s=self.hass.states.get(key)
+            if (not entry or entry.platform!="unifi" or entry.id!=binding or not s
+                or key not in self.phones24 or s.attributes.get("restored")
+                or s.attributes.get("source_type")!="router"):
+                states.append("unknown")
+            else:
+                states.append(s.state)
+        state="present" if "home" in states else "away" if all(x=="not_home" for x in states) else "uncertain"
+        try:
+            await mqtt.async_publish(self.hass, "mechmind/live/workshop/v1/watch24/staff",
+                json.dumps(dict(rev=w["rev"],state=state,at=int(now.timestamp()))),qos=0,retain=False)
+        except Exception:
+            return  # Worker expires old samples, keeping full sensitivity.
+
     @callback
     def configure(self, config):
+        self.phones24={row["entity"] for row in config.get("phones",[])}
         from homeassistant.helpers.event import async_track_state_change_event
         if self.off:
             self.off()
@@ -643,16 +712,16 @@ async def register(hass):
     await panel_custom.async_register_panel(
         hass, frontend_url_path="mechmind-live", webcomponent_name="mechmind-admin-8",
         sidebar_title="MechMind · Admin", sidebar_icon="mdi:tune-variant",
-        module_url="/mechmind_live_assets/bootstrap.js?v=0230", require_admin=True, embed_iframe=False,
+        module_url="/mechmind_live_assets/bootstrap.js?v=0240", require_admin=True, embed_iframe=False,
     )
     await panel_custom.async_register_panel(
         hass, frontend_url_path="mechmind-workshop", webcomponent_name="mechmind-workshop-8",
         sidebar_title="MechMind · Verkstad", sidebar_icon="mdi:garage-variant",
-        module_url="/mechmind_live_assets/bootstrap.js?v=0230", require_admin=True,
+        module_url="/mechmind_live_assets/bootstrap.js?v=0240", require_admin=True,
         embed_iframe=False,
     )
     await panel_custom.async_register_panel(
         hass, frontend_url_path="mechmind-regler", webcomponent_name="mechmind-rules-8",
-        module_url="/mechmind_live_assets/bootstrap.js?v=0230", require_admin=True,
+        module_url="/mechmind_live_assets/bootstrap.js?v=0240", require_admin=True,
         embed_iframe=False,
     )

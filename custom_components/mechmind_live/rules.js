@@ -268,7 +268,7 @@ class LanguageSettings extends HTMLElement {
       button,select{padding:10px 14px;min-height:44px;border-radius:9px;font:inherit;max-width:100%;border:1px solid var(--divider-color,#9995)}
       select{flex:1;min-width:145px;background:var(--card-background-color,#fff);color:inherit}button{background:#007965;color:white;cursor:pointer;font-weight:500}button:disabled{opacity:.55;cursor:default}
       @media(max-width:550px){main{padding:16px}section{padding:16px}button{width:100%}}
-    </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.23.0</small><h1>${M.html("language")}</h1>
+    </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.24.0</small><h1>${M.html("language")}</h1>
     <section><h2><label for="ui">${M.html("ui")}</label></h2><p>${M.html("reloadHint")}</p>
     <div class="line"><select id="ui"></select><button id="apply">${M.html("apply")}</button></div>
     <dl><div><dt>${M.html("fallback")}</dt><dd>English</dd></div><div><dt>${M.html("timezone")}</dt><dd id="tz"></dd></div>
@@ -883,7 +883,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
         button:disabled{opacity:.55;cursor:default}input[type=checkbox]{width:18px;min-height:18px;vertical-align:middle}
         footer{align-items:center}output{font-weight:500}form[aria-busy=true]{pointer-events:none;opacity:.7}
         @media(max-width:600px){main{padding:15px 10px 50px}label{flex-basis:100%}section{padding:12px}}
-      </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.23.0</small><header><h1></h1></header><div id="body"></div><output role="status"></output></main>`;
+      </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.24.0</small><header><h1></h1></header><div id="body"></div><output role="status"></output></main>`;
       this.body=this.r.querySelector('#body');this.note=this.r.querySelector('output');
       this.r.querySelector('h1').textContent=T('p15title');
       this.r.querySelector('header').append(this.button(T('reload'),()=>this.load()));
@@ -1276,7 +1276,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
       const work=card(right,l('Fordonslogg och lokal media','Vehicle log and local media'),'AI WORKER');
       const status=e('output',T('loading'));work.append(status);
       this.worker('read').then(w=>{
-        if(w.version!=='0.23.0')throw Error();
+        if(w.version!=='0.24.0')throw Error();
         const q=w.fields,inputs={},form=e('form');status.before(form);status.textContent='';
         form.onsubmit=ev=>ev.preventDefault();form.oninput=()=>{this.wDirty=this.dirty=true;status.textContent=T('gDirty')};
         inputs.enabled=field(form,l('Aktivera extra automatisk gallring','Enable additional automatic deletion'),q.enabled);
@@ -1302,7 +1302,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
           const r=await this.worker('save',{fields,rev:w.rev,confirm:true});if(!validation(r,status))return;
           w.rev=r.rev;this.wDirty=false;this.dirty=!!this.hDirty;status.textContent=T('saved');
         },'primary');
-      }).catch(()=>status.textContent=T('offline')+' · AI Worker 0.23.0');
+      }).catch(()=>status.textContent=T('offline')+' · AI Worker 0.24.0');
       const rights=card(right,l('Utdrag och radering','Export and deletion'),'MECHMIND LIVE');
       note(rights,l('Avser lokal rörelsehistorik eller fordonslogg. Register, aktuell placering, externa system och säkerhetskopior hanteras separat.','Local movement history or vehicle log only. Registers, current location, external systems and backups are separate.'));
       const sel=e('select');sel.setAttribute('aria-label',T('p15phone'));sel.add(new Option(T('p15phone'),''));
@@ -1405,7 +1405,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
       this.day=make('input');this.day.type='date';this.go=make('button',T('p19go'));
       this.note=make('span');this.note.setAttribute('role','status');
       this.rows=make('div');head.append(this.day,this.go,this.note);
-      main.append(make('h2',T('p19tab')+' · 0.23.0'),make('p',T('p19intro')),head,this.rows);root.append(style,main);
+      main.append(make('h2',T('p19tab')+' · 0.24.0'),make('p',T('p19intro')),head,this.rows);root.append(style,main);
       this.go.onclick=()=>this.run('preview');this.day.onchange=()=>this.run('read');
     }
     set hass(h){
@@ -1454,6 +1454,136 @@ customElements.define("mechmind-filter-audit",FilterAudit);
     }
   }
   customElements.define('mechmind-replay19',Replay19);
+  // On-demand local test journal. No connection to the vehicle delivery queue.
+  if(!customElements.get('mechmind-watch-log24')){
+    class WatchLog extends HTMLElement{
+      constructor(){super();this.attachShadow({mode:'open'});this.offset=0}
+      async show(mark){
+        const t=k=>T('w24'+k), e=(tag,value='')=>{const el=document.createElement(tag);el.textContent=value;return el};
+        const root=this.shadowRoot;
+        if(!this.h?.user?.is_admin||this.busy)return;
+        this.busy=true;
+        const button=(name,fn)=>{const b=e('button',t(name));b.onclick=fn;return b};
+        try{
+          const d=await this.h.callWS({type:'mechmind_live/rules',action:mark?'save':'read',example:{diagnostic:'watch24',mode:mark?'review':'log',offset:this.offset,...mark}});
+          if(d.error)throw Error(d.error);
+          const wrap=e('section'),n=d.ok+d.wrong;
+          const style=e('style',`:host{display:block;color:var(--primary-text-color);font:14px/1.5 Roboto,sans-serif}section{padding:14px}header,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header{justify-content:space-between}article{padding:14px 0;border-top:1px solid var(--divider-color,#8884);margin-top:12px}button,a{color:var(--primary-color);background:var(--secondary-background-color);padding:8px 11px;border-radius:8px;border:1px solid var(--divider-color,#8884);cursor:pointer}button.active{background:#127769;color:white}small{display:block;font-size:13px;color:var(--secondary-text-color);margin:5px 0 8px}article b{border-inline-start:4px solid var(--tone);padding-inline-start:8px}footer{margin-top:10px}`);
+          const head=e('header');head.append(e('b',t('test')),button('reload',()=>this.show()));wrap.append(head);
+          wrap.append(e('small',[t(d.enabled?'active':'inactive'),t('total')+' '+d.total,t('rate')+' '+(n?d.ok+'/'+n+' ('+Math.round(100*d.ok/n)+'%)':'—'),t('pending')+' '+(d.total-n)].join(' · ')));
+          if(!d.total)wrap.append(e('p',t('empty')));
+          for(const row of d.rows){
+            const a=e('article');a.style.setProperty('--tone',['#159b83','#e5b341','#e38039','#e35059'][row.level]);
+            a.append(e('b',[t('level'+row.level),t(row.reason),M.date(row.start,true)].join(' · ')));
+            a.append(e('div',[t(row.kind),row.camera,row.trail.join(' → '),row.duration+' s',t(row.presence)].join(' · ')));
+            a.append(e('small',['Ollama',t(row.ai),row.images?row.images+' × '+t(row.action):'',t('review')].filter(Boolean).join(' · ')));
+            const controls=e('footer');
+            for(const value of ['ok','wrong','pending']){
+              const b=button(value,()=>this.show({rev:d.rev,id:row.id,version:row.version,mark:value}));
+              if(row.review===value)b.className='active';controls.append(b)
+            }
+            if(this.base&&/^https?:/.test(this.base)&&/^[0-9.]+-[a-zA-Z0-9]+$/.test(row.id)){
+              const link=e('a',t('clip')+' ↗');link.href=this.base+'/api/events/'+encodeURIComponent(row.id)+'/clip.mp4';link.target='_blank';link.rel='noopener noreferrer';controls.append(link)
+            }
+            a.append(controls);wrap.append(a)
+          }
+          const pages=e('footer');
+          if(this.offset>0)pages.append(button('prev',()=>{this.offset-=10;this.show()}));
+          if(this.offset+10<d.total)pages.append(button('next',()=>{this.offset+=10;this.show()}));
+          wrap.append(pages);root.replaceChildren(style,wrap)
+        }catch(err){root.replaceChildren(e('p',T(err.message==='stale'?'stale':'offline')),button('reload',()=>this.show()))}
+        finally{this.busy=false}
+      }
+    }
+    customElements.define('mechmind-watch-log24',WatchLog)
+  }
+  class Watch24 extends HTMLElement {
+    constructor(){super();this.attachShadow({mode:'open'})}
+    set hass(h){this.h=h}
+    call(action,extra={}){return this.h.callWS({type:'mechmind_live/rules',action,example:{diagnostic:'watch24',mode:'config',...extra}})}
+    async load(){
+      if(this.busy||!this.h?.user?.is_admin)return;
+      this.busy=true;
+      try{
+        const d=await this.call('read');
+        if(!d.fields)throw Error();
+        this.draw(d)
+      }catch{this.shadowRoot.textContent=T('offline')}
+      finally{this.busy=false}
+    }
+    draw(d){
+      const t=k=>T('w24'+k),p=d.fields,el=(tag,value='',cls='')=>{const e=document.createElement(tag);e.className=cls;e.textContent=value;return e};
+      const root=this.shadowRoot;
+      const css=el('style',`:host{display:block;font:14px/1.5 Roboto,Arial;color:var(--primary-text-color);--line:var(--divider-color,#78879844)}*{box-sizing:border-box}main{max-width:1340px;margin:auto;padding:20px 24px 60px}h1,h2,p{margin:0 0 9px}h1{font-size:26px}h2{font-size:18px}p,small{color:var(--secondary-text-color);display:block}section{background:var(--card-background-color);border:1px solid var(--line);border-radius:14px;padding:18px;margin:12px 0}header,.row,.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between}.columns{display:grid;grid-template-columns:1.12fr 1fr;gap:16px}.columns>div{min-width:0}label{display:flex;flex-direction:column;flex:1;min-width:100px;margin:5px 0;gap:4px}label.check{flex-direction:row;align-items:center;gap:8px;font-weight:500;min-height:32px}button,input,select{min-width:0;font:inherit;border:1px solid var(--line);border-radius:8px;color:inherit;background:var(--primary-background-color);padding:8px 10px}input[type=checkbox]{accent-color:#119d87;width:18px;height:18px}button{cursor:pointer;color:var(--primary-color);font-weight:500}button.primary{color:white;background:#117762}button:disabled{opacity:.5}strong{background:#15947719;border:1px solid #15947766;border-radius:20px;padding:6px 12px}.actions{padding:12px 0}.result{padding:10px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px}.result b{white-space:nowrap}output{color:var(--primary-text-color)}@media(max-width:980px){.columns{display:block}main{padding:12px}section{padding:14px}.row{gap:7px}.result{display:block}}`);
+      const main=el('main'),head=el('header'),cols=el('div','','columns'),left=el('div'),right=el('div');
+      head.append(el('h1',t('title')),el('strong',t('test')));
+      main.append(head,el('p',t('intro')),el('small',[t(d.enabled?'active':'inactive'),d.timezone,t(d.scheduled?'inside':'outside'),t(d.presence),'v'+d.version].join(' · ')),cols);
+      cols.append(left,right);root.replaceChildren(css,main);
+      const section=(where,title)=>{let e=el('section');e.append(el('h2',t(title)));where.append(e);return e};
+      const row=where=>{let e=el('div','','row');where.append(e);return e};
+      const button=(k,cb,primary=false)=>{const e=el('button',t(k),primary?'primary':'');e.type='button';e.onclick=cb;return e};
+      const field=(where,key,kind='checkbox',obj=p,lo,hi,name=t(key))=>{
+        const checkbox=kind==='checkbox',l=el('label',checkbox?'':name,checkbox?'check':''),inp=el(Array.isArray(kind)?'select':'input');
+        if(Array.isArray(kind))for(const v of kind)inp.add(new Option(t(v),v));else inp.type=kind;
+        if(checkbox)inp.checked=!!obj[key];else inp.value=obj[key];
+        if(lo!==undefined){inp.min=lo;inp.max=hi}
+        inp.oninput=()=>obj[key]=checkbox?inp.checked:kind==='number'?Number(inp.value):inp.value;
+        l.append(inp);if(checkbox)l.append(document.createTextNode(name));where.append(l);return inp
+      };
+      const a=section(left,'areas');field(a,'enabled','checkbox',p,undefined,undefined,t('on'));a.append(el('p',t('zoneHint')));
+      const list=el('div');a.append(list);
+      const areas=()=>{list.replaceChildren();for(const z of p.areas){
+        const r=row(list);for(const k of ['camera','zone'])field(r,k,'text',z).maxLength=64;
+        field(r,'risk',['low','normal','high','critical'],z);r.append(button('del',()=>{p.areas.splice(p.areas.indexOf(z),1);areas()}))
+      }};
+      areas();a.append(button('add',()=>{if(p.areas.length<64){p.areas.push({camera:'',zone:'',risk:'normal'});areas()}}));
+      const b=section(left,'schedule'),times=row(b);
+      field(times,'start','time',p,undefined,undefined,t('from'));field(times,'end','time',p,undefined,undefined,t('to'));field(b,'weekend');
+      const limits=row(b);for(const [k,min,max] of [['turn',5,180],['repeat',2,20],['minutes',1,180]])field(limits,k,'number',p,min,max);
+      field(b,'hours','number',p,1,168);b.append(el('small',t('retention')));
+      const c=section(left,'wifi'),devices=new Set(d.devices);
+      field(c,'staff');c.append(el('p',t('choose')));if(!d.privacy)c.append(el('small',t('blocked')));
+      for(const id of d.choices){
+        const box=field(c,'on','checkbox',{on:devices.has(id)},undefined,undefined,id);
+        box.onchange=()=>box.checked?devices.add(id):devices.delete(id)
+      }
+      const ai=section(left,'ai');field(ai,'ai').disabled=!d.available;
+      ai.append(el('p',t(d.available?'local':'noAI')));
+      const nums=row(ai);for(const [k,min,max] of [['first',5,120],['interval',15,300],['frames',3,10]])field(nums,k,'number',p,min,max);
+      const prompt=field(ai,'prompt','text');prompt.maxLength=400;prompt.placeholder=t('hint');
+      const sim=section(right,'sim'),fake={clock:'23:00',day:'weekday'},res=el('div');
+      sim.append(el('p',t('simHint')));const when=row(sim);field(when,'clock','time',fake,undefined,undefined,t('from'));field(when,'day',['weekday','saturday'],fake,undefined,undefined,t('schedule'));
+      const note=el('output');note.setAttribute('role','status');
+      const save=button('save',async()=>{
+        save.disabled=true;note.textContent=T('loading');
+        try{
+          const next=await this.call('save',{rev:d.rev,fields:p,devices:p.staff?[...devices]:[]});
+          if(!next.saved)throw Error(next.error||'invalid');
+          this.draw(next)
+        }catch(err){note.textContent=err.message==='stale'?T('stale'):['invalid','needStaff','noAI'].includes(err.message)?t(err.message):T('offline')}
+        finally{save.disabled=false}
+      },true);
+      const actions=el('div','','actions');actions.append(save,button('reload',()=>this.load()),note);left.append(actions);
+      if(d.saved)note.textContent=T('saved');
+      const run=button('run',async()=>{
+        run.disabled=true;res.textContent=T('loading');
+        try{
+          const data=await this.call('preview',{fields:p,clock:fake.clock,day:fake.day==='weekday'?0:5});
+          if(!data.rows){res.textContent=t('invalid');return}
+          res.replaceChildren(el('p',t(data.scheduled?'inside':'outside')));
+          for(const r of data.rows){
+            const line=el('div','','result'),desc=el('div');
+            desc.append(el('b',[t(r.kind),t(r.risk),r.duration+' s'].join(' · ')),el('small',[t(r.action),t(p.staff?r.presence:'unknown'),t(r.reason)].join(' · ')));
+            const grade=el('b',t('level'+r.level));grade.style.color=['#159b83','#c4931d','#da7927','#df5050'][r.level];
+            line.append(desc,grade);res.append(line)
+          }
+        }catch{res.textContent=T('offline')}finally{run.disabled=false}
+      },true);
+      sim.append(run,res);
+      const journal=section(right,'log'),log=el('mechmind-watch-log24');log.h=this.h;journal.append(log);log.show()
+    }
+  }
+  customElements.define('mechmind-watch24',Watch24);
   class Admin extends HTMLElement{
     constructor(){
       super();
@@ -1481,6 +1611,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
         <button role="tab" data-key="rules"><ha-icon icon="mdi:tune-variant"></ha-icon>${M.html("rules")}</button>
         <button role="tab" data-key="replay"><ha-icon icon="mdi:replay"></ha-icon>${M.html("p19tab")}</button>
         <button role="tab" data-key="portals"><ha-icon icon="mdi:cctv"></ha-icon>${M.html("ports10")}</button>
+        <button role="tab" data-key="watch"><ha-icon icon="mdi:shield-search"></ha-icon>${M.html("w24tab")}</button>
         <button role="tab" data-key="register"><ha-icon icon="mdi:car-multiple"></ha-icon>${M.html("p16vehicles")}</button>
         <button role="tab" data-key="contacts"><ha-icon icon="mdi:account-group"></ha-icon>${M.html("p17tab")}</button>
         <button role="tab" data-key="privacy"><ha-icon icon="mdi:shield-lock-outline"></ha-icon>${M.html("p18tab")}</button>
@@ -1499,7 +1630,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
     set hass(h){
       this.h=h;this.menu.hass=h;
       if(!h?.user?.is_admin)return;
-      if(!this.current)this.show(location.hash==="#replay"?"replay":location.hash==="#privacy"?"privacy":location.hash==="#contacts"?"contacts":location.hash==="#presence"?"presence":location.hash==="#fordonsregister"?"register":location.hash==="#portar"?"portals":location.hash==="#egna-fordon"?"gate":location.hash==="#connections"?"connections":location.hash==="#audit"?"audit":location.hash==="#settings"?"settings":this.localName==="mechmind-admin-rules"?"rules":"flow");
+      if(!this.current)this.show(location.hash==="#watch"?"watch":location.hash==="#replay"?"replay":location.hash==="#privacy"?"privacy":location.hash==="#contacts"?"contacts":location.hash==="#presence"?"presence":location.hash==="#fordonsregister"?"register":location.hash==="#portar"?"portals":location.hash==="#egna-fordon"?"gate":location.hash==="#connections"?"connections":location.hash==="#audit"?"audit":location.hash==="#settings"?"settings":this.localName==="mechmind-admin-rules"?"rules":"flow");
       for(const view of Object.values(this.views))for(const node of view.querySelectorAll("[data-part]"))node.hass=h;
     }
     async show(key){
@@ -1514,10 +1645,10 @@ customElements.define("mechmind-filter-audit",FilterAudit);
         view=this.views[group]=make("div");view.setAttribute("role","tabpanel");this.r.append(view);
         if(group==='register')view.className='columns16';
         try{
-          if(group==="flow"&&!customElements.get("mechmind-flow-editor8"))await import("/mechmind_live_assets/editor.js?v=0230");
-          if(group==="settings"&&!customElements.get("mechmind-workshop"))await import("/mechmind_live_assets/workshop.js?v=0230");
+          if(group==="flow"&&!customElements.get("mechmind-flow-editor8"))await import("/mechmind_live_assets/editor.js?v=0240");
+          if(group==="settings"&&!customElements.get("mechmind-workshop"))await import("/mechmind_live_assets/workshop.js?v=0240");
           for(const part of ({flow:['flow','sim'],register:['register','gate'],settings:['settings','connections']}[group]||[group])){
-            const node=make({replay:"mechmind-replay19",privacy:"mechmind-privacy18",contacts:"mechmind-contacts17",presence:"mechmind-presence15",portals:"mechmind-portals10",register:"mechmind-register13",gate:"mechmind-gate85",audit:"mechmind-filter-audit",flow:"mechmind-flow-editor8",sim:"mechmind-sim-panel",rules:"mechmind-rules",connections:"mechmind-workshop",settings:"mechmind-settings8"}[part]);
+            const node=make({watch:"mechmind-watch24",replay:"mechmind-replay19",privacy:"mechmind-privacy18",contacts:"mechmind-contacts17",presence:"mechmind-presence15",portals:"mechmind-portals10",register:"mechmind-register13",gate:"mechmind-gate85",audit:"mechmind-filter-audit",flow:"mechmind-flow-editor8",sim:"mechmind-sim-panel",rules:"mechmind-rules",connections:"mechmind-workshop",settings:"mechmind-settings8"}[part]);
             node.dataset.part=part;node.setAttribute("embedded","");view.append(node);node.hass=this.h;
             if(part==='privacy')node.saved=()=>{const p=this.views.presence?.firstElementChild;if(p){p.privacyChanged=true;if(p.data)p.data.flags={live:false};p.live?.replaceChildren();p.logBox?.replaceChildren()}};
             if(part==='settings'){
@@ -1528,6 +1659,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
           }
         }catch{view.textContent=T("offline");return}
       }
+      if(group==='watch'&&!view.firstElementChild.shadowRoot.childElementCount)view.firstElementChild.load();
       if(group==='settings')view.firstElementChild?.sync();
       if(group==='portals'&&!view.firstElementChild?.shown)view.firstElementChild?.load();
       if(group==='register')for(const v of view.children)v.load();

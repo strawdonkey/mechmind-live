@@ -148,6 +148,49 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
       box.title=T('p14hint');
     }).catch(()=>{if(box.isConnected)box.replaceChildren(button(T('reload'),()=>showParty14(h,stamp,row,box)))});
   }
+  // On-demand local test journal. No connection to the vehicle delivery queue.
+  if(!customElements.get('mechmind-watch-log24')){
+    class WatchLog extends HTMLElement{
+      constructor(){super();this.attachShadow({mode:'open'});this.offset=0}
+      async show(mark){
+        const t=k=>T('w24'+k), e=(tag,value='')=>{const el=document.createElement(tag);el.textContent=value;return el};
+        const root=this.shadowRoot;
+        if(!this.h?.user?.is_admin||this.busy)return;
+        this.busy=true;
+        const button=(name,fn)=>{const b=e('button',t(name));b.onclick=fn;return b};
+        try{
+          const d=await this.h.callWS({type:'mechmind_live/rules',action:mark?'save':'read',example:{diagnostic:'watch24',mode:mark?'review':'log',offset:this.offset,...mark}});
+          if(d.error)throw Error(d.error);
+          const wrap=e('section'),n=d.ok+d.wrong;
+          const style=e('style',`:host{display:block;color:var(--primary-text-color);font:14px/1.5 Roboto,sans-serif}section{padding:14px}header,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header{justify-content:space-between}article{padding:14px 0;border-top:1px solid var(--divider-color,#8884);margin-top:12px}button,a{color:var(--primary-color);background:var(--secondary-background-color);padding:8px 11px;border-radius:8px;border:1px solid var(--divider-color,#8884);cursor:pointer}button.active{background:#127769;color:white}small{display:block;font-size:13px;color:var(--secondary-text-color);margin:5px 0 8px}article b{border-inline-start:4px solid var(--tone);padding-inline-start:8px}footer{margin-top:10px}`);
+          const head=e('header');head.append(e('b',t('test')),button('reload',()=>this.show()));wrap.append(head);
+          wrap.append(e('small',[t(d.enabled?'active':'inactive'),t('total')+' '+d.total,t('rate')+' '+(n?d.ok+'/'+n+' ('+Math.round(100*d.ok/n)+'%)':'—'),t('pending')+' '+(d.total-n)].join(' · ')));
+          if(!d.total)wrap.append(e('p',t('empty')));
+          for(const row of d.rows){
+            const a=e('article');a.style.setProperty('--tone',['#159b83','#e5b341','#e38039','#e35059'][row.level]);
+            a.append(e('b',[t('level'+row.level),t(row.reason),M.date(row.start,true)].join(' · ')));
+            a.append(e('div',[t(row.kind),row.camera,row.trail.join(' → '),row.duration+' s',t(row.presence)].join(' · ')));
+            a.append(e('small',['Ollama',t(row.ai),row.images?row.images+' × '+t(row.action):'',t('review')].filter(Boolean).join(' · ')));
+            const controls=e('footer');
+            for(const value of ['ok','wrong','pending']){
+              const b=button(value,()=>this.show({rev:d.rev,id:row.id,version:row.version,mark:value}));
+              if(row.review===value)b.className='active';controls.append(b)
+            }
+            if(this.base&&/^https?:/.test(this.base)&&/^[0-9.]+-[a-zA-Z0-9]+$/.test(row.id)){
+              const link=e('a',t('clip')+' ↗');link.href=this.base+'/api/events/'+encodeURIComponent(row.id)+'/clip.mp4';link.target='_blank';link.rel='noopener noreferrer';controls.append(link)
+            }
+            a.append(controls);wrap.append(a)
+          }
+          const pages=e('footer');
+          if(this.offset>0)pages.append(button('prev',()=>{this.offset-=10;this.show()}));
+          if(this.offset+10<d.total)pages.append(button('next',()=>{this.offset+=10;this.show()}));
+          wrap.append(pages);root.replaceChildren(style,wrap)
+        }catch(err){root.replaceChildren(e('p',T(err.message==='stale'?'stale':'offline')),button('reload',()=>this.show()))}
+        finally{this.busy=false}
+      }
+    }
+    customElements.define('mechmind-watch-log24',WatchLog)
+  }
   class Card extends HTMLElement {
     constructor(){super();this.attachShadow({mode:"open"});this.seq=0;this.qSeq=0}
     setConfig(cfg){this.cfg=cfg;this.paint()}
@@ -198,6 +241,18 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
       const summary=s?.attributes?.stats11;
       if(summary?.checked)top.append(elem('small','',T('v11total')+' · '+summary.verified+'/'+summary.checked));
       root.append(top);
+      const watch=elem('details','body'),title24=elem('summary','',T('w24log')+' · '+T('w24test'));
+      title24.style.cssText='cursor:pointer;color:var(--primary-color);font-weight:500';
+      const log24=elem('mechmind-watch-log24');
+      watch.append(title24,log24);root.append(watch);
+      watch.ontoggle=async()=>{
+        this.showWatch24=watch.open;
+        if(!watch.open)return;
+        log24.h=this.h;
+        log24.base=this.cfg.web;
+        log24.show()
+      };
+      if(this.showWatch24)watch.open=true;
       if(!rows.length){root.append(elem("div","body",T("noMatches")));return}
       const targets=[];
       for(const row of rows){
@@ -807,7 +862,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
       `);
       this.shadowRoot.replaceChildren(css,main);
       const menu=elem("ha-menu-button");menu.hass=this.h;
-      title.append(elem("small","muted","MECHMIND LIVE  /  0.23.0"),elem("h2","",edit?T("configure"):f.name));
+      title.append(elem("small","muted","MECHMIND LIVE  /  0.24.0"),elem("h2","",edit?T("configure"):f.name));
       nav.append(menu,title);
       if(!edit || f.name)nav.append(button(edit?T("log"):T("settings"),()=>this.render(!edit)));
       main.append(nav);
