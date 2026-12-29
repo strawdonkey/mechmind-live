@@ -723,16 +723,16 @@ async def register(hass):
     await panel_custom.async_register_panel(
         hass, frontend_url_path="mechmind-live", webcomponent_name="mechmind-admin-8",
         sidebar_title="MechMind · Admin", sidebar_icon="mdi:tune-variant",
-        module_url="/mechmind_live_assets/bootstrap.js?v=0250", require_admin=True, embed_iframe=False,
+        module_url="/mechmind_live_assets/bootstrap.js?v=02501", require_admin=True, embed_iframe=False,
     )
     await panel_custom.async_register_panel(
         hass, frontend_url_path="mechmind-workshop", webcomponent_name="mechmind-workshop-8",
         sidebar_title="MechMind · Verkstad", sidebar_icon="mdi:garage-variant",
-        module_url="/mechmind_live_assets/bootstrap.js?v=0250", require_admin=True,
+        module_url="/mechmind_live_assets/bootstrap.js?v=02501", require_admin=True,
         embed_iframe=False,
     )
     await panel_custom.async_register_panel(
         hass, frontend_url_path="mechmind-regler", webcomponent_name="mechmind-rules-8",
-        module_url="/mechmind_live_assets/bootstrap.js?v=0250", require_admin=True,
+        module_url="/mechmind_live_assets/bootstrap.js?v=02501", require_admin=True,
         embed_iframe=False,
     )
