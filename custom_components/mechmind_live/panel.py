@@ -109,6 +109,9 @@ async def rules(hass, connection, msg):
         connection.send_error(msg["id"], "no_profile", "Skapa först en profil under Verkstad.")
         return
     packet["revision"] = profile_data["revision"]
+    pieces25={}
+    if diagnostic=="studio25" and msg["example"].get("mode") in ("prepare","compare"):
+        log18(hass,connection,"studio25."+msg["example"]["mode"])
     if diagnostic=="watch24":
         from homeassistant.helpers import entity_registry as er
         journal=hass.data[JOURNAL16]
@@ -128,7 +131,7 @@ async def rules(hass, connection, msg):
             connection.send_result(msg["id"],{"error":"needStaff"})
             return
     wire = json.dumps(packet, ensure_ascii=False)
-    if len(wire.encode()) > (16384 if diagnostic=="watch24" else 2200):
+    if len(wire.encode()) > (16384 if diagnostic in ("watch24","studio25") else 2200):
         connection.send_error(msg["id"], "invalid", "För stora indata.")
         return
     done = asyncio.get_running_loop().create_future()
@@ -139,6 +142,14 @@ async def rules(hass, connection, msg):
             return
         try:
             part, total, raw = json.loads(message.payload)
+            if diagnostic=="studio25" and msg["example"].get("mode")=="images" and total!=1:
+                if not (type(part)==type(total)==int and 0<=part<total<=19 and type(raw)==str and len(raw)<=90000):
+                    return
+                pieces25[part]=raw
+                if len(pieces25)!=total or set(pieces25)!=set(range(total)):
+                    return
+                raw=''.join(pieces25[i] for i in range(total))
+                part,total=0,1
             if part == 0 and total == 1:
                 result = json.loads(raw)
                 if isinstance(result, dict):
@@ -148,7 +159,7 @@ async def rules(hass, connection, msg):
 
     unsubscribe = None
     try:
-        async with asyncio.timeout(12):
+        async with asyncio.timeout(35 if diagnostic=="studio25" else 12):
             unsubscribe = await mqtt.async_subscribe(hass, f"{base}/media/reply/{nonce}", receive, qos=1)
             await mqtt.async_publish(hass, f"{base}/rules/request", wire, qos=0, retain=False)
             result = await done
@@ -167,7 +178,7 @@ async def rules(hass, connection, msg):
             result["privacy"]=bool(journal.policy["live"] and journal.policy["match"])
         connection.send_result(msg["id"], result)
     except Exception:
-        connection.send_error(msg["id"], "offline", "Svar saknas. Läs in igen och kontrollera MQTT och worker 0.24.0.")
+        connection.send_error(msg["id"], "offline", "Svar saknas. Läs in igen och kontrollera MQTT och worker 0.25.0.")
     finally:
         if unsubscribe is not None:
             unsubscribe()
@@ -214,7 +225,7 @@ def simulator(hass, connection, msg):
 PRESENCE_KEY = "mechmind_live.presence"
 
 
-# 0.24.0: HA-private radio transitions. No phone data goes to MQTT or the worker.
+# 0.25.0: HA-private radio transitions. No phone data goes to MQTT or the worker.
 JOURNAL16 = PRESENCE_KEY + ".journal"
 MAX_AGE16 = 72 * 3600
 
@@ -712,16 +723,16 @@ async def register(hass):
     await panel_custom.async_register_panel(
         hass, frontend_url_path="mechmind-live", webcomponent_name="mechmind-admin-8",
         sidebar_title="MechMind · Admin", sidebar_icon="mdi:tune-variant",
-        module_url="/mechmind_live_assets/bootstrap.js?v=0240", require_admin=True, embed_iframe=False,
+        module_url="/mechmind_live_assets/bootstrap.js?v=0250", require_admin=True, embed_iframe=False,
     )
     await panel_custom.async_register_panel(
         hass, frontend_url_path="mechmind-workshop", webcomponent_name="mechmind-workshop-8",
         sidebar_title="MechMind · Verkstad", sidebar_icon="mdi:garage-variant",
-        module_url="/mechmind_live_assets/bootstrap.js?v=0240", require_admin=True,
+        module_url="/mechmind_live_assets/bootstrap.js?v=0250", require_admin=True,
         embed_iframe=False,
     )
     await panel_custom.async_register_panel(
         hass, frontend_url_path="mechmind-regler", webcomponent_name="mechmind-rules-8",
-        module_url="/mechmind_live_assets/bootstrap.js?v=0240", require_admin=True,
+        module_url="/mechmind_live_assets/bootstrap.js?v=0250", require_admin=True,
         embed_iframe=False,
     )

@@ -268,7 +268,7 @@ class LanguageSettings extends HTMLElement {
       button,select{padding:10px 14px;min-height:44px;border-radius:9px;font:inherit;max-width:100%;border:1px solid var(--divider-color,#9995)}
       select{flex:1;min-width:145px;background:var(--card-background-color,#fff);color:inherit}button{background:#007965;color:white;cursor:pointer;font-weight:500}button:disabled{opacity:.55;cursor:default}
       @media(max-width:550px){main{padding:16px}section{padding:16px}button{width:100%}}
-    </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.24.0</small><h1>${M.html("language")}</h1>
+    </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.25.0</small><h1>${M.html("language")}</h1>
     <section><h2><label for="ui">${M.html("ui")}</label></h2><p>${M.html("reloadHint")}</p>
     <div class="line"><select id="ui"></select><button id="apply">${M.html("apply")}</button></div>
     <dl><div><dt>${M.html("fallback")}</dt><dd>English</dd></div><div><dt>${M.html("timezone")}</dt><dd id="tz"></dd></div>
@@ -883,7 +883,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
         button:disabled{opacity:.55;cursor:default}input[type=checkbox]{width:18px;min-height:18px;vertical-align:middle}
         footer{align-items:center}output{font-weight:500}form[aria-busy=true]{pointer-events:none;opacity:.7}
         @media(max-width:600px){main{padding:15px 10px 50px}label{flex-basis:100%}section{padding:12px}}
-      </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.24.0</small><header><h1></h1></header><div id="body"></div><output role="status"></output></main>`;
+      </style><main><small>MECHMIND LIVE &nbsp; / &nbsp; 0.25.0</small><header><h1></h1></header><div id="body"></div><output role="status"></output></main>`;
       this.body=this.r.querySelector('#body');this.note=this.r.querySelector('output');
       this.r.querySelector('h1').textContent=T('p15title');
       this.r.querySelector('header').append(this.button(T('reload'),()=>this.load()));
@@ -1276,7 +1276,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
       const work=card(right,l('Fordonslogg och lokal media','Vehicle log and local media'),'AI WORKER');
       const status=e('output',T('loading'));work.append(status);
       this.worker('read').then(w=>{
-        if(w.version!=='0.24.0')throw Error();
+        if(w.version!=='0.25.0')throw Error();
         const q=w.fields,inputs={},form=e('form');status.before(form);status.textContent='';
         form.onsubmit=ev=>ev.preventDefault();form.oninput=()=>{this.wDirty=this.dirty=true;status.textContent=T('gDirty')};
         inputs.enabled=field(form,l('Aktivera extra automatisk gallring','Enable additional automatic deletion'),q.enabled);
@@ -1302,7 +1302,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
           const r=await this.worker('save',{fields,rev:w.rev,confirm:true});if(!validation(r,status))return;
           w.rev=r.rev;this.wDirty=false;this.dirty=!!this.hDirty;status.textContent=T('saved');
         },'primary');
-      }).catch(()=>status.textContent=T('offline')+' · AI Worker 0.24.0');
+      }).catch(()=>status.textContent=T('offline')+' · AI Worker 0.25.0');
       const rights=card(right,l('Utdrag och radering','Export and deletion'),'MECHMIND LIVE');
       note(rights,l('Avser lokal rörelsehistorik eller fordonslogg. Register, aktuell placering, externa system och säkerhetskopior hanteras separat.','Local movement history or vehicle log only. Registers, current location, external systems and backups are separate.'));
       const sel=e('select');sel.setAttribute('aria-label',T('p15phone'));sel.add(new Option(T('p15phone'),''));
@@ -1405,7 +1405,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
       this.day=make('input');this.day.type='date';this.go=make('button',T('p19go'));
       this.note=make('span');this.note.setAttribute('role','status');
       this.rows=make('div');head.append(this.day,this.go,this.note);
-      main.append(make('h2',T('p19tab')+' · 0.24.0'),make('p',T('p19intro')),head,this.rows);root.append(style,main);
+      main.append(make('h2',T('p19tab')+' · 0.25.0'),make('p',T('p19intro')),head,this.rows);root.append(style,main);
       this.go.onclick=()=>this.run('preview');this.day.onchange=()=>this.run('read');
     }
     set hass(h){
@@ -1497,6 +1497,103 @@ customElements.define("mechmind-filter-audit",FilterAudit);
     }
     customElements.define('mechmind-watch-log24',WatchLog)
   }
+  function mount25(parent,h,el){
+    const t=k=>T('w25'+k),w=k=>T('w24'+k),box=el('details'),head=el('summary',t('title')),body=el('div'),status=el('output');
+    const style=el('style',`.studio25{border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin:16px 0;background:var(--card-background-color)}.studio25 summary{cursor:pointer;color:var(--primary-color);font-size:18px;font-weight:600}.studio25 textarea{font:inherit;color:inherit;resize:vertical;min-height:84px;border:1px solid var(--line);background:var(--primary-background-color);border-radius:8px;padding:9px}.studio25 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.studio25 .frames{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.studio25 img{width:100%;display:block;cursor:zoom-in;border-radius:6px}.studio25 img.big{grid-column:1/-1;cursor:zoom-out}.studio25 article{border-inline-start:4px solid #148c7b;padding:8px 14px;overflow-wrap:anywhere}.studio25 a{color:var(--primary-color)}.studio25 output{display:block;margin:10px 0}.studio25 button[aria-pressed=true]{color:white;background:#117762}@media(max-width:720px){.studio25 .pair{display:block}.studio25 .frames{grid-template-columns:1fr 1fr}}`);
+    box.className='studio25';box.append(head,body,status);parent.before(style,box);status.setAttribute('role','status');
+    let busy=false,version=0,base='',ticket='',loaded=false,events=[],result=null;
+    const call=async(mode,data={})=>{
+      const r=await h.callWS({type:'mechmind_live/rules',action:['prepare','compare'].includes(mode)?'preview':'read',example:{diagnostic:'studio25',mode,ticket,...data}});
+      if(r.error)throw Error(r.error);return r
+    };
+    const error=e=>['invalid','expired','noMedia','busy','modelError'].includes(e.message)?t(e.message):T('offline');
+    const task=async f=>{
+      if(busy)return;busy=true;body.inert=true;status.textContent=T('loading');
+      try{status.textContent=(await f())||''}catch(e){status.textContent=error(e)}
+      finally{body.inert=false;busy=false}
+    };
+    const add=(p,tag,value='',cls='')=>{const e=el(tag,value,cls);p.append(e);return e},row=p=>add(p,'div','','row');
+    const button=(p,name,fn,primary=false)=>{const b=add(p,'button',name,primary?'primary':'');b.onclick=()=>task(fn);return b};
+    const field=(p,name,type,val,min,max)=>{
+      const label=add(p,'label',name),e=add(label,Array.isArray(type)?'select':type==='textarea'?type:'input');
+      if(Array.isArray(type))for(const k of type)e.add(new Option(w(k),k));
+      else if(type==='textarea')e.maxLength=700;else e.type=type;
+      if(min!==undefined){e.min=min;e.max=max}if(val!==null)e.value=val;
+      return e
+    };
+    const wait=async()=>{
+      for(let i=0;i<240 && box.isConnected;i++){
+        const d=await call('status');
+        if(!d.busy)return d;
+        if(['A','B'].includes(d.status))status.textContent=t('progress')+' '+d.status;
+        await new Promise(resolve=>setTimeout(resolve,700))
+      }throw Error('expired')
+    };
+    box.ontoggle=()=>{if(!box.open||loaded)return;task(async()=>{
+      const d=await call('catalog');body.replaceChildren();
+      try{base=(await h.callWS({type:'mechmind_live/workshop',action:'read'})).fields.web}catch{}
+      add(body,'p',t('note'));add(body,'small',d.model||w('noAI'));
+      const filters=row(body),cam=field(filters,w('camera'),[],null),date=field(filters,t('date'),'date',d.date);
+      for(const name of d.cameras)cam.add(new Option(name,name));
+      const pick=row(body),sel=field(pick,t('event'),[],null),link=add(pick,'a',w('clip')+' ↗');
+      sel.parentElement.style.flex='3';link.target='_blank';link.rel='noopener noreferrer';
+      const opts=row(body),off=field(opts,t('offset'),'number',0,0,86400),len=field(opts,t('length'),'number',12,2,12),n=field(opts,w('frames'),'number',8,3,10);
+      const strip=add(body,'div','','frames'),context=field(body,t('context'),'textarea',t('scene')),pair=add(body,'div','','pair');
+      const A=field(pair,'Prompt A','textarea',t('base')),B=field(pair,'Prompt B','textarea',t('specific'));
+      const actions=row(body),sim=add(body,'div');add(sim,'h2',t('sim'));add(sim,'small',t('simNote'));
+      const inputs=row(sim),clock=field(inputs,t('time'),'time','23:00'),day=field(inputs,t('day'),['weekday','saturday'],'weekday'),presence=field(inputs,t('presence'),['away','present','unknown','uncertain'],'away'),risk=field(inputs,w('risk'),['low','normal','high','critical'],'normal'),visits=field(inputs,t('visits'),'number',1,1,99);
+      const results=add(body,'div','','pair'),grades={};
+      const grade=async()=>{
+        const v=++version;if(!result)return;
+        for(const e of Object.values(grades))e.textContent='…';
+        const r=await call('grade',{clock:clock.value,day:day.value==='weekday'?0:5,presence:presence.value,risk:risk.value,visits:+visits.value});
+        if(v!==version)return;
+        for(const [k,[level,why]] of Object.entries(r.grades))grades[k].textContent=t('grade')+' · '+(r.scheduled?w('level'+level)+' · '+w(why):w('outside'))
+      };
+      inputs.onchange=()=>task(grade);
+      const compare=button(actions,t('compare'),async()=>{
+        resetResult();status.textContent=t('progress')+' A';
+        await call('compare',{context:context.value,A:A.value,B:B.value,lang:M.lang});
+        result=await wait();
+        for(const k of ['A','B']){
+          const r=result[k],card=add(results,'article');add(card,'h2',k+' · '+(r.error?t(r.error):[t(r.travel),w(r.action),r.seconds+' s'].join(' · ')));
+          if(r.error)continue;
+          add(card,'div',r.observation);add(card,'p',r.evidence);grades[k]=add(card,'b');
+          const rating=row(card);for(const mark of ['ok','wrong']){
+            const b=add(rating,'button',w(mark));b.onclick=()=>{for(const x of rating.children)x.setAttribute('aria-pressed',String(x===b))}
+          }
+        }
+        await grade();return t('results')+' · '+result.frames+' · '+d.model
+      },true);
+      function resetResult(){result=null;version++;results.replaceChildren();status.textContent=''}
+      function clear(){ticket='';resetResult();strip.replaceChildren();compare.disabled=true}
+      button(actions,t('clear'),clear);
+      const prepare=button(opts,t('prepare'),async()=>{
+        clear();
+        const e=events[sel.selectedIndex];if(!e||+off.value+(+len.value)>e.seconds)throw Error('invalid');
+        ticket=(await call('prepare',{camera:cam.value,uid:e.uid,offset:+off.value,length:+len.value,frames:+n.value})).ticket;
+        await wait();const r=await call('images');
+        for(const [i,s] of r.images.entries()){
+          const img=add(strip,'img');img.alt='#'+(i+1);img.src='data:image/jpeg;base64,'+s;img.onclick=()=>img.classList.toggle('big')
+        }
+        compare.disabled=!d.model;return t('ready')+' · '+r.images.length
+      },true);
+      const choose=()=>{
+        clear();const e=events[sel.selectedIndex];prepare.disabled=!e;link.hidden=!e||!base;
+        if(!e)return;link.href=base+'/api/events/'+encodeURIComponent(e.uid)+'/clip.mp4';
+        len.value=Math.min(12,e.seconds);off.value=0;off.max=e.seconds-2
+      };
+      const reset=()=>{events=[];sel.replaceChildren();choose()};
+      sel.onchange=choose;cam.onchange=date.onchange=reset;off.oninput=len.oninput=n.oninput=clear;
+      A.oninput=B.oninput=context.oninput=resetResult;reset();
+      button(filters,t('events'),async()=>{
+        reset();events=(await call('list',{camera:cam.value,date:date.value})).rows;
+        for(const e of events)sel.add(new Option([e.clock,w(e.kind),e.seconds+' s',e.uid.slice(-6)].join(' · '),e.uid));
+        choose();return events.length?events.length+' · '+t('event'):t('empty')
+      });
+      loaded=true
+    })};
+  }
   class Watch24 extends HTMLElement {
     constructor(){super();this.attachShadow({mode:'open'})}
     set hass(h){this.h=h}
@@ -1518,7 +1615,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
       const main=el('main'),head=el('header'),cols=el('div','','columns'),left=el('div'),right=el('div');
       head.append(el('h1',t('title')),el('strong',t('test')));
       main.append(head,el('p',t('intro')),el('small',[t(d.enabled?'active':'inactive'),d.timezone,t(d.scheduled?'inside':'outside'),t(d.presence),'v'+d.version].join(' · ')),cols);
-      cols.append(left,right);root.replaceChildren(css,main);
+      cols.append(left,right);mount25(cols,this.h,el);root.replaceChildren(css,main);
       const section=(where,title)=>{let e=el('section');e.append(el('h2',t(title)));where.append(e);return e};
       const row=where=>{let e=el('div','','row');where.append(e);return e};
       const button=(k,cb,primary=false)=>{const e=el('button',t(k),primary?'primary':'');e.type='button';e.onclick=cb;return e};
@@ -1530,11 +1627,14 @@ customElements.define("mechmind-filter-audit",FilterAudit);
         inp.oninput=()=>obj[key]=checkbox?inp.checked:kind==='number'?Number(inp.value):inp.value;
         l.append(inp);if(checkbox)l.append(document.createTextNode(name));where.append(l);return inp
       };
-      const a=section(left,'areas');field(a,'enabled','checkbox',p,undefined,undefined,t('on'));a.append(el('p',t('zoneHint')));
+      const a=section(left,'areas');field(a,'enabled','checkbox',p,undefined,undefined,t('on'));a.append(el('p',t('zoneHint')),el('small',T('w25policyHint')));
       const list=el('div');a.append(list);
       const areas=()=>{list.replaceChildren();for(const z of p.areas){
         const r=row(list);for(const k of ['camera','zone'])field(r,k,'text',z).maxLength=64;
-        field(r,'risk',['low','normal','high','critical'],z);r.append(button('del',()=>{p.areas.splice(p.areas.indexOf(z),1);areas()}))
+        field(r,'risk',['low','normal','high','critical'],z);
+        const sel=el('select'),lab=el('label',T('w25policy'));lab.append(sel);r.append(lab);
+        for(const v of ['standard','rules','awayOnly'])sel.add(new Option(T('w25'+v),v));
+        sel.value=z.policy||'standard';sel.onchange=()=>z.policy=sel.value;r.append(button('del',()=>{p.areas.splice(p.areas.indexOf(z),1);areas()}))
       }};
       areas();a.append(button('add',()=>{if(p.areas.length<64){p.areas.push({camera:'',zone:'',risk:'normal'});areas()}}));
       const b=section(left,'schedule'),times=row(b);
@@ -1645,8 +1745,8 @@ customElements.define("mechmind-filter-audit",FilterAudit);
         view=this.views[group]=make("div");view.setAttribute("role","tabpanel");this.r.append(view);
         if(group==='register')view.className='columns16';
         try{
-          if(group==="flow"&&!customElements.get("mechmind-flow-editor8"))await import("/mechmind_live_assets/editor.js?v=0240");
-          if(group==="settings"&&!customElements.get("mechmind-workshop"))await import("/mechmind_live_assets/workshop.js?v=0240");
+          if(group==="flow"&&!customElements.get("mechmind-flow-editor8"))await import("/mechmind_live_assets/editor.js?v=0250");
+          if(group==="settings"&&!customElements.get("mechmind-workshop"))await import("/mechmind_live_assets/workshop.js?v=0250");
           for(const part of ({flow:['flow','sim'],register:['register','gate'],settings:['settings','connections']}[group]||[group])){
             const node=make({watch:"mechmind-watch24",replay:"mechmind-replay19",privacy:"mechmind-privacy18",contacts:"mechmind-contacts17",presence:"mechmind-presence15",portals:"mechmind-portals10",register:"mechmind-register13",gate:"mechmind-gate85",audit:"mechmind-filter-audit",flow:"mechmind-flow-editor8",sim:"mechmind-sim-panel",rules:"mechmind-rules",connections:"mechmind-workshop",settings:"mechmind-settings8"}[part]);
             node.dataset.part=part;node.setAttribute("embedded","");view.append(node);node.hass=this.h;

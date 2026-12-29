@@ -2,12 +2,25 @@
 
 A local Home Assistant integration for workshops. It pairs a Frigate license plate reading with two zone observations from the same camera and track. One crossing produces one local Home Assistant event.
 
-**Experimental pilot · 0.24.0 · Apache 2.0**
+**Experimental pilot · 0.25.0 · Apache 2.0**
 The tracking logic has offline tests. The simulator and dashboard have been exercised in Home Assistant. Live verification with real camera traffic is pending. No MechMind account is required.
 
 [Kom igång på svenska](STARTA.md) · [Frigate MQTT](https://docs.frigate.video/integrations/mqtt/) · [License](LICENSE)
 
-## Area monitoring in 0.24.0
+## AI test studio in 0.25.0
+
+Upgrade HA and the AI Worker together. In **MechMind Admin → Monitoring → AI test studio**, choose the main camera or a saved monitoring camera, a local date and **Load clips**. Direction-only cameras are excluded. The list filters the latest 100 events with clips to completed person and car tracks. A Frigate clip flag does not guarantee that the requested recording still exists.
+
+1. Choose a start offset from the first whole second and 2–12 seconds of footage. Preview 3–10 ordered JPEG frames (default 8, longest side up to 768 pixels). Click a frame to enlarge it. Adjust the camera description to the actual scene. The example assumes a workshop doorway viewed from inside.
+2. Compare two prompts. The worker runs them sequentially against identical JPEGs and the same model. Each result shows direction, action, observation, evidence and elapsed seconds including model loading. Busy jobs may skip a comparison. Treat model evidence as a hypothesis. Confirm against the full recording.
+3. Change the simulated clock, presence, track count or sensitivity to re-evaluate the saved rules without another inference. The selected interval stands in for dwell time. A rating stays in the current view. The studio never starts monitoring, edits a track, publishes a vehicle movement, actuates a gate or sends a notification.
+
+One temporary preview per worker. Frames expire in worker memory ten minutes after completion or on replacement. Browser previews remain until cleared or unloaded. The clip uses a temporary file during decoding. Protect local MQTT request and reply topics with access controls. Non-retained messages include media, prompts and model responses. Use trusted local endpoints. HA audits prepare and compare actions.
+
+## Area monitoring
+
+Camera/zone rows support scheduled analysis, rules only, or analysis when staff are absent or uncertain. The global AI switch and schedule still apply. A rules-only zone blocks further inference for that track, including overlaps. A critical zone overrides its own presence condition. The studio is a separate manual test with explicit preview and compare actions. These options control MechMind monitoring, not Frigate recording or plate recognition.
+
 
 Upgrade HA and the worker together. The monitoring module is test-only. It starts with no selected cameras or phones. The upgrade does not enable recording, change Frigate, or arm alarms.
 
