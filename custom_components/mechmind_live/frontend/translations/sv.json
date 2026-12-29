@@ -888,5 +888,8 @@
   "w25ready": "Bilder redo",
   "w25results": "Resultat",
   "w25grade": "Regelbedömning",
-  "w25clear": "Rensa vyn"
+  "w25clear": "Rensa vyn",
+  "w25focus": "Analysmål",
+  "w25auto": "Enligt Frigate",
+  "w25focusHint": "Välj Person för att granska gående även i ett bilklipp. Bekräfta riktning med zonspår. Modellen kan gissa fel även när båda svaren stämmer överens."
 }

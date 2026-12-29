@@ -888,5 +888,8 @@
   "w25ready": "Frames ready",
   "w25results": "Results",
   "w25grade": "Rule priority",
-  "w25clear": "Clear view"
+  "w25clear": "Clear view",
+  "w25focus": "Analysis target",
+  "w25auto": "Follow Frigate",
+  "w25focusHint": "Select Person to check pedestrians even in a car clip. Confirm direction with zone tracks. Both responses can agree and still be wrong."
 }

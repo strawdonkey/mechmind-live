@@ -66,3 +66,15 @@ class Studio(TestCase):
         self.assertEqual(self.st.state['A']['error'],'busy')
         self.assertEqual(self.st.state['B']['error'],'busy')
         w.call.assert_not_called()
+    def test_pedestrian_override(self):
+        w=self.w
+        self.st.images=['test']*8
+        self.st.ticket='test'
+        self.st.state=dict(kind='car',length=12,camera=w.CAM)
+        w.call.return_value={'message':{'content':json.dumps(dict(action='walk',travel='none',observation='Walking',evidence='3-5'))}}
+        req=dict(mode='compare',ticket='test',focus='person',A='one',B='two',context='yard')
+        self.assertTrue(self.st.request(req,'preview')['started'])
+        self.assertIn('Target: person',w.call.call_args.args[1]['messages'][0]['content'])
+        self.assertEqual(self.st.state['kind'],'car')
+        self.assertEqual(self.st.state['target'],'person')
+        self.assertEqual(self.st.request(dict(req,focus='bad'),'preview')['error'],'invalid')
