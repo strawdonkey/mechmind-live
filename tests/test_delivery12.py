@@ -200,6 +200,22 @@ class ReviewDelivery(unittest.TestCase):
         req.update(extra)
         return self.w.edit_request(req)
 
+    def test_automatic_log_preserves_long_description(self):
+        w=self.w
+        description=('The van passes the threshold and remains visible outside. '*6).strip()
+        event=dict(id=self.uid,camera=w.CAM,label='car',start_time=self.t,end_time=self.t+12)
+        item=w.fallback(event,dict(seq=[],points=[],best=self.num))
+        item.update(source='interval',overview_count=10,lpr=self.num)
+        item['vehicle']['beskrivning']=description
+        w.index.add(item,False)
+        w.index.filt='liveOnly'
+        row=w.index.search()['rows'][0]
+        self.assertFalse(row['test'])
+        self.assertEqual(row['desc'],description)
+        self.confirm()
+        self.assertTrue(self.store_profile(self.profile_form(),dict(make='Example',model='Sample',color='red'))['saved'])
+        self.assertEqual(w.index.search()['rows'][0]['desc'],description)
+
     def test_profile_future(self):
         self.confirm()
         self.tick()
