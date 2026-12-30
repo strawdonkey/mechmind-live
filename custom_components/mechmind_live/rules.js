@@ -801,6 +801,62 @@ customElements.define("mechmind-filter-audit",FilterAudit);
     return rows.filter(([ts])=>Math.abs(ts-e.ts)<=60*windowMinutes)
       .sort((a,b)=>Math.abs(a[0]-e.ts)-Math.abs(b[0]-e.ts));
   }
+  function wifiName26(h,id,d){
+    const row=d?.wifi26?.[id];
+    if(row)return [row.name||id,row.mac.toUpperCase(),row.status==='active'?'':T('w26'+row.status)].filter(Boolean).join(' · ');
+    const attrs=h.states[id]?.attributes||{},mac=attrs.mac||attrs.mac_address;
+    return [attrs.friendly_name||id,mac?.toUpperCase()].filter(Boolean).join(' · ')
+  }
+  function wifiPicker26(h,host,choose,selected){
+    const u=k=>T('w26'+k),root=make('section'),title=make('h2',u('wifi')),top=make('div'),query=make('input'),note=make('p'),list=make('div');
+    let data=[],busy=false;
+    const button=(label,fn)=>{const b=make('button',label);b.type='button';b.onclick=fn;return b};
+    const request=(action,v={})=>h.callWS({type:'mechmind_live/wifi26',action,...v});
+    const refresh=button(u('refresh'),()=>load());
+    query.type='search';query.placeholder=u('filter');query.setAttribute('aria-label',u('filter'));
+    top.style.cssText='display:flex;align-items:center;gap:10px;flex-wrap:wrap';query.style.cssText='flex:1;min-width:150px';
+    list.style.cssText='max-height:300px;overflow:auto';note.setAttribute('role','status');
+    top.append(query,refresh);root.append(title,make('p',u('desc')),top,note,list);host.append(root);
+    const draw=()=>{
+      list.replaceChildren();let count=0;
+      const normalize=x=>String(x).toLocaleLowerCase().replace(/[. :_-]/g,'');
+      for(const row of data){
+        if(!row.online||!normalize([row.name,row.mac,row.ssid].join(' ')).includes(normalize(query.value)))continue;
+        count++;
+        const line=make('div'),info=make('div'),name=row.name||u('unnamed'),used=row.id&&selected().includes(row.id);
+        line.style.cssText='display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 0;border-bottom:1px solid var(--divider-color,#8884)';
+        info.style.cssText='flex:1 1 190px;overflow-wrap:anywhere';
+        info.append(make('strong',name),make('small',[row.mac.toUpperCase(),row.ssid,u(used?'used':row.status)].filter(Boolean).join(' · ')));
+        line.append(info);
+        if(used)line.append(make('small','✓'));
+        else if(row.id)line.append(button(u('select'),()=>{choose(row,name);draw()}));
+        if(row.status==='disabled')line.append(make('small',u('manual')));
+        else if(row.status!=='active')line.append(button(u(row.status==='available'?'turnon':'connect'),()=>{
+          const confirm=button(u('check'),async()=>{
+            if(busy)return;
+            busy=true;confirm.disabled=refresh.disabled=true;
+            try{
+              const r=await request('activate',{site:row.site,mac:row.mac,confirmed:true});
+              note.textContent=u(r.status==='pending'?'pending':'reload')
+            }catch{note.textContent=T('offline')}
+            finally{busy=false;refresh.disabled=false;line.replaceChildren(info)}
+          });
+          line.replaceChildren(info,make('p',u('warn')),button(T('cancel'),draw),confirm)
+        }));
+        list.append(line)
+      }
+      title.textContent=u('wifi')+' · '+count;
+      if(!count)list.append(make('p',u('none')))
+    };
+    query.oninput=draw;
+    async function load(){
+      if(busy)return;busy=true;refresh.disabled=true;note.textContent=T('loading');
+      try{const r=await request('read');data=r.rows;note.textContent=r.loaded?'':u('fallback');draw()}
+      catch{note.textContent=T('offline')}
+      finally{busy=false;refresh.disabled=false}
+    }
+    load();return draw
+  }
   class Presence15 extends HTMLElement {
     disconnectedCallback(){this.stopLog()}
     connectedCallback(){if(this.data&&!this.parentElement?.hidden)this.openLog()}
@@ -952,17 +1008,22 @@ customElements.define("mechmind-filter-audit",FilterAudit);
         const del=this.button(T('remove'),()=>{arr.splice(arr.indexOf(obj),1);box.remove()});
         return {box,obj,del}
       };
+      const refreshWifi=wifiPicker26(this.h,f,(r,name)=>{
+        d.wifi26[r.id]=r;if(!d.choices.includes(r.id))d.choices.push(r.id);
+        const obj=phone({entity:r.id,name:name.slice(0,60)});
+        obj.name.focus()
+      },()=>this.phones.map(x=>x.entity.value));
       const phones=section('p15phones'),rows=make('div');phones.append(rows);this.phones=[];
       const phone=p=>{
         const {box,obj,del}=addRow(rows,this.phones);
         obj.name=field(box,'p15name',p.name);
         obj.entity=field(box,'p15phone','','select');obj.entity.append(new Option('—',''));
-        for(const id of d.choices)obj.entity.append(new Option(this.h.states[id]?.attributes.friendly_name||id,id));
+        for(const id of d.choices)obj.entity.append(new Option(wifiName26(this.h,id,d),id));
         if(p.entity&&!d.choices.includes(p.entity))obj.entity.append(new Option(p.entity+' · '+T('offline'),p.entity));
         obj.entity.value=p.entity||'';
         obj.plate=field(box,'p15plate',p.plate);obj.plate.required=false;obj.plate.maxLength=16;obj.plate.setAttribute('list',list.id);
         obj.record=field(box,'p16record','','checkbox');obj.record.required=false;obj.record.checked=!!p.record;
-        obj.entity.onchange=()=>{obj.record.checked=false};
+        obj.record.disabled=d.wifi26[p.entity]?.status!=='active';obj.entity.onchange=()=>{obj.record.checked=false;obj.record.disabled=d.wifi26[obj.entity.value]?.status!=='active';refreshWifi()};del.addEventListener('click',refreshWifi);
         box.append(del);return obj
       };
       d.phones.forEach(phone);phones.append(this.button(T('add'),()=>phone({}).name.focus()));
@@ -1098,11 +1159,16 @@ customElements.define("mechmind-filter-audit",FilterAudit);
       if(mode==='devices'){
         form.append(make('p',T('p17help')));
         const list=make('div'),fields=new Map(),add=item=>{
-          const set=make('fieldset'),choices=[['','—'],...this.dev.choices.map(id=>[id,(this.h.states[id]?.attributes.friendly_name||'')+' · '+id])];
+          const set=make('fieldset'),choices=[['','—'],...this.dev.choices.map(id=>[id,wifiName26(this.h,id,this.dev)])];
           if(item.entity&&!this.dev.choices.includes(item.entity))choices.push([item.entity,item.entity+' · '+T('offline')]);
           const label=field(set,'name',item.label),entity=field(set,'p15phone',item.entity,choices);
           fields.set(set,{label,entity});set.append(this.button('remove',()=>{fields.delete(set);set.remove()}));list.append(set);return label;
         };
+        const refreshDevices=wifiPicker26(this.h,form,(r,name)=>{
+          this.dev.wifi26[r.id]=r;if(!this.dev.choices.includes(r.id))this.dev.choices.push(r.id);
+          add({label:name.slice(0,60),entity:r.id}).focus()
+        },()=>Array.from(fields.values(),x=>x.entity.value));
+        list.addEventListener('change',refreshDevices);list.addEventListener('click',e=>{if(e.target.tagName==='BUTTON')refreshDevices()});
         devices.forEach(add);form.append(list,this.button('add',()=>add({}).focus()));
         request=()=>this.h.callWS({type:'mechmind_live/devices17',action:'save',person:row.id,rev:this.dev.rev,
           devices:Array.from(fields.values(),x=>({label:x.label.value.trim(),entity:x.entity.value}))});
@@ -1781,8 +1847,8 @@ customElements.define("mechmind-filter-audit",FilterAudit);
         view=this.views[group]=make("div");view.setAttribute("role","tabpanel");this.r.append(view);
         if(group==='register')view.className='columns16';
         try{
-          if(group==="flow"&&!customElements.get("mechmind-flow-editor8"))await import("/mechmind_live_assets/editor.js?v=02600");
-          if(group==="settings"&&!customElements.get("mechmind-workshop"))await import("/mechmind_live_assets/workshop.js?v=02600");
+          if(group==="flow"&&!customElements.get("mechmind-flow-editor8"))await import("/mechmind_live_assets/editor.js?v=02602");
+          if(group==="settings"&&!customElements.get("mechmind-workshop"))await import("/mechmind_live_assets/workshop.js?v=02602");
           for(const part of ({flow:['flow','sim'],register:['register','gate'],settings:['settings','connections']}[group]||[group])){
             const node=make({watch:"mechmind-watch24",replay:"mechmind-replay19",privacy:"mechmind-privacy18",contacts:"mechmind-contacts17",presence:"mechmind-presence15",portals:"mechmind-portals10",register:"mechmind-register13",gate:"mechmind-gate85",audit:"mechmind-filter-audit",flow:"mechmind-flow-editor8",sim:"mechmind-sim-panel",rules:"mechmind-rules",connections:"mechmind-workshop",settings:"mechmind-settings8"}[part]);
             node.dataset.part=part;node.setAttribute("embedded","");view.append(node);node.hass=this.h;

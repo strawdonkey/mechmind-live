@@ -48,7 +48,10 @@ class Presence(unittest.TestCase):
     def test_admin_only(self):
         handler = PANEL.split('"mechmind_live/presence"',1)[1].split('async def register',1)[0]
         self.assertIn('@websocket_api.require_admin', handler)
-        self.assertIn('entry.platform == "unifi"',handler)
+        self.assertIn('wifi26_choices(hass,registry,',handler)
+        self.assertIn("e.platform!='unifi'",handler)
+        self.assertIn("wifi[phone['entity']]['status']!='active'",handler)
+        self.assertIn('@websocket_api.require_admin',PANEL.split('"mechmind_live/wifi26"',1)[1].split('async def wifi26(',1)[0])
         self.assertIn('msg.get("rev") != data["rev"]',handler)
         for keyword in ('async_publish','async_fire','mqtt','async_call('):
             self.assertNotIn(keyword,handler)

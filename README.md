@@ -7,6 +7,12 @@ The tracking logic has offline tests. The simulator and dashboard have been exer
 
 [Kom igång på svenska](STARTA.md) · [Frigate MQTT](https://docs.frigate.video/integrations/mqtt/) · [License](LICENSE)
 
+## Wi-Fi device picker in 0.26.0
+
+Open **MechMind Admin → Presence & devices** or the device editor for a person. Search the local UniFi list by name or MAC address. The admin view uses the existing HA UniFi integration cache. Eligible clients must be wireless, have a valid associated access point and have been seen within five minutes. Configured SSID filters apply. The picker does not send discovery data to the worker or app. A private address may rotate.
+
+**Add** fills in a form for a client with an existing HA tracker. Save to persist the link. Integration-disabled clients can be linked without presence tracking. Enable an individual tracker explicitly in HA to use presence. For a client without a tracker, **Create HA tracker** asks for explicit confirmation before appending just that client to the integration's client selection. Home Assistant may then record presence and reload the integration. Refresh the list after creation. User-disabled trackers must be enabled in HA first. MechMind movement logging remains a separate opt-in. The picker depends on the local UniFi integration's runtime data. If unavailable, existing HA trackers remain selectable.
+
 ## Movement history in 0.26.0
 
 Upgrade HA and the AI Worker together. This update keeps monitoring in test mode and preserves existing selections. It does not activate cameras, change Frigate, or send alerts.

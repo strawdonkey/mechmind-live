@@ -615,10 +615,8 @@ async def presence(hass, connection, msg):
                 connection.send_result(msg["id"], result)
                 return
             registry = er.async_get(hass)
-            choices = sorted(entry.entity_id for entry in registry.entities.values()
-                             if entry.platform == "unifi" and entry.entity_id.startswith("device_tracker.")
-                             and entry.disabled_by is None and hass.states.get(entry.entity_id) is not None
-                             and hass.states.get(entry.entity_id).attributes.get("source_type") == "router")
+            wifi=wifi26_choices(hass,registry,{p['entity'] for p in data['phones']})
+            choices=sorted(wifi)
             if msg["action"] == "save":
                 if msg.get("rev") != data["rev"]:
                     connection.send_error(msg["id"], "stale", "Reload")
@@ -626,12 +624,13 @@ async def presence(hass, connection, msg):
                 saved = clean_presence(msg.get("fields", {}), choices)
                 for phone, fields in zip(saved["phones"], msg["fields"]["phones"], strict=True):
                     if fields.get("record") is True:
+                        if wifi[phone['entity']]['status']!='active':raise ValueError()
                         phone["record"] = True
                         phone["binding"] = registry.async_get(phone["entity"]).id
                 data = dict(saved, rev=data["rev"] + 1, privacy18=journal.policy,privacyRev=journal.pRev)
                 await store.async_save(data)
                 journal.configure(data)
-            public = dict(data, choices=choices,flags=flags18(journal))
+            public = dict(data, wifi26=wifi, choices=choices,flags=flags18(journal))
             public.pop("privacy18",None)
             public["phones"] = [{k: v for k, v in p.items() if k != "binding"} for p in data["phones"]]
             connection.send_result(msg["id"], public)
@@ -682,9 +681,8 @@ async def devices17(hass, connection, msg):
     store, lock = hass.data[DEVICES17]
     async with lock:
         data = await store.async_load() or {"rev": 0, "links": {}}
-        choices = sorted(entry.entity_id for entry in er.async_get(hass).entities.values()
-                         if entry.platform == "unifi" and entry.entity_id.startswith("device_tracker.")
-                         and entry.disabled_by is None and hass.states.get(entry.entity_id) is not None)
+        wifi=wifi26_choices(hass,er.async_get(hass),{p['entity'] for group in data['links'].values() for p in group})
+        choices=sorted(wifi)
         if msg["action"] == "save":
             if msg.get("rev") != data["rev"]:
                 connection.send_result(msg["id"], {"error":"v122stale"})
@@ -695,7 +693,135 @@ async def devices17(hass, connection, msg):
                 connection.send_result(msg["id"], {"error":"p17invalid"})
                 return
             await store.async_save(data)
-        connection.send_result(msg["id"], dict(data, choices=choices, saved=msg["action"]=="save"))
+        connection.send_result(msg["id"], dict(data, wifi26=wifi, choices=choices, saved=msg["action"]=="save"))
+
+
+# Admin-only, read the local UniFi integration cache. No credentials or MQTT.
+def mac26(value):
+    import re
+    if not isinstance(value,str):return ''
+    m=value.lower().replace('-',':')
+    return m if re.fullmatch('(?:[0-9a-f]{2}:){5}[0-9a-f]{2}',m) else ''
+
+
+def wifi26_catalog(hass,registry,now):
+    rows={}
+    active=set()
+    indexed={}
+    for e in registry.entities.values():
+        if e.platform!='unifi' or not e.entity_id.startswith('device_tracker.'):continue
+        state=hass.states.get(e.entity_id)
+        attrs=state.attributes if state else {}
+        mac=mac26(attrs.get('mac')) or mac26(str(e.unique_id)[-17:])
+        if not mac:continue
+        key=(e.config_entry_id,mac)
+        indexed[key]=e
+        if e.disabled_by is not None or not state or attrs.get('source_type')!='router':continue
+        active.add(e.entity_id)
+        ap=mac26(attrs.get('ap_mac'))
+        rows[key]=dict(site=key[0],mac=mac,name=str(attrs.get('friendly_name') or e.entity_id)[:80],
+                       id=e.entity_id,online=bool(ap and state.state=='home'),status='active',ap=ap)
+    loaded=0
+    for entry in hass.config_entries.async_entries('unifi'):
+        hub=getattr(entry,'runtime_data',None)
+        api=getattr(hub,'api',None)
+        clients=getattr(api,'clients',None)
+        if clients is None:continue
+        loaded+=1
+        infra={mac26(getattr(dev,'mac',None)) for dev in getattr(api,'devices',{}).values()}
+        for mac in infra:
+            key=entry.entry_id,mac
+            rows.pop(key,None)
+        for c in clients.values():
+            mac=mac26(getattr(c,'mac',None))
+            if not mac or mac in infra:continue
+            key=entry.entry_id,mac
+            e=indexed.get(key)
+            if getattr(c,'is_wired',True):
+                rows.pop(key,None)
+                continue
+            ap=mac26(getattr(c,'access_point_mac',None))
+            ssid=str(getattr(c,'essid',None) or '')[:64]
+            allowed=getattr(getattr(hub,'config',None),'option_ssid_filter',())
+            if allowed and ssid not in allowed:
+                rows.pop(key,None)
+                continue
+            seen=getattr(c,'last_seen',None)
+            online=bool(ap and isinstance(seen,(int,float)) and -60<=now-seen<=300)
+            if not online and key not in rows:continue
+            name=str(getattr(c,'name',None) or getattr(c,'hostname',None) or rows.get(key,{}).get('name') or '')[:80]
+            entity=e.entity_id if e and e.entity_id in active else ''
+            status='active' if entity else 'disabled' if e and e.disabled_by is not None else 'new'
+            if e and e.disabled_by=='integration':
+                entity=e.entity_id
+                status='available'
+            rows[key]=dict(site=key[0],mac=mac,name=name,id=entity,online=online,status=status,ap=ap,ssid=ssid)
+    # Do not offer infrastructure trackers just because they also use source_type router.
+    choices=[r for r in rows.values() if r['online'] or r['id'] and r['ap']]
+    return sorted(choices,key=lambda r:(not r['online'],r['name'].casefold(),r['mac'])),loaded
+
+
+def wifi26_choices(hass,registry,old):
+    import time
+    choices={}
+    for e in registry.entities.values():
+        if e.platform!='unifi' or not e.entity_id.startswith('device_tracker.'):continue
+        state=hass.states.get(e.entity_id)
+        attr=state.attributes if state else {}
+        mac=mac26(attr.get('mac')) or mac26(str(e.unique_id)[-17:])
+        if not mac:continue
+        if e.entity_id not in old and (not mac26(str(e.unique_id)[-17:]) or len(e.unique_id)<=17):continue
+        if e.entity_id not in old and (e.disabled_by is not None or not state or attr.get('source_type')!='router'):continue
+        choices[e.entity_id]=dict(mac=mac,name=str(attr.get('friendly_name') or e.original_name or e.entity_id)[:80],
+            status='active' if e.disabled_by is None and state else 'disabled')
+    for row in wifi26_catalog(hass,registry,time.time())[0]:
+        if row['id']:choices[row['id']]=row
+    return choices
+
+
+def wifi26_add(hass,rows,site,mac,registry=None):
+    item=next((r for r in rows if r['site']==site and r['mac']==mac and r['online']),None)
+    if item and item['status']=='available' and registry:
+        e=registry.async_get(item['id'])
+        if (not e or e.disabled_by!='integration' or e.config_entry_id!=site
+            or e.platform!='unifi' or mac26(str(e.unique_id)[-17:])!=mac):return 'reload'
+        registry.async_update_entity(item['id'],disabled_by=None)
+        return 'pending'
+    if not item or item['status']!='new':return 'reload'
+    entry=hass.config_entries.async_get_entry(site)
+    if not entry or entry.domain!='unifi':return 'reload'
+    # Same per-client allowlist as UniFi Network > Create entities from network clients.
+    options=dict(entry.options)
+    old=options.get('client_source',[])
+    if not isinstance(old,(list,tuple)) or mac in old:return 'pending'
+    options['client_source']=[*old,mac]
+    hass.config_entries.async_update_entry(entry,options=options)
+    return 'pending'
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "mechmind_live/wifi26",
+    vol.Required("action"): vol.In(["read","activate"]),
+    vol.Optional("site"): str,
+    vol.Optional("mac"): str,
+    vol.Optional("confirmed"): bool,
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def wifi26(hass,connection,msg):
+    import time
+    from homeassistant.helpers import entity_registry as er
+    registry=er.async_get(hass)
+    rows,loaded=wifi26_catalog(hass,registry,time.time())
+    if msg["action"]=="activate":
+        if msg.get("confirmed") is not True:
+            connection.send_result(msg["id"],{"error":"reload"})
+            return
+        result=wifi26_add(hass,rows,msg.get("site"),msg.get("mac"),registry)
+        log18(hass,connection,"wifi26.activate")
+        connection.send_result(msg["id"],{"status":result})
+        return
+    connection.send_result(msg["id"],dict(rows=rows,loaded=loaded))
 
 
 async def register(hass):
@@ -706,6 +832,7 @@ async def register(hass):
     hass.data[DEVICES17] = (Store(hass, 1, DEVICES17, private=True), asyncio.Lock())
     websocket_api.async_register_command(hass, privacy18)
     websocket_api.async_register_command(hass, devices17)
+    websocket_api.async_register_command(hass, wifi26)
     websocket_api.async_register_command(hass, presence)
     websocket_api.async_register_command(hass, simulator)
     websocket_api.async_register_command(hass, rules)
@@ -723,16 +850,16 @@ async def register(hass):
     await panel_custom.async_register_panel(
         hass, frontend_url_path="mechmind-live", webcomponent_name="mechmind-admin-8",
         sidebar_title="MechMind · Admin", sidebar_icon="mdi:tune-variant",
-        module_url="/mechmind_live_assets/bootstrap.js?v=02600", require_admin=True, embed_iframe=False,
+        module_url="/mechmind_live_assets/bootstrap.js?v=02602", require_admin=True, embed_iframe=False,
     )
     await panel_custom.async_register_panel(
         hass, frontend_url_path="mechmind-workshop", webcomponent_name="mechmind-workshop-8",
         sidebar_title="MechMind · Verkstad", sidebar_icon="mdi:garage-variant",
-        module_url="/mechmind_live_assets/bootstrap.js?v=02600", require_admin=True,
+        module_url="/mechmind_live_assets/bootstrap.js?v=02602", require_admin=True,
         embed_iframe=False,
     )
     await panel_custom.async_register_panel(
         hass, frontend_url_path="mechmind-regler", webcomponent_name="mechmind-rules-8",
-        module_url="/mechmind_live_assets/bootstrap.js?v=02600", require_admin=True,
+        module_url="/mechmind_live_assets/bootstrap.js?v=02602", require_admin=True,
         embed_iframe=False,
     )
