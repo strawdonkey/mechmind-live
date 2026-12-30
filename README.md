@@ -2,10 +2,18 @@
 
 A local Home Assistant integration for workshops. It pairs a Frigate license plate reading with two zone observations from the same camera and track. One crossing produces one local Home Assistant event.
 
-**Experimental pilot · 0.26.0 · Apache 2.0**
+**Experimental pilot · 0.27.0 · Apache 2.0**
 The tracking logic has offline tests. The simulator and dashboard have been exercised in Home Assistant. Live verification with real camera traffic is pending. No MechMind account is required.
 
 [Kom igång på svenska](STARTA.md) · [Frigate MQTT](https://docs.frigate.video/integrations/mqtt/) · [License](LICENSE)
+
+## Person devices in 0.27.0
+
+Open **People & companies → Devices** for a person. Choose a Wi-Fi device and enable presence and movement logging independently for each device. Save once. The existing Presence tab uses the same settings. Linking a new device alone starts no logging. For an existing presence alias, select its original tracker to retain its history, plate and alias.
+
+If a tracker is missing, confirm the activation for that device. Some UniFi installations also require **Create HA tracker** after activation to include the client in the integration. Refresh the list after UniFi reloads. A tracker disabled by the administrator must be re-enabled in HA. The device card shows connection state, current AP when allowed, the last connection in retained history and up to 20 transitions. The device view refreshes every 30 seconds while open. A connection is not proof of a person's location.
+
+Removing a linked device or turning presence off removes its presence assignment and optional plate link after confirmation. It does not disable HA's own tracker or erase HA Recorder data. Existing privacy controls and retention apply. Device links, movement details and MAC addresses stay in Home Assistant. The AI Worker stays on 0.26.0. Back up the integration and HA storage before upgrading, restart HA and reload open admin tabs.
 
 ## Wi-Fi device picker in 0.26.0
 

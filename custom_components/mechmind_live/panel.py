@@ -666,12 +666,70 @@ def change_devices17(data, person, devices, choices):
     return {"rev": data["rev"]+1, "links": links}
 
 
+def sync27(config, previous, devices, name, wifi, registry):
+    """Update just this person's selections. A link alone never starts tracking."""
+    phones = {p["entity"]:dict(p) for p in config["phones"]}
+    old_ids = {d["entity"] for d in previous if d["entity"]}
+    current = {d.get("entity") for d in devices}
+    for key in old_ids-current:
+        phones.pop(key, None)
+    for d in devices:
+        key = d.get("entity")
+        live, record = d.get("presence"), d.get("record")
+        if type(live) is not bool or type(record) is not bool or record and not live:
+            raise ValueError
+        if not live:
+            if key in old_ids:
+                phones.pop(key, None)
+            elif key in phones:
+                # A pre-existing standalone assignment must be adopted before removal.
+                raise ValueError
+            continue
+        if not key:
+            raise ValueError
+        old = phones.get(key)
+        if old and bool(old.get("record")) == record:
+            continue  # Keep the original HA binding even during a temporary outage.
+        phone = dict(old or {"name": name, "entity": key, "plate": ""})
+        if record or not old:
+            entry = registry.async_get(key)
+            if (not entry or entry.platform != "unifi" or entry.disabled_by is not None
+                    or wifi.get(key, {}).get("status") != "active"):
+                raise ValueError
+            if record:
+                phone.update(record=True, binding=entry.id)
+        if not record:
+            phone.pop("record", None)
+            phone.pop("binding", None)
+        phones[key] = phone
+    rows = list(phones.values())
+    if rows == config["phones"]:
+        return config
+    updated = dict(config, phones=rows, rev=config["rev"]+1)
+    clean_presence(updated, set(phones))
+    return updated
+
+
+async def save27(store, data, updated, radio, cfg, next_cfg, journal):
+    await store.async_save(updated)
+    if next_cfg is cfg:
+        return
+    try:
+        await radio.async_save(next_cfg)
+    except Exception:
+        await store.async_save(data)
+        raise
+    journal.configure(next_cfg)
+
+
 @websocket_api.websocket_command({
     vol.Required("type"): "mechmind_live/devices17",
     vol.Required("action"): vol.In(["read", "save"]),
     vol.Optional("rev"): int,
     vol.Optional("person"): str,
     vol.Optional("devices"): list,
+    vol.Optional("presenceRev"): int,
+    vol.Optional("alias"): str,
 })
 @websocket_api.require_admin
 @websocket_api.async_response
@@ -679,20 +737,28 @@ async def devices17(hass, connection, msg):
     from homeassistant.helpers import entity_registry as er
     log18(hass,connection,"devices."+msg["action"])
     store, lock = hass.data[DEVICES17]
-    async with lock:
+    radio, radio_lock = hass.data[PRESENCE_KEY]
+    async with lock, radio_lock:
         data = await store.async_load() or {"rev": 0, "links": {}}
-        wifi=wifi26_choices(hass,er.async_get(hass),{p['entity'] for group in data['links'].values() for p in group})
-        choices=sorted(wifi)
+        cfg = await radio.async_load() or {"rev":0, "window":5, "phones":[], "aps":[]}
+        registry = er.async_get(hass)
+        known = {p['entity'] for group in data['links'].values() for p in group}
+        wifi = wifi26_choices(hass,registry,known | {p["entity"] for p in cfg["phones"]})
+        choices = sorted(wifi)
         if msg["action"] == "save":
-            if msg.get("rev") != data["rev"]:
+            if msg.get("rev") != data["rev"] or msg.get("presenceRev") != cfg["rev"]:
                 connection.send_result(msg["id"], {"error":"v122stale"})
                 return
             try:
-                data = change_devices17(data, msg.get("person", ""), msg["devices"], choices)
+                person, devices = msg["person"], msg["devices"]
+                updated = change_devices17(data, person, devices, choices)
+                next_cfg = sync27(cfg, data["links"].get(person, []), devices,
+                                  msg["alias"], wifi, registry)
             except (KeyError, ValueError):
                 connection.send_result(msg["id"], {"error":"p17invalid"})
                 return
-            await store.async_save(data)
+            await save27(store, data, updated, radio, cfg, next_cfg, hass.data[JOURNAL16])
+            data = updated
         connection.send_result(msg["id"], dict(data, wifi26=wifi, choices=choices, saved=msg["action"]=="save"))
 
 
@@ -752,6 +818,8 @@ def wifi26_catalog(hass,registry,now):
             name=str(getattr(c,'name',None) or getattr(c,'hostname',None) or rows.get(key,{}).get('name') or '')[:80]
             entity=e.entity_id if e and e.entity_id in active else ''
             status='active' if entity else 'disabled' if e and e.disabled_by is not None else 'new'
+            if e and status=='new':
+                entity=e.entity_id
             if e and e.disabled_by=='integration':
                 entity=e.entity_id
                 status='available'
@@ -773,7 +841,7 @@ def wifi26_choices(hass,registry,old):
         if e.entity_id not in old and (not mac26(str(e.unique_id)[-17:]) or len(e.unique_id)<=17):continue
         if e.entity_id not in old and (e.disabled_by is not None or not state or attr.get('source_type')!='router'):continue
         choices[e.entity_id]=dict(mac=mac,name=str(attr.get('friendly_name') or e.original_name or e.entity_id)[:80],
-            status='active' if e.disabled_by is None and state else 'disabled')
+            status='active' if e.disabled_by is None and state and attr.get('source_type')=='router' else 'disabled')
     for row in wifi26_catalog(hass,registry,time.time())[0]:
         if row['id']:choices[row['id']]=row
     return choices
@@ -850,16 +918,16 @@ async def register(hass):
     await panel_custom.async_register_panel(
         hass, frontend_url_path="mechmind-live", webcomponent_name="mechmind-admin-8",
         sidebar_title="MechMind · Admin", sidebar_icon="mdi:tune-variant",
-        module_url="/mechmind_live_assets/bootstrap.js?v=02602", require_admin=True, embed_iframe=False,
+        module_url="/mechmind_live_assets/bootstrap.js?v=02700", require_admin=True, embed_iframe=False,
     )
     await panel_custom.async_register_panel(
         hass, frontend_url_path="mechmind-workshop", webcomponent_name="mechmind-workshop-8",
         sidebar_title="MechMind · Verkstad", sidebar_icon="mdi:garage-variant",
-        module_url="/mechmind_live_assets/bootstrap.js?v=02602", require_admin=True,
+        module_url="/mechmind_live_assets/bootstrap.js?v=02700", require_admin=True,
         embed_iframe=False,
     )
     await panel_custom.async_register_panel(
         hass, frontend_url_path="mechmind-regler", webcomponent_name="mechmind-rules-8",
-        module_url="/mechmind_live_assets/bootstrap.js?v=02602", require_admin=True,
+        module_url="/mechmind_live_assets/bootstrap.js?v=02700", require_admin=True,
         embed_iframe=False,
     )

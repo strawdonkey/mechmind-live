@@ -696,7 +696,7 @@
   "p17company": "Azienda",
   "p17role": "Ruolo",
   "p17devices": "Dispositivi",
-  "p17help": "Associa dispositivi qui. La registrazione resta invariata e si gestisce in Presenza.",
+  "p17help": "Seleziona dispositivo, presenza e registrazione. Il salvataggio aggiorna anche l’elenco delle presenze.",
   "p17linked": "Scollega prima veicoli, dispositivi e persone.",
   "p17invalid": "Verifica il nome e le associazioni del dispositivo.",
   "p17find": "Cerca nome, azienda o dispositivo",
@@ -934,5 +934,15 @@
   "w26fallback": "UniFi list unavailable. Showing known HA trackers.",
   "w26none": "No matching Wi-Fi devices",
   "w26available": "Available to add · presence off",
-  "w26turnon": "Enable in HA"
+  "w26turnon": "Enable in HA",
+  "p16no": "Nessun movimento di veicoli nell’intervallo",
+  "d27live": "Rilevamento presenza",
+  "d27last": "Ultima connessione registrata",
+  "d27history": "Cronologia spostamenti",
+  "d27inactive": "Attiva il rilevamento in HA per scegliere presenza e registrazione.",
+  "d27off": "Attiva il rilevamento presenza per registrare gli spostamenti.",
+  "d27stop": "Il dispositivo verrà rimosso dalle presenze e scollegato da eventuali targhe. Continuare?",
+  "d27blocked": "Registrazione sospesa nelle impostazioni della privacy.",
+  "d27ap": "Punto di accesso attuale",
+  "d27only": "Ultimi 20 spostamenti registrati."
 }

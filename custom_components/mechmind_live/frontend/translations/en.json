@@ -696,7 +696,7 @@
   "p17company": "Company",
   "p17role": "Role",
   "p17devices": "Devices",
-  "p17help": "Link devices here. Recording is managed separately in Presence and is unchanged here.",
+  "p17help": "Choose the device, presence and logging here. Saving also updates Presence & devices.",
   "p17linked": "Unlink vehicles, devices and people first.",
   "p17invalid": "Check the device name and whether it is already linked.",
   "p17find": "Find a name, company or device",
@@ -934,5 +934,15 @@
   "w26fallback": "UniFi list unavailable. Showing known HA trackers.",
   "w26none": "No matching Wi-Fi devices",
   "w26available": "Available to add · presence off",
-  "w26turnon": "Enable in HA"
+  "w26turnon": "Enable in HA",
+  "p16no": "No vehicle movement in the time window",
+  "d27live": "Presence tracking",
+  "d27last": "Last recorded connection",
+  "d27history": "Movement history",
+  "d27inactive": "Enable the HA tracker to select presence and logging.",
+  "d27off": "Select presence tracking to enable movement logging.",
+  "d27stop": "This removes the device from MechMind presence and unlinks any assigned plate. Continue?",
+  "d27blocked": "Logging paused in Privacy & retention.",
+  "d27ap": "Current access point",
+  "d27only": "Showing the latest 20 saved movements."
 }

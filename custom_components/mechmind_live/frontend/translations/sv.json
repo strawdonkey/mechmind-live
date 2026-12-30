@@ -696,7 +696,7 @@
   "p17company": "Företag",
   "p17role": "Roll",
   "p17devices": "Enheter",
-  "p17help": "Här kopplar du enheter till personen. Loggning styrs separat under Närvaro och ändras inte här.",
+  "p17help": "Välj enhet, närvaro och loggning här. Spara för att uppdatera även Närvaro & enheter.",
   "p17linked": "Ta först bort kopplingar till fordon, enheter och personer.",
   "p17invalid": "Kontrollera enhetens namn och att den inte redan är kopplad.",
   "p17find": "Sök namn, företag eller enhet",
@@ -934,5 +934,15 @@
   "w26fallback": "UniFi-listan är inte tillgänglig. Visar kända HA-spårare.",
   "w26none": "Inga matchande Wi-Fi-enheter",
   "w26available": "Klar att lägga till · närvaro av",
-  "w26turnon": "Aktivera i HA"
+  "w26turnon": "Aktivera i HA",
+  "p16no": "Ingen fordonsrörelse inom tidsfönstret",
+  "d27live": "Närvarospårning",
+  "d27last": "Senaste registrerade anslutning",
+  "d27history": "Rörelsehistorik",
+  "d27inactive": "Aktivera HA-spåraren för att välja närvaro och loggning.",
+  "d27off": "Välj närvarospårning för att kunna logga förflyttningar.",
+  "d27stop": "Det här tar bort enheten från MechMinds närvarolista och kopplingen till eventuellt regnummer. Fortsätta?",
+  "d27blocked": "Loggning pausad under Integritet & datalagring.",
+  "d27ap": "Aktuell accesspunkt",
+  "d27only": "Visar de 20 senaste sparade förflyttningarna."
 }

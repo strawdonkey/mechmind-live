@@ -696,7 +696,7 @@
   "p17company": "Entreprise",
   "p17role": "Rôle",
   "p17devices": "Appareils",
-  "p17help": "Associez les appareils ici. La journalisation reste inchangée et se règle dans Présence.",
+  "p17help": "Sélectionnez ici l’appareil, la présence et le journal. L’enregistrement met aussi à jour la liste de présence.",
   "p17linked": "Dissociez les véhicules, appareils et personnes.",
   "p17invalid": "Vérifiez le nom et les associations de cet appareil.",
   "p17find": "Chercher un nom, une entreprise ou un appareil",
@@ -934,5 +934,15 @@
   "w26fallback": "UniFi list unavailable. Showing known HA trackers.",
   "w26none": "No matching Wi-Fi devices",
   "w26available": "Available to add · presence off",
-  "w26turnon": "Enable in HA"
+  "w26turnon": "Enable in HA",
+  "p16no": "Aucun mouvement de véhicule dans cet intervalle",
+  "d27live": "Suivi de présence",
+  "d27last": "Dernière connexion enregistrée",
+  "d27history": "Historique des déplacements",
+  "d27inactive": "Activez le suivi HA pour choisir la présence et le journal.",
+  "d27off": "Activez le suivi de présence pour enregistrer les déplacements.",
+  "d27stop": "L’appareil sera retiré de la liste de présence et dissocié de toute plaque liée. Continuer ?",
+  "d27blocked": "Journal suspendu dans les paramètres de confidentialité.",
+  "d27ap": "Point d’accès actuel",
+  "d27only": "Affichage des 20 derniers déplacements enregistrés."
 }

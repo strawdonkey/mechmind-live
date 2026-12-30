@@ -696,7 +696,7 @@
   "p17company": "Firma",
   "p17role": "Rolle",
   "p17devices": "Geräte",
-  "p17help": "Geräte hier zuordnen. Die Aufzeichnung bleibt unverändert und wird unter Anwesenheit verwaltet.",
+  "p17help": "Gerät, Anwesenheit und Protokollierung hier auswählen. Beim Speichern wird auch die Anwesenheitsliste aktualisiert.",
   "p17linked": "Zuerst Fahrzeuge, Geräte und Personen trennen.",
   "p17invalid": "Gerätenamen und vorhandene Zuordnungen prüfen.",
   "p17find": "Name, Firma oder Gerät suchen",
@@ -934,5 +934,15 @@
   "w26fallback": "UniFi list unavailable. Showing known HA trackers.",
   "w26none": "No matching Wi-Fi devices",
   "w26available": "Available to add · presence off",
-  "w26turnon": "Enable in HA"
+  "w26turnon": "Enable in HA",
+  "p16no": "Keine Fahrzeugbewegung im Zeitfenster",
+  "d27live": "Anwesenheit erfassen",
+  "d27last": "Letzte erfasste Verbindung",
+  "d27history": "Bewegungsverlauf",
+  "d27inactive": "HA-Tracker aktivieren, um Anwesenheit und Protokollierung auszuwählen.",
+  "d27off": "Anwesenheit aktivieren, um Bewegungen zu protokollieren.",
+  "d27stop": "Das Gerät wird aus der Anwesenheitsliste entfernt und die Kennzeichenverknüpfung aufgehoben. Fortfahren?",
+  "d27blocked": "Protokollierung in den Datenschutzeinstellungen pausiert.",
+  "d27ap": "Aktueller Zugangspunkt",
+  "d27only": "Die letzten 20 gespeicherten Bewegungen werden angezeigt."
 }

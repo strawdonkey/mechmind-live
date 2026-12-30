@@ -70,3 +70,12 @@ class Wifi(TestCase):
         self.h.states.get.return_value=NS(attributes={'source_type':'router'},state='home')
         self.assertFalse(ns['wifi26_choices'](self.h,self.reg,set()))
         self.assertEqual(self.read()[0]['status'],'new')
+
+    def test_existing_tracker_needs_client_selection_before_state_exists(self):
+        e=NS(platform='unifi',entity_id='device_tracker.sample',unique_id='site-'+self.c.mac,config_entry_id='site',disabled_by=None)
+        self.reg.entities['x']=e
+        self.h.states.get.return_value=None
+        row=self.read()[0]
+        self.assertEqual((row['id'],row['status']),(e.entity_id,'new'))
+        self.assertEqual(ns['wifi26_add'](self.h,[row],'site',self.c.mac,self.reg),'pending')
+        self.manager.async_update_entry.assert_called_once_with(self.site,options=dict(client_source=['previous',self.c.mac],ignore=True))

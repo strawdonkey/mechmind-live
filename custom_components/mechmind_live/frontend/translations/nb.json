@@ -696,7 +696,7 @@
   "p17company": "Bedrift",
   "p17role": "Rolle",
   "p17devices": "Enheter",
-  "p17help": "Koble til enheter her. Logging er uendret og styres under Tilstedeværelse.",
+  "p17help": "Velg enhet, tilstedeværelse og logging her. Lagring oppdaterer også tilstedeværelseslisten.",
   "p17linked": "Fjern først koblinger til kjøretøy, enheter og personer.",
   "p17invalid": "Kontroller enhetens navn og koblinger.",
   "p17find": "Søk navn, bedrift eller enhet",
@@ -934,5 +934,15 @@
   "w26fallback": "UniFi list unavailable. Showing known HA trackers.",
   "w26none": "No matching Wi-Fi devices",
   "w26available": "Available to add · presence off",
-  "w26turnon": "Enable in HA"
+  "w26turnon": "Enable in HA",
+  "p16no": "Ingen kjøretøybevegelse i tidsvinduet",
+  "d27live": "Tilstedeværelsessporing",
+  "d27last": "Siste registrerte tilkobling",
+  "d27history": "Bevegelseshistorikk",
+  "d27inactive": "Aktiver HA-sporeren for å velge tilstedeværelse og logging.",
+  "d27off": "Velg tilstedeværelsessporing for å logge bevegelser.",
+  "d27stop": "Enheten fjernes fra tilstedeværelseslisten og et eventuelt registreringsnummer kobles fra. Fortsette?",
+  "d27blocked": "Logging satt på pause i personverninnstillingene.",
+  "d27ap": "Gjeldende aksesspunkt",
+  "d27only": "Viser de 20 siste lagrede bevegelsene."
 }

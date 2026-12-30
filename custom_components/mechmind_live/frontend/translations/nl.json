@@ -696,7 +696,7 @@
   "p17company": "Bedrijf",
   "p17role": "Rol",
   "p17devices": "Apparaten",
-  "p17help": "Koppel hier apparaten. Registratie blijft ongewijzigd en wordt beheerd bij Aanwezigheid.",
+  "p17help": "Kies het apparaat, de aanwezigheid en de registratie. Opslaan werkt ook de aanwezigheidslijst bij.",
   "p17linked": "Ontkoppel eerst voertuigen, apparaten en personen.",
   "p17invalid": "Controleer naam en bestaande koppelingen.",
   "p17find": "Zoek naam, bedrijf of apparaat",
@@ -934,5 +934,15 @@
   "w26fallback": "UniFi list unavailable. Showing known HA trackers.",
   "w26none": "No matching Wi-Fi devices",
   "w26available": "Available to add · presence off",
-  "w26turnon": "Enable in HA"
+  "w26turnon": "Enable in HA",
+  "p16no": "Geen voertuigbeweging binnen het tijdvenster",
+  "d27live": "Aanwezigheid volgen",
+  "d27last": "Laatst geregistreerde verbinding",
+  "d27history": "Bewegingsgeschiedenis",
+  "d27inactive": "Activeer de HA-tracker om aanwezigheid en registratie te kiezen.",
+  "d27off": "Schakel aanwezigheid in om bewegingen te registreren.",
+  "d27stop": "Het apparaat verdwijnt uit de aanwezigheidslijst en wordt losgekoppeld van het eventuele kenteken. Doorgaan?",
+  "d27blocked": "Registratie gepauzeerd in de privacyinstellingen.",
+  "d27ap": "Huidig toegangspunt",
+  "d27only": "De laatste 20 geregistreerde bewegingen."
 }
