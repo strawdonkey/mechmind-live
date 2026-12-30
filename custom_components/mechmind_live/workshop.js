@@ -318,6 +318,8 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
           const hint=elem("small","quiet",x.join(" · "));hint.title="Frigate · "+M.date(diag86.at);hint.style.display="block";info.append(hint);
         }
         const edit=button(T("correct"),()=>this.change(row));edit.setAttribute("aria-label",T("correct")+" "+title(row));info.append(edit);
+        const again=button(M.lang==='sv'?'Analysera igen':'Reanalyse',()=>this.reanalyse28(row));
+        again.style.marginLeft='8px';info.append(again);
         entry.append(thumb,info);root.append(entry);targets.push([row,thumb]);
       }
       get(h,this.cfg.revision,"thumbs",{rows:rows.map(r=>({id:r.id,test:!!r.test}))},35000).catch(()=>({})).then(pics=>{
@@ -571,6 +573,69 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
       }
       body.append(button("+ "+T("addCar"),()=>this.change()),elem("div","quiet",T("positions")+" · "+T("remind")+" "+res.review_hours+" h · "+T("noYard")));
       root.replaceChildren(body);
+    }
+    async reanalyse28(r){
+      if(this.editor?.open)return;
+      const tr=(sv,en)=>M.lang==='sv'?sv:en;
+      const dlg=elem('dialog','edit'),body=elem('div','body'),head=elem('header','line');
+      const close=button(T('close')+' ×',()=>dlg.close());
+      head.append(elem('strong','heading',tr('Analysera igen','Reanalyse')+' · '+title(r)),close);
+      const note=elem('p','quiet',tr('Hämtar bilder från Frigate …','Fetching frames from Frigate …'));
+      note.setAttribute('role','status');
+      const current=elem('p','',r.desc||'—'),next=elem('p',''),facts=elem('p','quiet');
+      const keep=button(tr('Behåll nuvarande','Keep current'),()=>dlg.close());
+      const save=button(tr('Ersätt beskrivningen','Replace description'),()=>apply(),'primary');
+      save.disabled=true;
+      const bar=elem('div','line');bar.style.flexWrap='wrap';bar.append(keep,save);
+      body.append(elem('small','quiet',M.date(r.ts)+' · '+(r.test?T('test'):T('historyLog'))),
+        elem('h3','',tr('Nuvarande beskrivning','Current description')),current,
+        elem('h3','',tr('Nytt förslag','New suggestion')),next,facts,note,
+        elem('p','quiet',tr('Ändrar endast texten i fordonsloggen. Riktning, registreringsnummer och redan skickade uppgifter påverkas inte.',
+          'Only the local log text changes. Direction, plate and previous deliveries stay unchanged.')),bar);
+      dlg.append(head,body);this.shadowRoot.append(dlg);this.editor=dlg;
+      dlg.onclose=()=>{dlg.remove();if(this.editor===dlg)this.editor=null;this.key='';this.paint()};
+      dlg.showModal();
+      let ticket='';
+      const call=async action=>{
+        const reply=await this.h.callWS({type:'mechmind_live/rules',action,example:{diagnostic:'reanalysis28',id:r.id,test:!!r.test,ticket}});
+        if(reply.error)throw Error(reply.error);
+        return reply
+      };
+      const failure=e=>{
+        const msg={manual:tr('En manuell anteckning är skyddad.','Manual note protected.'),
+          busy:tr('En annan analys pågår. Försök igen strax.','Another analysis is running. Please retry.'),
+          stale:tr('Posten har ändrats. Öppna den igen.','Record changed. Reopen it.'),
+          expired:tr('Förslaget har gått ut. Starta en ny analys.','Expired. Run again.'),
+          disabled:tr('Lokal bildanalys är inte aktiverad.','Local analysis disabled.'),
+          noMedia:tr('Klippet saknas eller kunde inte analyseras.','Clip unavailable or analysis failed.')};
+        note.textContent=msg[e.message]||tr('Ingen bekräftelse från AI-tjänsten. Kontrollera loggen.','No confirmation. Check the log.');
+        save.disabled=true
+      };
+      const apply=async()=>{
+        save.disabled=keep.disabled=close.disabled=true;
+        try{
+          const reply=await call('save');if(!reply.saved)throw Error();
+          note.textContent=tr('Beskrivningen har ersatts.','Description replaced.');
+          keep.hidden=save.hidden=true
+        }catch(e){failure(e)}finally{close.disabled=keep.disabled=false}
+      };
+      try{
+        ticket=(await call('preview')).ticket;if(!ticket)throw Error();
+        note.textContent=tr('Analyserar bildserien …','Analysing sequence …');
+        for(let i=0;i<100&&dlg.open;i++){
+          await new Promise(resolve=>setTimeout(resolve,1100));
+          if(!dlg.open)return;
+          const d=await call('read');if(d.busy)continue;
+          if(!d.ready||!d.text)throw Error();
+          next.textContent=d.text;
+          facts.textContent=[d.model,d.frames+' '+tr('bilder','frames'),d.seconds+' s',d.evidence].join(' · ');
+          const manual=['manual','edited'].includes(r.authors11?.description)&&!r.reanalysis28;
+          save.disabled=manual||d.text===r.desc;
+          note.textContent=manual?tr('Manuell text är skyddad.','Manual text protected.'):save.disabled?tr('Texten är oförändrad.','Text unchanged.'):tr('Granska förslaget innan du ersätter texten. Förslaget gäller i tio minuter.','Review before replacing. Expires in ten minutes.');
+          return
+        }
+        throw Error('expired')
+      }catch(e){failure(e)}
     }
     async change(r=null){
       if(this.editor?.open)return;

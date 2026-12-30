@@ -216,6 +216,65 @@ class ReviewDelivery(unittest.TestCase):
         self.assertTrue(self.store_profile(self.profile_form(),dict(make='Example',model='Sample',color='red'))['saved'])
         self.assertEqual(w.index.search()['rows'][0]['desc'],description)
 
+    def preview28(self):
+        w=self.w
+        worker=w.Reanalysis28()
+        a=dict(id=self.uid,test=False)
+        with patch.object(w,'OL','local'),patch.object(w,'MODEL','vision'),patch.object(w,'sources25',return_value=[w.CAM]),patch.object(w.threading,'Timer'),patch.object(w.threading,'Thread'):
+            a['ticket']=worker.request(a,'preview')['ticket']
+        worker.pending['result']=dict(ready=True,text='New observation')
+        return worker,a
+
+    def test_reanalysis_preview_compare_and_swap(self):
+        w=self.w
+        worker,a=self.preview28()
+        self.assertEqual(worker.request(a,'read')['text'],'New observation')
+        self.assertEqual(w.index.search()['rows'][0]['desc'],'Van')
+        self.assertIn('error',worker.request(dict(a,test=True),'save'))
+        self.assertIn('error',worker.request(dict(a,ticket='other'),'save'))
+        before=self.v.read(self.uid)
+        self.assertTrue(worker.request(dict(a,text='tampered'),'save')['saved'])
+        self.assertEqual(w.index.search()['rows'][0]['desc'],'New observation')
+        self.assertEqual(before,self.v.read(self.uid))
+        self.assertIn('error',worker.request(a,'save'))
+        self.assertFalse(self.c.messages)
+
+    def test_reanalysis_stale_and_manual(self):
+        worker,a=self.preview28()
+        with self.w.index.db:
+            self.w.index.db.execute("UPDATE events SET record=record||' ' WHERE id=?",(self.uid,))
+        self.assertEqual(worker.request(a,'save')['error'],'stale')
+        worker,a=self.preview28()
+        with self.v.db:
+            item=self.v.read(self.uid)
+            item['note86']='Manual'
+            self.v.save(item)
+        self.assertEqual(worker.request(a,'save')['error'],'manual')
+        self.assertEqual(self.w.index.search()['rows'][0]['desc'],'Manual')
+        worker.expire(a['ticket'])
+        self.assertIn('error',worker.request(a,'read'))
+
+    def test_reanalysis_uses_studio_frames(self):
+        w=self.w
+        worker,a=self.preview28()
+        p=worker.pending
+        p.pop('result')
+        frames=[str(i) for i in range(10)]
+        event=dict(id=self.uid,label='car',camera=w.CAM,start_time=self.t,end_time=self.t+21,has_clip=True)
+        with patch.object(w,'OL','local'),patch.object(w,'MODEL','vision'),patch.object(w,'call',side_effect=[dict(models=[dict(name='vision')]),event]),patch.object(w,'frames25',return_value=frames) as grab,patch.object(w,'compare25',return_value=dict(observation='Leaving',travel='out',evidence='Frames 1-10')) as compare:
+            worker.run(p)
+        grab.assert_called_once_with(w.CAM,w.math.ceil(self.t),12,10)
+        self.assertEqual(compare.call_args.args[0],frames)
+        self.assertEqual(worker.request(a,'read')['text'],'Leaving')
+
+    def test_motion_uses_observed_positions_instead_of_gear_guess(self):
+        w=self.w
+        evidence='Bild 1 visar bilen inne, bild 5 vid porten och bild 10 utanför.'
+        with patch.object(w,'compare25',return_value=dict(observation='Bilen kör framåt.',travel='out',evidence=evidence)):
+            result=w.motion28(['image']*10,12,'sv')
+        self.assertEqual(result['text'],evidence)
+        self.assertEqual(result['travel'],'out')
+
     def test_profile_future(self):
         self.confirm()
         self.tick()

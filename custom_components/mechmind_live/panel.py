@@ -93,7 +93,7 @@ async def rules(hass, connection, msg):
 
     base = "mechmind/live/workshop/v1"
     diagnostic=msg.get("example",{}).get("diagnostic")
-    if diagnostic in ("watch24","people17","registry13","privacy18","subject18","movements16","photo19","recheck19"):
+    if diagnostic in ("watch24","people17","registry13","privacy18","subject18","movements16","photo19","recheck19","reanalysis28"):
         log18(hass,connection,diagnostic+"."+msg["action"])
     if diagnostic=="subject18" and hass.data[JOURNAL16].policy["ownerOnly"] and not connection.user.is_owner:
         connection.send_result(msg["id"],{"error":"owner18"})
