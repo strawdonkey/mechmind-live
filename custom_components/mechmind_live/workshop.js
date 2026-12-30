@@ -168,9 +168,19 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
           if(!d.total)wrap.append(e('p',t('empty')));
           for(const row of d.rows){
             const a=e('article');a.style.setProperty('--tone',['#159b83','#e5b341','#e38039','#e35059'][row.level]);
-            a.append(e('b',[t('level'+row.level),t(row.reason),M.date(row.start,true)].join(' · ')));
+            a.append(e('b',[t('level'+row.level),row.reason==='history'?T('w26history'):t(row.reason),M.date(row.start,true)].join(' · ')));
             a.append(e('div',[t(row.kind),row.camera,row.trail.join(' → '),row.duration+' s',t(row.presence)].join(' · ')));
             a.append(e('small',['Ollama',t(row.ai),row.images?row.images+' × '+t(row.action):'',t('review')].filter(Boolean).join(' · ')));
+            if(row.history26?.length){
+              const hist=e('details'),u=k=>T('w26'+k),summary=row.summary26;
+              hist.append(e('summary',u('title')+' · '+row.history26.length+'/3 · '+u(summary.pattern)));
+              if(summary.gap)hist.append(e('small',u('gap')));
+              for(const part of row.history26){
+                hist.append(e('small',[M.date(part.start,true),part.zone,(part.end-part.start)+' s',
+                  part.error?t(part.error):t(part.action)+' · '+T('w25'+part.travel)].join(' · ')))
+              }
+              a.append(hist)
+            }
             const controls=e('footer');
             for(const value of ['ok','wrong','pending']){
               const b=button(value,()=>this.show({rev:d.rev,id:row.id,version:row.version,mark:value}));
@@ -862,7 +872,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
       `);
       this.shadowRoot.replaceChildren(css,main);
       const menu=elem("ha-menu-button");menu.hass=this.h;
-      title.append(elem("small","muted","MECHMIND LIVE  /  0.25.0"),elem("h2","",edit?T("configure"):f.name));
+      title.append(elem("small","muted","MECHMIND LIVE  /  0.26.0"),elem("h2","",edit?T("configure"):f.name));
       nav.append(menu,title);
       if(!edit || f.name)nav.append(button(edit?T("log"):T("settings"),()=>this.render(!edit)));
       main.append(nav);

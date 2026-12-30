@@ -2,12 +2,22 @@
 
 A local Home Assistant integration for workshops. It pairs a Frigate license plate reading with two zone observations from the same camera and track. One crossing produces one local Home Assistant event.
 
-**Experimental pilot · 0.25.0 · Apache 2.0**
+**Experimental pilot · 0.26.0 · Apache 2.0**
 The tracking logic has offline tests. The simulator and dashboard have been exercised in Home Assistant. Live verification with real camera traffic is pending. No MechMind account is required.
 
 [Kom igång på svenska](STARTA.md) · [Frigate MQTT](https://docs.frigate.video/integrations/mqtt/) · [License](LICENSE)
 
-## AI test studio in 0.25.0
+## Movement history in 0.26.0
+
+Upgrade HA and the AI Worker together. This update keeps monitoring in test mode and preserves existing selections. It does not activate cameras, change Frigate, or send alerts.
+
+In **MechMind Admin → Monitoring → AI test studio**, choose a completed Frigate event. Set **Analysis mode → Movement history**, an offset and a period of 6–90 seconds within the same event. Check the camera description, select a target and preview the frames. A sequence uses 3–10 images, with 8 recommended. The three groups represent the beginning, middle and end. Times are approximate. Intervals up to 36 seconds are sampled consecutively. Longer intervals use three 12-second samples with explicit gaps. Missing footage and skipped jobs are labelled. Try a longer interval if a short recording cannot be decoded.
+
+**Compare A and B** runs up to six sequential inferences on paired samples, checking higher-priority work before each. Each window is judged independently to avoid anchoring. Code compares observed actions and directions without a seventh model call. Inspect the three observations and evidence alongside the summary. Opposite directions require review. Missing material never establishes a crossing. Simulated priority uses peak sampled risk, so unobserved gaps are not dwell time. A manually selected target can differ from the original tracked object. Additional people or cars in view can confuse the model. Check the original recording.
+
+For enabled test monitoring the local journal keeps up to three observations within a rolling 90-second window per camera track, using the existing analysis cadence. Each sample records time, zone, frame count, action, direction or failure. Worker history excludes images and model prose. It follows the existing journal retention policy. The 90-second window limits the time between observations, not how long a journal entry is stored. Multiple observations near cars or conflicting crossings call for review. Tracks are never joined across IDs or cameras. The studio is separate from the monitoring journal and vehicle sync.
+
+## AI test studio
 
 Upgrade HA and the AI Worker together. In **MechMind Admin → Monitoring → AI test studio**, choose the main camera or a saved monitoring camera, a local date and **Load clips**. Direction-only cameras are excluded. The list filters the latest 100 events with clips to completed person and car tracks. A Frigate clip flag does not guarantee that the requested recording still exists.
 
