@@ -927,7 +927,12 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
       const toggle=elem("label","check",T("aiEnable")), ai=elem("input");
       ai.type="checkbox";ai.checked=!!f.ai;toggle.prepend(ai);form.append(toggle);
       g=group(T("analysis"),T("aiEnable"));
-      add(g,"ollama","Ollama URL","http://host:port");add(g,"model",T("model"),"model:tag");add(g,"frames",T("archive"),"≤ TTL",0,365,"0");
+      add(g,"ollama","Ollama URL","http://host:port");add(g,"model",T("model"),"model:tag",undefined,undefined,"qwen3.8:27b");
+      const activeModel=elem("p","quiet","Ollama · —");
+      g.append(activeModel);
+      this.h.callWS({type:"mechmind_live/rules",action:"read",example:{diagnostic:"studio25",mode:"catalog"}})
+        .then(x=>{activeModel.textContent="Ollama · "+(x.model||"—")}).catch(()=>{});
+      add(g,"frames",T("archive"),"≤ TTL",0,365,"0");
       add(g,"focus",T("focus"),"…").maxLength=240;
       const update=()=>{g.parentNode.hidden=g.parentNode.disabled=!ai.checked};
       ai.onchange=update;update();
@@ -945,7 +950,7 @@ const M=globalThis.MechMindI18n8||{t:k=>k,html:k=>k,label:k=>k,date:String,numbe
           for(let i=0;i<10;i++){
             const {services:x}=await read("local8");
             if(!x)throw Error();
-            if(!x.busy){info.textContent=prefix+" · Frigate "+(x.frigate?"✓":"×")+" · Ollama "+(!x.model?"—":x.vision?"✓":"×");return}
+            if(!x.busy){activeModel.textContent="Ollama · "+(x.model||"—");info.textContent=prefix+" · Frigate "+(x.frigate?"✓":"×")+" · Ollama "+(!x.model?"—":x.model+" "+(x.vision?"✓":"×"));return}
             await new Promise(resolve=>setTimeout(resolve,2000));
           }
           info.textContent=prefix+" · "+T("pending90")

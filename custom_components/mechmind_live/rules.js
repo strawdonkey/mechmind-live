@@ -1721,7 +1721,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
       sel.parentElement.style.flex='3';link.target='_blank';link.rel='noopener noreferrer';
       const modeRow=row(body),mode=field(modeRow,u('mode'),[],null),hint=add(body,'small',u('hint'));
       mode.add(new Option(u('single'),'single'));mode.add(new Option(u('multi'),'history'));
-      const opts=row(body),off=field(opts,t('offset'),'number',0,0,86400),len=field(opts,t('length'),'number',12,2,12),n=field(opts,w('frames'),'number',8,3,10);
+      const opts=row(body),off=field(opts,t('offset'),'number',0,0,86400),len=field(opts,t('length'),'number',12,2,12),n=field(opts,w('frames'),'number',10,3,10);
       const strip=add(body,'div','','frames'),context=field(body,t('context'),'textarea',t('scene')),pair=add(body,'div','','pair');
       const A=field(pair,'Prompt A','textarea',t('base')),B=field(pair,'Prompt B','textarea',t('specific'));
       const focusRow=row(body),focus=field(focusRow,t('focus'),[],null);
@@ -1738,7 +1738,7 @@ customElements.define("mechmind-filter-audit",FilterAudit);
         for(const [k,[level,why]] of Object.entries(r.grades))grades[k].textContent=t('grade')+' · '+(!r.scheduled?w('outside'):level===null?u('missing'):w('level'+level)+' · '+(why==='history'?u(why):w(why)))
       };
       inputs.onchange=()=>task(grade);
-      const compare=button(actions,t('compare'),async()=>{
+      const runComparison=async()=>{
         resetResult();status.textContent=t('progress')+' A';
         await call('compare',{context:context.value,A:A.value,B:B.value,lang:M.lang,focus:focus.value});
         result=await wait();
@@ -1767,11 +1767,12 @@ customElements.define("mechmind-filter-audit",FilterAudit);
         }
         if(result.windows)warning.textContent=(result.A.travel!==result.B.travel||result.A.pattern!==result.B.pattern?u('disagree')+' ':'')+u('review');
         await grade();return t('results')+' · '+result.frames+' · '+d.model+' · '+w(result.target||result.kind)
-      },true);
+      };
+      const compare=button(actions,t('compare'),runComparison,true);
       function resetResult(){result=null;version++;warning.textContent='';results.replaceChildren();status.textContent=''}
       function clear(){ticket='';resetResult();strip.replaceChildren();compare.disabled=true}
       button(actions,t('clear'),clear);
-      const prepare=button(opts,t('prepare'),async()=>{
+      const prepareImages=async()=>{
         clear();
         const e=events[sel.selectedIndex];if(!e||+off.value+(+len.value)>e.seconds)throw Error('invalid');
         const history=mode.value==='history';
@@ -1788,6 +1789,11 @@ customElements.define("mechmind-filter-audit",FilterAudit);
           }
         }
         compare.disabled=!d.model;return t('ready')+' · '+prepared.frames
+      };
+      const prepare=button(opts,t('prepare'),prepareImages);
+      const run=button(opts,t('prepare')+' + '+t('compare'),async()=>{
+        await prepareImages();
+        return runComparison()
       },true);
       const choose=()=>{
         const multi=mode.value==='history';
@@ -1795,10 +1801,10 @@ customElements.define("mechmind-filter-audit",FilterAudit);
         len.min=multi?6:2;len.max=multi?90:12;
         len.parentElement.firstChild.textContent=multi?u('span'):t('length');
         simNote.textContent=multi?u('note'):t('simNote');
-        clear();const e=events[sel.selectedIndex];prepare.disabled=!e;link.hidden=!e||!base;
+        clear();const e=events[sel.selectedIndex];prepare.disabled=!e;run.disabled=!e||!d.model;link.hidden=!e||!base;
         if(!e)return;link.href=base+'/api/events/'+encodeURIComponent(e.uid)+'/clip.mp4';
         len.value=Math.min(+len.max,e.seconds);off.value=0;off.max=Math.max(0,e.seconds-Number(len.min));
-        if(multi&&e.seconds<6){prepare.disabled=true;status.textContent=u('short')}
+        if(multi&&e.seconds<6){prepare.disabled=run.disabled=true;status.textContent=u('short')}
       };
       const reset=()=>{events=[];sel.replaceChildren();choose()};
       mode.onchange=sel.onchange=choose;cam.onchange=date.onchange=reset;off.oninput=len.oninput=n.oninput=clear;

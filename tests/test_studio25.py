@@ -19,6 +19,20 @@ class Studio(TestCase):
         self.st.expire=lambda key:None
         self.meta=dict(camera=w.CAM,label='person',id='1730000000.4-random',has_clip=True,start_time=1730000000.4,end_time=1730000015.5)
         self.a=dict(mode='prepare',uid=self.meta['id'],camera=w.CAM,offset=1,length=12,frames=8)
+    def test_vehicle_description_and_model(self):
+        w=self.w
+        text='A vehicle moves past the doorway. '*18
+        imgs=[str(i) for i in range(10)]
+        w.call.return_value={'message':{'content':json.dumps({'beskrivning':text})}}
+        answer=w.ask('Describe',imgs,['beskrivning'])
+        self.assertEqual(answer['beskrivning'],text[:500])
+        body=w.call.call_args.args[1]
+        self.assertEqual(body['model'],w.MODEL)
+        self.assertFalse(body['think'])
+        self.assertEqual(body['messages'][0]['images'],imgs)
+        self.assertEqual(body['options']['num_predict'],640)
+        self.assertEqual(self.st.request(dict(mode='catalog'),'read')['model'],w.MODEL)
+
     def test_isolation(self):
         w=self.w
         imgs=[str(i) for i in range(8)]
@@ -33,6 +47,8 @@ class Studio(TestCase):
         self.assertTrue(r['started'])
         self.assertEqual(w.call.call_count,2)
         for args in w.call.call_args_list:
+            self.assertFalse(args.args[1]['think'])
+            self.assertEqual(args.args[1]['options']['num_predict'],640)
             self.assertEqual(args.args[1]['messages'][0]['images'],imgs)
         a=dict(mode='grade',ticket=token,risk='normal',clock='23:00',day=0,presence='away',visits=1)
         self.assertEqual(self.st.request(a,'read')['grades']['A'][0],1)
