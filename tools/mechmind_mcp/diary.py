@@ -61,6 +61,8 @@ def report(day="", *, path=CACHE, now=None):
     dates = [(first + timedelta(days=i)).isoformat() for i in range(7)]
     if day and day not in dates:
         raise ValueError("Välj ett datum från sjudagarsöversikten")
+    latest = local(data["events"][-1][0]).date().isoformat() if data["events"] else None
+    day = day or latest
     daily = {d: {"in": 0, "ut": 0, "möjliga_dubletter": 0} for d in dates}
     recent = {"in": 0, "ut": 0}
     details = []
@@ -77,7 +79,7 @@ def report(day="", *, path=CACHE, now=None):
                                 möjlig_dublett=duplicate, manuell=manual))
     result = dict(källa="MechMind Live / verified", tidszon=ZONE.key,
                   till=local(end).isoformat(timespec="seconds"), dygn=daily,
-                  senaste_24h=recent, bortvalda_7d=data["excluded"],
+                  senaste_aktiva_dag=latest, senaste_24h=recent, bortvalda_7d=data["excluded"],
                   begränsning="Registrerade passager, ej unika fordon. Noll bevisar inte tom lokal. "
                               "Dagens data är partiella. Drift och historiktäckning är okända.")
     if day:

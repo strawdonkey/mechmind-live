@@ -29,7 +29,9 @@ async def check():
             print(d, counts)
         for d, counts in reversed(list(data["dygn"].items())):
             if counts["in"] + counts["ut"]:
-                timeline = await read({"day": d})
+                if data["senaste_aktiva_dag"] != d or data["datum"] != d:
+                    raise RuntimeError("Incorrect latest active day")
+                timeline = data
                 print("Senaste aktiva dag", d, "utelämnade", timeline["utelämnade"])
                 for p in timeline["passager"]:
                     print(p["tid"], p["riktning"])

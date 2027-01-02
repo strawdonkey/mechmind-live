@@ -14,7 +14,8 @@ server = FastMCP("MechMind Live")
                                         idempotentHint=True, openWorldHint=False))
 def workshop_diary(day: str = "") -> str:
     """Läs registrerade in- och utpassager senaste 24 h och sju kalenderdagar.
-    Utelämna day för sammanställning. Ange YYYY-MM-DD för tidslinje för en dag.
+    Utelämna day för sammanställning med tidslinje för senaste aktiva dagen.
+    Ange YYYY-MM-DD endast för en annan dags tidslinje.
     Inga uppgifter om identitet, bemanning eller specifika arbetsmoment.
     """
     import json

@@ -39,3 +39,13 @@ Ta först bort anslutningen mechmind_live i Odysseus. Kör sedan följande för 
     sudo systemctl daemon-reload
 
 För utveckling kör `python -m unittest -v` och `python smoke_test.py` i katalogen med MCP SDK installerat. Det andra testet använder syntetiska data.
+
+### Automatisk tidslinje
+
+Utan argument returneras även senaste_aktiva_dag och motsvarande tidslinje från samma ögonblicksbild. Om hela veckan är tom är datumet null och tidslinje saknas. Jämför med **Verifiering** för respektive datum i MechMind Live. Den separata sjudagarstabellen kan ha andra antal. Blanda inte dessa mätserier.
+
+För uppdatering från add09c7, kör från denna katalog som vanlig användare. Befintliga filer sparas för återställning.
+
+    bash update.sh
+
+Återanslut MCP-klienten så att Python-processen läser den nya versionen.
