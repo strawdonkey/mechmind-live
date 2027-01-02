@@ -16,13 +16,13 @@ store=$(docker inspect mechmind-live-ai --format '{{range .Mounts}}{{if eq .Dest
 rollback() {
     systemctl disable --now mechmind-diary.timer 2>/dev/null || true
     systemctl stop mechmind-diary.service || true
-    rm -f "$unit.service" "$unit.timer" "$app"/{server,diary,check}.py /run/mechmind-mcp/passages.json
+    rm -f "$unit.service" "$unit.timer" "$app"/{server,diary,check,fleet}.py /run/mechmind-mcp/passages.json
     rmdir "$app" /run/mechmind-mcp 2>/dev/null || true
     systemctl daemon-reload
 }
 trap rollback ERR
 install -d -m 755 "$app"
-install -m 644 server.py diary.py check.py "$app/"
+install -m 644 server.py diary.py check.py fleet.py "$app/"
 install -m 644 mechmind-diary.service "$unit.service"
 echo "BindReadOnlyPaths=$store/vehicles:/run/mechmind-source" >> "$unit.service"
 install -m 644 mechmind-diary.timer "$unit.timer"

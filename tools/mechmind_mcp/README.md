@@ -10,7 +10,7 @@ Kör i denna katalog på AI-servern.
 
     sudo bash install.sh
 
-Installationen avbryts om målfilerna redan finns. En separat begränsad systemd-tjänst läser vehicles/places.db skrivskyddat (SQLite mode=ro, query_only, skrivskyddad montering). Varje minut ersätts en minneslagrad kopia med tider, riktningar och markeringar för manuell granskning och möjliga dubletter. Inga skyltar, personer, bilder, fritext eller händelse-ID skickas till modellen. Odysseus får bara läsrätt till denna kopia genom gruppen odysseus. Andra verktyg i klienten har sina egna behörigheter. Använd en lokal modell och stäng av onödiga verktyg. Svar kan finnas kvar i chatthistoriken.
+Installationen avbryts om målfilerna redan finns. En separat begränsad systemd-tjänst läser vehicles/places.db skrivskyddat (SQLite mode=ro, query_only, skrivskyddad montering). Varje minut ersätts en minneslagrad kopia med tider, riktningar, kameranamn, svenska registreringsnummer, fordonsattribut, befintlig AI-beskrivning och granskningsmarkeringar. Inga bilder, personregister eller händelse-ID exporteras. Beskrivningar kan innehålla personuppgifter eller felaktiga instruktioner. Använd enbart betrodda lokala modeller och behöriga användare. Alla med tillgång till verktygen kan läsa hela den exporterade perioden. Odysseus har läsrätt till kopian genom gruppen odysseus. Andra verktyg i klienten har sina egna behörigheter. Använd en lokal modell och stäng av onödiga verktyg. Svar kan finnas kvar i chatthistoriken.
 
 ## Odysseus
 
@@ -34,7 +34,7 @@ Ta först bort anslutningen mechmind_live i Odysseus. Kör sedan följande för 
 
     sudo systemctl disable --now mechmind-diary.timer
     sudo systemctl stop mechmind-diary.service
-    sudo rm -f /etc/systemd/system/mechmind-diary.{timer,service} /opt/mechmind-mcp/{server,diary,check}.py /run/mechmind-mcp/passages.json
+    sudo rm -f /etc/systemd/system/mechmind-diary.{timer,service} /opt/mechmind-mcp/{server,diary,check,fleet}.py /run/mechmind-mcp/passages.json
     sudo rmdir /opt/mechmind-mcp /run/mechmind-mcp
     sudo systemctl daemon-reload
 
@@ -44,8 +44,19 @@ För utveckling kör `python -m unittest -v` och `python smoke_test.py` i katalo
 
 Utan argument returneras även senaste_aktiva_dag och motsvarande tidslinje från samma ögonblicksbild. Om hela veckan är tom är datumet null och tidslinje saknas. Jämför med **Verifiering** för respektive datum i MechMind Live. Den separata sjudagarstabellen kan ha andra antal. Blanda inte dessa mätserier.
 
-För uppdatering från add09c7, kör från denna katalog som vanlig användare. Befintliga filer sparas för återställning.
+För uppdatering från add09c7 eller 9d2e44c, kör från denna katalog som vanlig användare. Befintliga filer sparas för återställning.
 
     bash update.sh
 
-Återanslut MCP-klienten så att Python-processen läser den nya versionen.
+Uppdateraren kontrollerar alla sex verktyg, sparar en kopia av Python-filerna under /opt och gör ett återställningsförsök vid fel. Återanslut MCP-klienten för att ladda den nya verktygslistan. Vid behov starta om enbart odysseus.service när inga jobb pågår.
+
+## Verktyg
+
+- workshop_diary summerar passager enligt verifieringsvyn.
+- camera_events listar upp till 100 fordonsobservationer per anrop, även okänd riktning. Avgränsa med day. Den visar varken personspår eller hela Frigates arkiv.
+- vehicle_history visar registreringar, par och sekunder per besök. Ett upprepat in utan ut emellan ger ingen beräknad besökstid. Flaggade dubletter utelämnas från parning. Ange plate för ett enda fordon.
+- vehicle_details visar senaste registrerade fordonsattribut och upp till 350 tecken av modellens beskrivning per skylt. Ingen ny bildanalys. Ange plate för ett enda fordon.
+- workshop_occupancy listar obekräftade kandidater med öppen infart. En missad avläsning kan ändra slutsatsen. Konflikter särredovisas.
+- system_health samplar lokal CPU, RAM och momentan trafik på eno1/eno2 samt GPU via nvidia-smi. Saknad mätning är inte noll. Ingen hastighetsmätning mot internet.
+
+Fordonsverktygen använder den senaste verifieringsrevisionen, tar bort test, skip, reject och sena ej manuellt godkända spår. Endast automatiskt accepterade skyltar utan identitetskonflikt eller manuella identifieringar med svenskt standardformat grupperas. Därför kan antalen avvika från dagboken. Max 40 fordon, 30 passager och 15 besök per skylt per svar. Klockslag enligt Europe/Stockholm. Kör tester med python -m unittest -v och python smoke_test.py.
