@@ -27,12 +27,19 @@ async def async_setup(hass, config):
     from .panel import register
 
     await register(hass)
+    from .voice import setup_voice
+    await setup_voice(hass)
     return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if entry.data.get("mode") in ("site", "demo"):
-        return await setup_site(hass, entry)
+        ready = await setup_site(hass, entry)
+        if ready and not hass.data.get("mechmind_live.voice_owner"):
+            hass.data["mechmind_live.voice_owner"] = entry.entry_id
+            entry.async_on_unload(lambda: hass.data.pop("mechmind_live.voice_owner", None))
+            await hass.config_entries.async_forward_entry_setups(entry, ["stt", "conversation"])
+        return ready
     if not await mqtt.async_wait_for_mqtt_client(hass):
         raise ConfigEntryNotReady("Configure MQTT first")
     cfg = entry.data
@@ -73,6 +80,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     entries = hass.config_entries
     platforms = ["sensor", "select", "button"] if entry.data.get("mode") == "demo" else ["sensor"]
+    if hass.data.get("mechmind_live.voice_owner") == entry.entry_id:
+        platforms.extend(["stt", "conversation"])
     if hasattr(entries, "async_unload_platforms_or_raise"):
         await entries.async_unload_platforms_or_raise(entry, platforms)
         return True

@@ -1,0 +1,6 @@
+  - title: Voice
+    path: voice
+    icon: mdi:microphone
+    type: panel
+    cards:
+      - type: custom:mechmind-voice
