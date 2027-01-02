@@ -45,7 +45,7 @@ button.primary,button.hot{color:white;border-color:transparent}.row{margin:8px 0
 <div class="row"><button id="demo" hidden>Testa Whisper med svenskt tal</button></div>
 </section>
 <section><header><h2>To-do · Utkast</h2><button id="add">+ Uppgift</button></header>
-<div id="items"></div><small id="count"></small>
+<button id="previous" hidden>Växla till föregående utkast</button><div id="items"></div><small id="count"></small>
 <p>Inget skickas till MechMindApp. JSON innehåller hela transkriptionen, även om du väljer bort en uppgift.</p>
 <div class="row"><button id="export" class="primary">Ladda ned JSON</button><button id="share">Dela fil</button><button id="preview">Visa JSON</button></div>
 <pre id="json" hidden></pre></section>
@@ -71,6 +71,7 @@ button.primary,button.hot{color:white;border-color:transparent}.row{margin:8px 0
   function route(){
    const q=txt.value.trim(),manual=$('mode').value;
    if(manual!=='auto')return manual;
+   if(/^(?:vad|varför|förklara|beskriv|hur fungerar|vad betyder)\s/i.test(q)&&!hasTraffic(q))return 'ask';
    if(isTask(q))return 'suggest';
    if(hasTraffic(q))return 'today';
    return !q||/^(hur|vad|var|kan|vilk|när|vem|är |finns|beskriv|förklara|berätta|ge |varför|ska |bör |hej)|\?$/i.test(q)?'ask':'suggest'
@@ -105,7 +106,7 @@ button.primary,button.hot{color:white;border-color:transparent}.row{margin:8px 0
   function traffic(q){return run('Läser fordonsloggen',async()=>{report((await ws('today',{text:q})).answer);return 'Fordonslogg'},true)}
   $('traffic').onclick=()=>traffic('');
   $('demo').onclick=()=>run('Whisper tolkar testtal',async()=>{
-   if(!replace())return 'Avbrutet';
+
    const d=await ws('demo');txt.value=base=d.text;kind='demo';recorded=null;$('mode').value='auto';
    report(d.text);return 'Testtal transkriberat. Granska texten och tryck på Skapa To-do';
   },true);
@@ -133,12 +134,20 @@ button.primary,button.hot{color:white;border-color:transparent}.row{margin:8px 0
     $('items').append(card);
    })
   }
-  const replace=()=>!tasks.length||confirm('Ersätt befintliga utkast?');
-  txt.oninput=()=>{hint();report('');info(tasks.length?'Utkastet nedan finns kvar tills du ersätter det.':'')};
+  let previous=null;
+  $('previous').onclick=()=>{
+   if(!previous)return;
+   const old={tasks,meta};({tasks,meta}=previous);previous=old;
+   txt.value=meta.transcript;kind=meta.input_type;recorded=meta.recorded_at;redrawDraft();
+  };
+  function redrawDraft(){draw();hint();report('');info('Återställt utkast. Du kan växla tillbaka.')}
+
+  txt.oninput=()=>{hint();report('');info(tasks.length?'Utkastet finns kvar. Du kan växla tillbaka efter nästa analys.':'')};
   txt.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('send').click()}};
   $('add').onclick=()=>{if(!tasks.length)begin('manual');tasks.push({use:true,data:{}});draw()};
   function show(d,created){
    if(!d.tasks.length){report('Jag hittade ingen uppgift. Välj Fråga AI för ett fritextsvar eller skriv till exempel ”Beställ däck till ABC123”.');return 'Inga nya utkast'}
+   if(tasks.length){previous={tasks,meta};$('previous').hidden=false}
    begin(d.model,created);tasks=d.tasks.map(data=>({use:true,data}));
    const lifts=[...txt.value.matchAll(/\blyft\s+(?:nummer\s+)?(ett|en|två|tre|fyra|fem|sex|sju|åtta|nio|tio|\d{1,2})(?=\s|[.,!?]|$)/gi)];
    const targets=tasks.filter(t=>/\blyft\b/i.test(t.data.title));
@@ -155,7 +164,7 @@ button.primary,button.hot{color:white;border-color:transparent}.row{margin:8px 0
    if(!q){info('Skriv en fråga eller uppgift först.');txt.focus();return}
    run((op==='ask'?'Väntar på svar från ':'Skapar utkast med ')+model,async()=>{
     if(!model)throw Error('Ingen modell tillgänglig. Uppdatera status.');
-    if(op==='suggest'&&!replace())return 'Avbrutet';
+
     const d=await ws(op,{text:q,model});
     if(op==='suggest')return show(d);
     report(d.answer);return 'Svar från '+model;
@@ -163,13 +172,13 @@ button.primary,button.hot{color:white;border-color:transparent}.row{margin:8px 0
   };
   $('latest').onclick=()=>run('Hämtar',async()=>{
    const {draft}=await ws('latest');if(!draft)throw Error('Inget Assist-utkast för ditt konto de senaste 30 minuterna.');
-   if(!replace())return 'Avbrutet';
+
    txt.value=base=draft.text;kind='assist';recorded=null;return show(draft.result,draft.created);
   });
   function upload(file,source,at){
    return run('Whisper tolkar ljudet',async()=>{
     if(!file.size||file.size>25*1024*1024)throw Error('Tom fil eller över 25 MB.');
-    if(!replace())return 'Avbrutet';
+ 
     const d=await post('audio',file);txt.value=base=d.text;kind=source;recorded=at;$('mode').value='auto';report('Granska transkriptionen och skicka.');
     return 'Whisper · '+d.seconds+' s ljud';
    })
