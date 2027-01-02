@@ -55,7 +55,7 @@ def query(data, tool, plate="", day=""):
     info = dict(källa="MechMind Live verified", från=stamp(data["start"]), till=stamp(data["as_of"]),
                 utan_säker_skylt=sum(not r["regnr"] for r in rows))
     if tool == "camera_events":
-        events = [{k:v for k,v in r.items() if k not in ("ts","bil")}
+        events = [{k:v for k,v in r.items() if k not in ("ts","bil","_id")}
                   for r in rows if not day or r["tid"][:10] == day]
         return dict(info, händelser=events[-100:], utelämnade=max(0,len(events)-100))
     groups = {}

@@ -1,6 +1,8 @@
 """One-way projection of MechMind Live 0.27 Verifier statistics, never raw records."""
 import json
 import os
+import re
+import stat
 import sqlite3
 import sys
 import tempfile
@@ -30,9 +32,9 @@ def project(db, now):
         con.execute("PRAGMA query_only=ON")
         con.execute("PRAGMA trusted_schema=OFF")
         rows = con.execute(
-            "SELECT ts,data FROM verified WHERE ts>=? AND ts<=? ORDER BY ts,id LIMIT 20001",
+            "SELECT ts,data,id FROM verified WHERE ts>=? AND ts<=? ORDER BY ts,id LIMIT 20001",
             (start.timestamp(), now))
-        for i, (ts, raw) in enumerate(rows):
+        for i, (ts, raw, uid) in enumerate(rows):
             if i >= 20000:
                 raise ValueError("Too many records, refusing partial results")
             v = json.loads(raw)
@@ -40,7 +42,7 @@ def project(db, now):
             late = (v.get("portal10") or {}).get("grade") == "late"
             if not v.get("test") and v["status"] not in ("reject", "skip") and (
                     not late or v["status"] == "manual"):
-                observations.append(observation(v, ts, direction))
+                observations.append(dict(observation(v, ts, direction), _id=uid))
             if v.get("test") or v["status"] == "reject" or direction not in ("in", "out") or (
                     late and v["status"] != "manual"):
                 excluded += 1
@@ -49,8 +51,45 @@ def project(db, now):
     return dict(as_of=now, start=start.timestamp(), observations=observations, events=events, excluded=excluded)
 
 
+def sync_frames(db, snapshot, folder):
+    """Bounded projection of existing, unexpired worker frames. No root image decoding."""
+    folder.mkdir(mode=0o750,exist_ok=True)
+    keep = set()
+    budget = 32*1024*1024
+    for row in reversed(snapshot["observations"]):
+        uid = row["_id"]
+        if not re.fullmatch(r"[0-9]{9,12}(?:[.][0-9]+)?-[a-zA-Z0-9]{3,30}",uid):
+            continue
+        source = db.parent/"frames"/(uid+".live.json")
+        dest = folder/(uid+".json")
+        try:
+            st = source.lstat()
+            if not stat.S_ISREG(st.st_mode) or st.st_mtime<=snapshot["as_of"] or st.st_size>min(budget,10000000):
+                continue
+            budget -= st.st_size
+            if not dest.exists() or dest.stat().st_mtime_ns != st.st_mtime_ns:
+                with open(os.open(source,os.O_RDONLY|os.O_NOFOLLOW),"rb") as f:
+                    raw = json.loads(f.read(10000001))
+                items = sorted((float(r["sec"]),r["data"]) for r in raw if r["kind"]=="Översikt"
+                               and isinstance(r["data"],str) and len(r["data"])<=1500000)
+                if len(items)<2:
+                    continue
+                with tempfile.NamedTemporaryFile(mode="w",dir=folder,delete=False) as out:
+                    json.dump(dict(expires=st.st_mtime,frames=items[:12]),out)
+                os.chmod(out.name,0o640)
+                os.utime(out.name,ns=(st.st_mtime_ns,st.st_mtime_ns))
+                os.replace(out.name,dest)
+            keep.add(dest)
+        except (OSError,ValueError,KeyError,TypeError):
+            continue
+    for old in folder.glob("*.json"):
+        if old not in keep:
+            old.unlink(missing_ok=True)
+
+
 def publish(db, dest=CACHE):
     snapshot = project(db, time.time())
+    sync_frames(db, snapshot, dest.parent/"images")
     with tempfile.NamedTemporaryFile(mode="w", dir=dest.parent, delete=False) as out:
         json.dump(snapshot, out, allow_nan=False)
     os.chmod(out.name, 0o640)

@@ -7,7 +7,8 @@ import json
 from diary import report, load_snapshot
 from fleet import query, health
 from mcp.server.fastmcp import FastMCP
-from mcp.types import ToolAnnotations
+from mcp.types import ToolAnnotations, ImageContent, TextContent
+from vision import sequence
 
 server = FastMCP("MechMind Live")
 
@@ -56,6 +57,12 @@ def camera_events(day: str = "") -> str:
 def system_health() -> str:
     """Aktuell CPU, RAM, GPU, VRAM och nätverkstrafik på lokal AI-server. Null betyder okänt."""
     return json.dumps(health(), ensure_ascii=False)
+
+
+@reader
+def frigate_sequence(first: str, second: str = "") -> list[TextContent | ImageContent]:
+    """Hämta 2–6 kronologiska Frigatebilder per fordonshändelse. Ange exakt tid från camera_events som first och valfritt second. Läs gul kod visuellt. Gissa inte om bild saknas."""
+    return sequence(load_snapshot(), first, second)
 
 
 if __name__ == "__main__":

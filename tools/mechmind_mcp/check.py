@@ -13,7 +13,7 @@ async def check():
     async with stdio_client(params) as io, ClientSession(*io) as client:
         await client.initialize()
         tools = (await client.list_tools()).tools
-        names = {"workshop_diary","camera_events","vehicle_history","vehicle_details","workshop_occupancy","system_health"}
+        names = {"frigate_sequence","workshop_diary","camera_events","vehicle_history","vehicle_details","workshop_occupancy","system_health"}
         if {t.name for t in tools} != names or any(not t.annotations.readOnlyHint for t in tools):
             raise RuntimeError("Unexpected MCP permissions")
 
@@ -23,12 +23,21 @@ async def check():
                 raise RuntimeError("MCP read failed")
             return json.loads(result.content[0].text)
 
-        for name in sorted(names - {"workshop_diary"}):
+        for name in sorted(names - {"workshop_diary","frigate_sequence"}):
             result = await read({}, name)
             if name == "system_health":
                 print(name, result)
             else:
                 print(name, len(result.get("fordon", result.get("händelser", []))))
+        if "--synthetic" in sys.argv:
+            rows = (await read({}, "camera_events"))["händelser"]
+            assert all("_id" not in r for r in rows)
+            args = {"first":rows[1]["tid"],"second":rows[2]["tid"]}
+            result = await client.call_tool("frigate_sequence",args)
+            assert not result.isError, result.content[0].text[:200]
+            assert [r.type for r in result.content]==["text","image","text","image"]
+            assert all(r.mimeType=="image/jpeg" for r in result.content[1::2])
+            print("2 x JPEG OK")
         data = await read({})
         print("MCP OK · workshop_diary · readOnlyHint=true")
         print(data["till"], "24h", data["senaste_24h"])
