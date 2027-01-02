@@ -76,3 +76,9 @@ Kör python -m unittest -v och python smoke_test.py för lokala tester. Kontroll
     sudo -u odysseus -H /ai/odysseus-native/venv/bin/python -I /opt/mechmind-mcp/probe.py "TID1" "TID2"
 
 Starta om odysseus.service efter godkänd uppdatering för att ladda det sjunde verktyget.
+
+### Felsökning av bildöverföring i Ollama
+
+Om Odysseus får HTTP 400 efter ett lyckat MCP-anrop kan man med compare_ollama.py låta samma lokala verktyg skapa två bildark och skicka dem direkt till Ollamas /api/chat med qwen3.8:27b. Kör enbart när den lokala modellen finns installerad, GPU är ledig och inga andra jobb använder modellen. Diagnosen läser inga externa URL:er och ber Ollama ladda ur modellen efter svaret. Det här är ett separat test utan Odysseus. Jämför bild_id och visuella koder, inte genereringshastigheter.
+
+    sudo -u odysseus -H /ai/odysseus-native/venv/bin/python -I - "TID1" "TID2" < compare_ollama.py
