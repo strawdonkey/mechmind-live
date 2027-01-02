@@ -43,7 +43,7 @@ class TestFlows(unittest.TestCase):
 
     def test_two_vehicles(self):
         self.simulate(3)
-        self.assertEqual(set(self.s.flow.vehicles), {"ABC123", "DWA12A"})
+        self.assertEqual(set(self.s.flow.vehicles), {"ABC123", "TST12X"})
         self.assertEqual(self.s.flow.counts["confirmed"], 2)
 
     def test_time_and_unreadable(self):

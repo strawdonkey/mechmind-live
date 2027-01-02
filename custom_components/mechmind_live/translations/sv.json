@@ -2,14 +2,14 @@
   "config": {
     "step": {
       "single": {
-        "title": "MechMind Live – lägg till en passage",
-        "description": "Välj en Frigate-kamera där samma fordon kan följas genom två zoner. Om du delar registreringsnumret kan det sparas av Home Assistant och andra integrationer.",
+        "title": "MechMind Live · Lägg till passage",
+        "description": "Välj en Frigate-kamera som följer samma fordon genom två zoner. Delade regnummer kan sparas av HA och andra integrationer.",
         "data": {
           "prefix": "MQTT-prefix",
           "camera": "Kamerans namn i Frigate",
           "outside": "Yttre zon",
           "inside": "Inre zon",
-          "include_plate": "Inkludera registreringsnummer i lokala HA-händelser"
+          "include_plate": "Inkludera regnummer i lokala HA-händelser"
         }
       },
       "user": {
@@ -22,34 +22,34 @@
       },
       "site": {
         "title": "MQTT",
+        "description": "Öppna MechMind · Admin → Flöden. MQTT startar när kartan sparas.",
         "data": {
-          "name": "Anläggning",
+          "name": "Anläggningens namn",
           "prefix": "MQTT-prefix",
-          "include_plate": "Inkludera registreringsnummer i lokala HA-händelser"
-        },
-        "description": "Efter registrering, öppna MechMind · Flöden i sidomenyn. MQTT aktiveras först när du sparar en karta."
+          "include_plate": "Inkludera regnummer i lokala HA-händelser"
+        }
       }
     },
     "error": {
-      "invalid_names": "Ange två olika zoner. Använd A–Z, a–z, siffror, bindestreck eller understreck. Prefixet kan även ha flera nivåer.",
-      "invalid_map": "Kontrollera kameror, zoner, bekräftelsekrav och tider i kartan."
+      "invalid_names": "Välj olika zoner. Använd A–Z, siffror, bindestreck eller understreck.",
+      "invalid_map": "Kontrollera kameror, zoner, bekräftelser och tider."
     },
     "abort": {
-      "already_configured": "Kameran finns redan för det här prefixet."
+      "already_configured": "Redan konfigurerad."
     }
   },
   "options": {
     "step": {
       "init": {
         "title": "Flödeskarta",
-        "description": "[Öppna grafisk flödeskarta](/mechmind-live). Fältet nedan är för avancerad import. Spara bara om du vill ersätta kartan och nollställa positioner.",
+        "description": "[Öppna kartan](/mechmind-live). Avancerad import ersätter kartan och nollställer positioner.",
         "data": {
           "layout": "Karta"
         }
       }
     },
     "error": {
-      "invalid_map": "Kontrollera kameror, zoner, bekräftelsekrav och tider i kartan."
+      "invalid_map": "Kontrollera kameror, zoner, bekräftelser och tider."
     },
     "abort": {
       "single": "Lägg till kameran igen för att ändra zoner."

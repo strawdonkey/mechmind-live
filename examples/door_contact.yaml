@@ -1,0 +1,30 @@
+blueprint:
+  name: MechMind Live · Door contact
+  description: Send an opening signal as context. No commands to the door.
+  domain: automation
+  input:
+    contact:
+      name: Door open sensor
+      selector:
+        entity:
+          domain: binary_sensor
+    topic:
+      name: Worker contact topic
+      default: mechmind/live/workshop/v1/contact
+      selector:
+        text: {}
+triggers:
+  - trigger: state
+    entity_id: !input contact
+    from: "off"
+    to: "on"
+actions:
+  - action: mqtt.publish
+    data:
+      topic: !input topic
+      payload: "{{ trigger.entity_id }}"
+      qos: 0
+      retain: false
+mode: single
+trace:
+  stored_traces: 0

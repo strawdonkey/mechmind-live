@@ -1,0 +1,58 @@
+{
+  "config": {
+    "step": {
+      "single": {
+        "title": "MechMind Live · Ajouter un passage",
+        "description": "Choisissez une caméra Frigate couvrant deux zones. HA et les intégrations peuvent stocker les plaques partagées.",
+        "data": {
+          "prefix": "Préfixe MQTT",
+          "camera": "Nom de caméra Frigate",
+          "outside": "Zone extérieure",
+          "inside": "Zone intérieure",
+          "include_plate": "Inclure la plaque dans les événements HA locaux"
+        }
+      },
+      "user": {
+        "title": "MechMind Live",
+        "menu_options": {
+          "demo": "Simulateur · 9 caméras de test",
+          "site": "Site · plusieurs caméras via MQTT",
+          "single": "Une caméra · deux zones"
+        }
+      },
+      "site": {
+        "title": "MQTT",
+        "description": "Ouvrez MechMind · Admin → Flux. MQTT démarre à l’enregistrement de la carte.",
+        "data": {
+          "name": "Nom du site",
+          "prefix": "Préfixe MQTT",
+          "include_plate": "Inclure la plaque dans les événements HA locaux"
+        }
+      }
+    },
+    "error": {
+      "invalid_names": "Zones distinctes. Utilisez A–Z, chiffres, tirets ou tirets bas.",
+      "invalid_map": "Vérifiez caméras, zones, confirmations et délais."
+    },
+    "abort": {
+      "already_configured": "Déjà configuré."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Carte des flux",
+        "description": "[Ouvrir la carte](/mechmind-live). L’import remplace la carte et réinitialise les positions.",
+        "data": {
+          "layout": "Carte"
+        }
+      }
+    },
+    "error": {
+      "invalid_map": "Vérifiez caméras, zones, confirmations et délais."
+    },
+    "abort": {
+      "single": "Ajoutez à nouveau la caméra pour modifier les zones."
+    }
+  }
+}

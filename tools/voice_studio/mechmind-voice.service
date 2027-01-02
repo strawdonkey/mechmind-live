@@ -1,0 +1,29 @@
+[Unit]
+Description=MechMind Voice Teststudio
+After=network-online.target ollama.service
+Wants=network-online.target
+RequiresMountsFor=/ai/mechmind-voice
+
+[Service]
+User=mmvoice
+Group=mmvoice
+WorkingDirectory=/opt/mechmind-voice
+EnvironmentFile=/etc/mechmind-voice/config
+Environment=HOME=/ai/mechmind-voice/state HF_HOME=/ai/mechmind-voice/state/hf HF_HUB_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1
+ExecStart=/ai/mechmind-voice/venv/bin/python -B -m uvicorn app:app --no-proxy-headers --no-access-log --host ${VOICE_IP} --port 7443 --ssl-keyfile /etc/mechmind-voice/server.key --ssl-certfile /etc/mechmind-voice/server.crt --limit-concurrency 12
+Restart=on-failure
+RestartSec=8
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+UMask=0077
+MemoryMax=12G
+LimitCORE=0
+Nice=5
+[Install]
+WantedBy=multi-user.target

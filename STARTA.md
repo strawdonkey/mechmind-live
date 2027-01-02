@@ -1,4 +1,10 @@
-# MechMind Live 0.3 · flera kameror
+# MechMind Live 0.12.0
+
+[English installation guide — Home Assistant, Frigate, MQTT and optional local AI](INSTALL.md)
+
+**[Öppna företagsmallen för verkstad](VERKSTAD.md)** för manuell placering, rättelser, Frigate, lokal logg och valfri bildanalys. Den här guiden beskriver den separata flödesredigeraren och simulatorn.
+
+## Flera kameror
 
 I Home Assistant, öppna **Inställningar → Enheter och tjänster → Lägg till integration → MechMind Live**. Välj **Flödessimulator**. Öppna enheten **MechMind Live TEST**.
 
@@ -11,7 +17,7 @@ Simuleringen körs i minnet med virtuella tider. Den skickar inga styrkommandon.
 
 ## Rita anläggningen i Home Assistant
 
-Öppna **MechMind · Flöden** i sidomenyn som administratör. Välj rätt simulator eller MQTT-anläggning. Efter en uppdatering kan webbläsaren behöva laddas om. En äldre post för en enskild kamera använder fortfarande sina två zoner separat.
+Öppna **MechMind · Admin → Flöden** i sidomenyn som administratör. Välj rätt simulator eller MQTT-anläggning. Efter en uppdatering kan webbläsaren behöva laddas om. En äldre post för en enskild kamera använder fortfarande sina två zoner separat.
 
 1. Utgå från nuvarande karta eller välj **Börja med tom karta**. Ändringar ligger i fliken tills du väljer **Spara karta**. **Ångra allt** hämtar den senast sparade kartan.
 2. Skapa **områden** som Utomhus och Verkstad. Lägg till **platser** som Port 1 ute och Port 1 inne. ID använder A–Z, siffror, bindestreck eller understreck. Visningsnamn får innehålla svenska tecken. Dra korten till önskat läge.

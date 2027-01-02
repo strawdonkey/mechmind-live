@@ -1,0 +1,25 @@
+[Unit]
+Description=Read-only MechMind Live vehicle diary projection
+After=docker.service
+
+[Service]
+Type=oneshot
+User=root
+Group=odysseus
+UMask=0027
+RuntimeDirectory=mechmind-mcp
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+ExecStart=/usr/bin/python3 -IB /opt/mechmind-mcp/diary.py /run/mechmind-source/places.db
+TimeoutStartSec=25
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateNetwork=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+RestrictAddressFamilies=AF_UNIX

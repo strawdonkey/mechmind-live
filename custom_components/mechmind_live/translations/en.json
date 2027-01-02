@@ -2,14 +2,14 @@
   "config": {
     "step": {
       "single": {
-        "title": "MechMind Live – add a crossing",
-        "description": "Choose a Frigate camera tracking vehicles through both zones. If enabled, plates in local events may be stored by Home Assistant and other integrations.",
+        "title": "MechMind Live · Add a crossing",
+        "description": "Choose a Frigate camera tracking vehicles through two zones. Shared plates may be stored by HA and other integrations.",
         "data": {
           "prefix": "MQTT prefix",
           "camera": "Frigate camera name",
           "outside": "Outside zone",
           "inside": "Inside zone",
-          "include_plate": "Include the plate in local HA events"
+          "include_plate": "Include plate in local HA events"
         }
       },
       "user": {
@@ -22,34 +22,34 @@
       },
       "site": {
         "title": "MQTT",
+        "description": "Open MechMind · Admin → Flows. MQTT starts when you save the map.",
         "data": {
           "name": "Site name",
           "prefix": "MQTT prefix",
-          "include_plate": "Include the plate in local HA events"
-        },
-        "description": "Open MechMind · Flöden in the sidebar after setup. MQTT starts when you save a map."
+          "include_plate": "Include plate in local HA events"
+        }
       }
     },
     "error": {
-      "invalid_names": "Use distinct zones. Use letters A–Z, numbers, hyphens or underscores. The prefix also accepts multiple levels.",
-      "invalid_map": "Check cameras, zones, required confirmations and time windows."
+      "invalid_names": "Use distinct zones. Use A–Z, digits, hyphens or underscores.",
+      "invalid_map": "Check cameras, zones, confirmations and times."
     },
     "abort": {
-      "already_configured": "This camera and prefix are already configured."
+      "already_configured": "Already configured."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Site layout",
-        "description": "[Open visual editor](/mechmind-live). The field below is for advanced imports. Saving replaces the map and resets positions.",
+        "title": "Flow map",
+        "description": "[Open map](/mechmind-live). Advanced import replaces the map and resets positions.",
         "data": {
-          "layout": "Layout"
+          "layout": "Map"
         }
       }
     },
     "error": {
-      "invalid_map": "Check cameras, zones, required confirmations and time windows."
+      "invalid_map": "Check cameras, zones, confirmations and times."
     },
     "abort": {
       "single": "Add the camera again to change zones."

@@ -1,0 +1,58 @@
+{
+  "config": {
+    "step": {
+      "single": {
+        "title": "MechMind Live · Lisää kulku",
+        "description": "Valitse kahden vyöhykkeen Frigate-kamera. HA ja muut integraatiot voivat tallentaa jaetut tunnukset.",
+        "data": {
+          "prefix": "MQTT-etuliite",
+          "camera": "Kameran nimi Frigatessa",
+          "outside": "Ulkovyöhyke",
+          "inside": "Sisävyöhyke",
+          "include_plate": "Lisää tunnus paikallisiin HA-tapahtumiin"
+        }
+      },
+      "user": {
+        "title": "MechMind Live",
+        "menu_options": {
+          "demo": "Simulaattori · 9 testikameraa",
+          "site": "Toimipaikka · useita MQTT-kameroita",
+          "single": "Yksi kamera · kaksi vyöhykettä"
+        }
+      },
+      "site": {
+        "title": "MQTT",
+        "description": "Avaa MechMind · Admin → Kulut. MQTT alkaa kartan tallennuksesta.",
+        "data": {
+          "name": "Toimipaikan nimi",
+          "prefix": "MQTT-etuliite",
+          "include_plate": "Lisää tunnus paikallisiin HA-tapahtumiin"
+        }
+      }
+    },
+    "error": {
+      "invalid_names": "Valitse eri vyöhykkeet. Käytä A–Z, numeroita, yhdys- tai alaviivoja.",
+      "invalid_map": "Tarkista kamerat, vyöhykkeet, vahvistukset ja ajat."
+    },
+    "abort": {
+      "already_configured": "Jo määritetty."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Kulkukartta",
+        "description": "[Avaa kartta](/mechmind-live). Tuonti korvaa kartan ja nollaa sijainnit.",
+        "data": {
+          "layout": "Kartta"
+        }
+      }
+    },
+    "error": {
+      "invalid_map": "Tarkista kamerat, vyöhykkeet, vahvistukset ja ajat."
+    },
+    "abort": {
+      "single": "Lisää kamera uudelleen vaihtaaksesi vyöhykkeet."
+    }
+  }
+}

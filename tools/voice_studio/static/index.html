@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#102d2b">
+<title>MechMind Voice · Teststudio</title>
+<link rel="stylesheet" href="/static/voice.css"><script src="/static/voice.js" defer></script>
+</head>
+<body>
+<header><div class="bar"><strong><svg viewBox="0 0 32 28" aria-hidden="true"><path d="M3 11v6m6-12v18m7-21v24m7-19v14m6-10v6"/></svg> MechMind <em>Voice</em></strong><span id="health">Ansluter…</span></div></header>
+<main>
+<div class="intro"><div><small>TESTSTUDIO &nbsp; / &nbsp; VERKSTAD</small><h1>Verkstadsrundan</h1></div><button id="reset" class="quiet">Börja om</button></div>
+<div class="grid">
+<section>
+<h2><b>1</b> Spela in eller skriv</h2>
+<div class="recorder">
+<button id="record" aria-label="Starta inspelning"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="11" y="3" width="10" height="17" rx="5"/><path d="M6 14a10 10 0 0 0 20 0M16 24v5m-5 0h10"/></svg><i></i></button>
+<strong id="recordText">Tryck för att spela in</strong>
+<span id="clock">00:00</span>
+<p>Whisper large-v3 · Svenska · Högst 5 min</p>
+<button class="sub" id="upload">Välj ljudfil</button>
+<input hidden id="file" type="file" accept="audio/*,.m4a,.webm,.mp4,.ogg,.wav,.mp3,.aac,.flac">
+</div>
+<audio id="preview" controls hidden></audio>
+<div id="audioInfo" hidden><span id="soundLabel"></span><button class="link" id="retry">Tolka ljud igen</button></div>
+<div class="row"><label for="text">Transkribering</label><button id="sample" class="link">Prova exempel</button></div>
+<textarea id="text" rows="6" placeholder="Säg eller skriv t.ex. ”ABC 123, beställ däck. Påminn Tim att kontrollera lyft två.”"></textarea>
+<div class="row"><span id="count">0 / 6 000</span><span id="elapsed"></span></div>
+<label for="model">Lokal modell</label>
+<select id="model"><option value="">Kontrollerar Ollama…</option></select>
+<button class="primary" id="analyze" disabled>Skapa förslag →</button>
+<p id="info" role="status" aria-live="polite"></p>
+</section>
+<section id="results">
+<h2><b>2</b> Granska To-do <span id="n"></span></h2>
+<p>Välj uppgifter, rätta uppgifter som blivit fel och lämna ärendet tomt om du vill koppla det senare.</p>
+<div id="tabs"></div>
+<div id="empty">
+<svg viewBox="0 0 80 80" aria-hidden="true"><rect x="15" y="12" width="50" height="56" rx="8"/><path d="m25 29 4 4 7-9m5 5h14m-30 15 4 4 7-9m5 5h14M25 57h30"/></svg>
+<h3>Här hamnar dina förslag</h3>
+<p>En inspelning kan ge flera uppgifter. Du kan också lägga till en egen.</p>
+</div>
+<div id="cards"></div>
+<button class="sub" id="add">＋ Lägg till uppgift</button>
+<div id="export" hidden>
+<h2><b>3</b> Exportera utkast</h2>
+<p id="notice"></p>
+<button class="primary" id="download">Ladda ned JSON</button>
+<div class="actions"><button id="share" class="sub">Dela fil</button><button id="copy" class="sub">Kopiera JSON</button></div>
+<details><summary>Förhandsvisa JSON</summary><pre id="json"></pre></details>
+<p id="exportInfo" role="status"></p>
+</div>
+</section>
+</div>
+<footer>Endast utkast. Inga bokningar görs och inget skickas till MechMindApp. Ljudet bearbetas lokalt. Ladda ned innan du lämnar sidan.</footer>
+</main></body></html>

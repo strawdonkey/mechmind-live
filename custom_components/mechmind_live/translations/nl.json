@@ -1,0 +1,58 @@
+{
+  "config": {
+    "step": {
+      "single": {
+        "title": "MechMind Live · Passage toevoegen",
+        "description": "Kies een Frigate-camera voor twee zones. HA en andere integraties kunnen gedeelde kentekens opslaan.",
+        "data": {
+          "prefix": "MQTT-voorvoegsel",
+          "camera": "Cameranaam in Frigate",
+          "outside": "Buitenzone",
+          "inside": "Binnenzone",
+          "include_plate": "Kenteken in lokale HA-gebeurtenissen opnemen"
+        }
+      },
+      "user": {
+        "title": "MechMind Live",
+        "menu_options": {
+          "demo": "Simulator · 9 testcamera’s",
+          "site": "Vestiging · meerdere camera’s via MQTT",
+          "single": "Eén camera · twee zones"
+        }
+      },
+      "site": {
+        "title": "MQTT",
+        "description": "Open MechMind · Admin → Stromen. MQTT start na het opslaan van de kaart.",
+        "data": {
+          "name": "Naam vestiging",
+          "prefix": "MQTT-voorvoegsel",
+          "include_plate": "Kenteken in lokale HA-gebeurtenissen opnemen"
+        }
+      }
+    },
+    "error": {
+      "invalid_names": "Kies verschillende zones. Gebruik A–Z, cijfers, streepjes of underscores.",
+      "invalid_map": "Controleer camera’s, zones, bevestigingen en tijden."
+    },
+    "abort": {
+      "already_configured": "Al ingesteld."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Stromenkaart",
+        "description": "[Kaart openen](/mechmind-live). Import vervangt de kaart en wist posities.",
+        "data": {
+          "layout": "Kaart"
+        }
+      }
+    },
+    "error": {
+      "invalid_map": "Controleer camera’s, zones, bevestigingen en tijden."
+    },
+    "abort": {
+      "single": "Voeg de camera opnieuw toe om zones te wijzigen."
+    }
+  }
+}

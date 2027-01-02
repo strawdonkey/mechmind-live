@@ -1,0 +1,58 @@
+{
+  "config": {
+    "step": {
+      "single": {
+        "title": "MechMind Live · Durchfahrt hinzufügen",
+        "description": "Frigate-Kamera für zwei Zonen wählen. HA und andere Integrationen können geteilte Kennzeichen speichern.",
+        "data": {
+          "prefix": "MQTT-Präfix",
+          "camera": "Kameraname in Frigate",
+          "outside": "Äußere Zone",
+          "inside": "Innere Zone",
+          "include_plate": "Kennzeichen in lokalen HA-Ereignissen teilen"
+        }
+      },
+      "user": {
+        "title": "MechMind Live",
+        "menu_options": {
+          "demo": "Simulator · 9 Testkameras",
+          "site": "Anlage · mehrere Kameras über MQTT",
+          "single": "Eine Kamera · zwei Zonen"
+        }
+      },
+      "site": {
+        "title": "MQTT",
+        "description": "MechMind · Admin → Abläufe öffnen. MQTT startet beim Speichern der Karte.",
+        "data": {
+          "name": "Anlagenname",
+          "prefix": "MQTT-Präfix",
+          "include_plate": "Kennzeichen in lokalen HA-Ereignissen teilen"
+        }
+      }
+    },
+    "error": {
+      "invalid_names": "Unterschiedliche Zonen wählen. A–Z, Ziffern, Bindestrich oder Unterstrich.",
+      "invalid_map": "Kameras, Zonen, Bestätigungen und Zeiten prüfen."
+    },
+    "abort": {
+      "already_configured": "Bereits eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Ablaufkarte",
+        "description": "[Karte öffnen](/mechmind-live). Import ersetzt die Karte und setzt Standorte zurück.",
+        "data": {
+          "layout": "Karte"
+        }
+      }
+    },
+    "error": {
+      "invalid_map": "Kameras, Zonen, Bestätigungen und Zeiten prüfen."
+    },
+    "abort": {
+      "single": "Kamera erneut hinzufügen, um Zonen zu ändern."
+    }
+  }
+}
