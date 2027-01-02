@@ -62,3 +62,14 @@ class VoiceTests(unittest.TestCase):
         with patch.object(app.subprocess,"check_output",return_value="/bin/llama-server"):
             with self.assertRaises(app.HTTPException) as exc:app.gpu_check()
             self.assertEqual(exc.exception.status_code,409)
+
+class ChatTests(unittest.TestCase):
+    setUp = VoiceTests.setUp
+    def test_chat(self):
+        with patch.object(app,"available",return_value=[app.MODELS[0]]), patch.object(app,"gpu_check"), patch.object(app.httpx,"Client") as http:
+            post=http.return_value.__enter__.return_value.post
+            post.return_value.json.return_value={"message":{"content":"Test."}}
+            answer=self.c.post("/api/ask",json={"text":"Test","model":app.MODELS[0]})
+            self.assertEqual(answer.json()["answer"],"Test.")
+            self.assertNotIn("format",post.call_args.kwargs["json"])
+            self.assertEqual(post.call_args.kwargs["json"]["keep_alive"],0)
