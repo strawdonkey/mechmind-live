@@ -80,7 +80,7 @@ class Bridge:
     async def call(self, operation, data=None, target=None):
         target = target or self.target
         if not target:
-            raise VoiceError("Anslut AI-servern under Inställningar i Voice.")
+            raise VoiceError("Anslut Voice under MechMind Admin → Inställningar och anslutningar.")
         url, tls, headers = target
         if isinstance(data, dict):
             data = json.dumps(data).encode()
@@ -89,6 +89,8 @@ class Bridge:
             async with aiohttp.ClientSession(timeout=timeout, trust_env=False) as session:
                 async with session.request("GET" if data is None else "POST", url+operation,
                         data=data, ssl=tls, headers=headers, allow_redirects=False) as response:
+                    if response.status == 404 and operation in ("ask","demo"):
+                        raise VoiceError("Uppdatera Voice på AI-servern för den här funktionen.")
                     if response.status == 401:
                         raise VoiceError("Kontrollera lösenordet för Voice.")
                     result = await response.json()
@@ -149,7 +151,7 @@ class Setup(HomeAssistantView):
 
 @websocket_api.websocket_command({
     vol.Required("type"): "mechmind_live/voice",
-    vol.Required("op"): vol.In(["status","today","suggest","latest"]),
+    vol.Required("op"): vol.In(["status","today","suggest","latest","ask","demo"]),
     vol.Optional("text",default=""): vol.All(str, vol.Length(max=6000)),
     vol.Optional("model",default="qwen3.8:27b"): vol.All(str, vol.Length(max=100)),
 })
@@ -163,8 +165,10 @@ async def command(hass, connection, msg):
             result = {"answer":today(hass,text)}
         elif op == "latest":
             result = {"draft":bridge.latest(connection.user.id)}
-        elif op == "suggest":
-            result = await bridge.call("suggest",{"text":text,"model":msg["model"]})
+        elif op == "demo":
+            result = await bridge.call(op, {})
+        elif op in ("suggest","ask"):
+            result = await bridge.call(op,{"text":text,"model":msg["model"]})
         elif not bridge.target:
             result = {"configured":False}
         else:

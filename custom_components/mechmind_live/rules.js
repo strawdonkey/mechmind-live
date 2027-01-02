@@ -1973,6 +1973,12 @@ customElements.define("mechmind-filter-audit",FilterAudit);
           for(const part of ({flow:['flow','sim'],register:['register','gate'],settings:['settings','connections']}[group]||[group])){
             const node=make({watch:"mechmind-watch24",replay:"mechmind-replay19",privacy:"mechmind-privacy18",contacts:"mechmind-contacts17",presence:"mechmind-presence15",portals:"mechmind-portals10",register:"mechmind-register13",gate:"mechmind-gate85",audit:"mechmind-filter-audit",flow:"mechmind-flow-editor8",sim:"mechmind-sim-panel",rules:"mechmind-rules",connections:"mechmind-workshop",settings:"mechmind-settings8"}[part]);
             node.dataset.part=part;node.setAttribute("embedded","");view.append(node);node.hass=this.h;
+            if(part==='settings'){
+              import("/mechmind_live_assets/voice.js?v=2").then(()=>{
+                const voice=make("mechmind-voice-admin");voice.dataset.part="voice";
+                node.after(voice);voice.hass=this.h;
+              }).catch(()=>{const msg=make("p");msg.textContent="Voice kunde inte laddas.";node.after(msg)});
+            }
             if(part==='privacy'||part==='contacts')node.saved=()=>{const p=this.views.presence?.firstElementChild;if(p){p.privacyChanged=true;if(p.data)p.data.flags={live:false};p.live?.replaceChildren();p.logBox?.replaceChildren()}};
             if(part==='settings'){
               node.modified=()=>{const f=this.views.flow?.firstElementChild,r=this.views.rules?.firstElementChild;
