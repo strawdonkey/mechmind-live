@@ -6,6 +6,7 @@ app=/opt/mechmind-mcp
 py=/ai/odysseus-native/venv/bin/python
 systemctl is-active --quiet mechmind-diary.timer
 [[ -d $app && -x $py ]]
+runuser -u odysseus -- "$py" -I -c "from mcp.server.fastmcp import FastMCP; from mcp.types import ToolAnnotations"
 backup=$(mktemp -d /opt/mechmind-mcp-backup.XXXXXXXX)
 echo "Backup $backup"
 cp -a "$app"/*.py "$backup/"
@@ -23,7 +24,7 @@ systemctl stop mechmind-diary.timer
 systemctl stop mechmind-diary.service
 install -m 644 fleet.py diary.py server.py check.py "$app/"
 systemctl start mechmind-diary.service
-runuser -u odysseus -H -- "$py" -I "$app/check.py"
+runuser -u odysseus -- "$py" -I "$app/check.py"
 systemctl start mechmind-diary.timer
 trap - ERR INT TERM
 echo 'MCP 6/6 OK'
